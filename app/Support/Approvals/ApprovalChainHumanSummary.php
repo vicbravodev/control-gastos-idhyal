@@ -60,6 +60,37 @@ class ApprovalChainHumanSummary
         return implode(', ', $parts).'.';
     }
 
+    /**
+     * La cadena en grupos, para dibujarla: cada grupo es un paso, o varios donde basta uno o firman todos.
+     *
+     * @return list<array{mode: 'single'|'any'|'all', steps: list<array{order: int, label: string, kind: string, min_amount_cents: int|null}>}>
+     */
+    public static function groups(ApprovalPolicy $policy): array
+    {
+        $steps = $policy->steps->sortBy('step_order')->values();
+        $kinds = [
+            ApprovalApproverType::Role->value => 'Rol',
+            ApprovalApproverType::Department->value => 'Departamento',
+            ApprovalApproverType::User->value => 'Persona',
+        ];
+
+        return array_map(function (array $orders) use ($steps, $kinds): array {
+            $inGroup = $steps->filter(fn (ApprovalPolicyStep $s) => in_array($s->step_order, $orders, true))->values();
+            $allOf = $inGroup->count() > 1
+                && $inGroup->take($inGroup->count() - 1)->contains(fn (ApprovalPolicyStep $s) => $s->step_mode === ApprovalStepMode::AllOf);
+
+            return [
+                'mode' => $inGroup->count() === 1 ? 'single' : ($allOf ? 'all' : 'any'),
+                'steps' => $inGroup->map(fn (ApprovalPolicyStep $s): array => [
+                    'order' => $s->step_order,
+                    'label' => self::approverLabel($s),
+                    'kind' => $kinds[$s->approver_type->value],
+                    'min_amount_cents' => $s->min_amount_cents,
+                ])->all(),
+            ];
+        }, ApprovalStepGrouper::stepOrderGroups($steps));
+    }
+
     public static function approverLabel(ApprovalPolicyStep $step): string
     {
         return match ($step->approver_type) {

@@ -57,20 +57,28 @@ class ApprovalPolicyHttpTest extends TestCase
                 ->has('policies', 1));
     }
 
-    public function test_super_admin_can_filter_policies_by_name_search(): void
+    public function test_index_sends_the_chain_grouped_for_the_diagram(): void
     {
         $user = User::factory()->forRole('super_admin')->create();
-        ApprovalPolicy::factory()->create(['name' => 'Zeta Policy Alpha']);
-        ApprovalPolicy::factory()->create(['name' => 'Other Thing']);
+        $policy = ApprovalPolicy::factory()->create(['name' => 'Cadena']);
+        $roles = \App\Models\Role::query()->orderBy('id')->take(3)->get();
+        foreach ([[1, 'sequential'], [2, 'any_of'], [3, 'sequential']] as $i => [$order, $mode]) {
+            $policy->steps()->create([
+                'step_order' => $order,
+                'approver_type' => 'role',
+                'approver_id' => $roles[$i]->id,
+                'step_mode' => $mode,
+            ]);
+        }
 
         $this->actingAs($user)
-            ->get(route('approval-policies.index', ['search' => 'Zeta']))
-            ->assertOk()
+            ->get(route('approval-policies.index'))
             ->assertInertia(fn (Assert $page) => $page
-                ->component('approval-policies/index')
-                ->has('policies', 1)
-                ->where('policies.0.name', 'Zeta Policy Alpha')
-                ->where('filters.search', 'Zeta'));
+                ->where('policies.0.chain.0.mode', 'single')
+                ->where('policies.0.chain.1.mode', 'any')
+                ->has('policies.0.chain.1.steps', 2)
+                ->where('policies.0.chain.1.steps.0.kind', 'Rol')
+                ->where('canDelete', true));
     }
 
     public function test_secretario_general_can_view_index(): void

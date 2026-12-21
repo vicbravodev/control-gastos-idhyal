@@ -30,12 +30,12 @@ export function StepAmountField({
     const id = `min-amount-${index}`;
 
     return (
-        <div className="flex flex-col gap-1.5 border-t pt-3">
-            <Label htmlFor={id} className="text-xs text-muted-foreground">
+        <div className="flex flex-col gap-1.5 border-t border-line pt-3">
+            <Label htmlFor={id} className="text-xs text-ink-3">
                 Pedir este paso solo si el monto solicitado pasa de
             </Label>
             <div className="flex items-center gap-2">
-                <span className="text-sm text-muted-foreground">$</span>
+                <span className="text-sm text-ink-3">$</span>
                 <Input
                     id={id}
                     inputMode="decimal"
@@ -44,9 +44,9 @@ export function StepAmountField({
                     onChange={(e) => onChange(e.target.value)}
                     className="w-44 tabular-nums"
                 />
-                <span className="text-sm text-muted-foreground">MXN</span>
+                <span className="text-sm text-ink-3">MXN</span>
             </div>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-ink-3">
                 Déjalo vacío para pedirlo siempre. Con monto, el paso va en
                 orden con el anterior y con el siguiente.
             </p>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
+import { Segmented } from '@/components/form-sheet';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import {
     Select,
     SelectContent,
@@ -86,33 +86,24 @@ export function ApproverPicker({
 
     return (
         <div className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-                <Label className="text-xs text-muted-foreground">
-                    Aprueba:
-                </Label>
-                <div className="flex gap-1 rounded-md border p-1">
-                    {(['role', 'department', 'user'] as const).map((t) => (
-                        <button
-                            type="button"
-                            key={t}
-                            onClick={() =>
-                                onChange({ type: t, id: '', label: '' })
-                            }
-                            className={
-                                'rounded px-2 py-1 text-xs ' +
-                                (value.type === t
-                                    ? 'bg-primary text-primary-foreground'
-                                    : 'hover:bg-muted')
-                            }
-                        >
-                            {t === 'role'
-                                ? 'Rol'
-                                : t === 'department'
-                                  ? 'Departamento'
-                                  : 'Usuario'}
-                        </button>
-                    ))}
-                </div>
+            <div className="flex flex-wrap items-center gap-3">
+                <span className="text-[13px] text-ink-3">Aprueba</span>
+                <Segmented
+                    label="Quién aprueba"
+                    value={value.type}
+                    onChange={(t) =>
+                        onChange({
+                            type: t as ApproverPickerValue['type'],
+                            id: '',
+                            label: '',
+                        })
+                    }
+                    options={[
+                        { value: 'role', label: 'Rol' },
+                        { value: 'department', label: 'Departamento' },
+                        { value: 'user', label: 'Usuario' },
+                    ]}
+                />
             </div>
             {value.type === 'role' ? (
                 <Select
@@ -163,13 +154,13 @@ export function ApproverPicker({
             ) : (
                 <div className="flex flex-col gap-1">
                     {value.id ? (
-                        <div className="flex items-center justify-between gap-2 rounded-md border bg-muted/50 px-3 py-2">
+                        <div className="flex items-center justify-between gap-2 rounded-sm border border-line bg-sunken px-3 py-2">
                             <span className="text-sm">
                                 {userPickerLabel || `Usuario #${value.id}`}
                             </span>
                             <button
                                 type="button"
-                                className="text-xs text-muted-foreground hover:text-foreground"
+                                className="text-xs text-brand-text hover:underline"
                                 onClick={() => {
                                     onChange({
                                         type: 'user',
@@ -191,17 +182,15 @@ export function ApproverPicker({
                                 placeholder="Buscar usuario por nombre o email…"
                             />
                             {userLoading ? (
-                                <p className="text-xs text-muted-foreground">
-                                    Buscando…
-                                </p>
+                                <p className="text-xs text-ink-3">Buscando…</p>
                             ) : null}
                             {userResults.length > 0 ? (
-                                <ul className="flex max-h-60 flex-col gap-1 overflow-y-auto rounded-md border p-1">
+                                <ul className="flex max-h-60 flex-col gap-1 overflow-y-auto rounded-sm border border-line p-1">
                                     {userResults.map((u) => (
                                         <li key={u.id}>
                                             <button
                                                 type="button"
-                                                className="flex w-full flex-col items-start rounded px-2 py-1 text-left text-sm hover:bg-muted"
+                                                className="flex w-full flex-col items-start rounded px-2 py-1 text-left text-sm hover:bg-sunken"
                                                 onClick={() => {
                                                     const label = u.role_label
                                                         ? `${u.name} (${u.role_label})`
@@ -215,7 +204,7 @@ export function ApproverPicker({
                                                 }}
                                             >
                                                 <span>{u.name}</span>
-                                                <span className="text-xs text-muted-foreground">
+                                                <span className="text-xs text-ink-3">
                                                     {u.email}
                                                     {u.role_label
                                                         ? ` · ${u.role_label}`

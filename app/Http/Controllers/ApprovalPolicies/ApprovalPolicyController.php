@@ -25,7 +25,6 @@ class ApprovalPolicyController extends Controller
 
         $policies = ApprovalPolicy::query()
             ->with(['steps' => fn ($q) => $q->orderBy('step_order'), 'appliesTo'])
-            ->when($request->query('search'), fn ($q, $search) => $q->where('name', 'like', "%{$search}%"))
             ->orderBy('document_type')
             ->orderByDesc('is_active')
             ->orderByDesc('version')
@@ -34,9 +33,7 @@ class ApprovalPolicyController extends Controller
 
         return Inertia::render('approval-policies/index', [
             'policies' => $policies,
-            'filters' => [
-                'search' => $request->query('search', ''),
-            ],
+            'canDelete' => (bool) $request->user()?->hasPermission('approval_policy.delete'),
         ]);
     }
 
@@ -159,6 +156,7 @@ class ApprovalPolicyController extends Controller
             'version' => $policy->version,
             'applies_to_label' => ApprovalChainHumanSummary::appliesToLabel($policy),
             'chain_summary' => ApprovalChainHumanSummary::for($policy),
+            'chain' => ApprovalChainHumanSummary::groups($policy),
             'effective_from' => $policy->effective_from?->toDateString(),
             'effective_to' => $policy->effective_to?->toDateString(),
             'is_active' => $policy->is_active,

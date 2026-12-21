@@ -1,7 +1,13 @@
 import { cn } from '@/lib/utils';
 
 /** Activo o Inactivo, para catálogos. */
-export function ActivePill({ active }: { active: boolean }) {
+export function ActivePill({
+    active,
+    labels = ['Activo', 'Inactivo'],
+}: {
+    active: boolean;
+    labels?: [string, string];
+}) {
     return (
         <span
             className={cn(
@@ -15,7 +21,7 @@ export function ActivePill({ active }: { active: boolean }) {
                     active ? 'bg-done-solid' : 'bg-ink-3',
                 )}
             />
-            {active ? 'Activo' : 'Inactivo'}
+            {active ? labels[0] : labels[1]}
         </span>
     );
 }

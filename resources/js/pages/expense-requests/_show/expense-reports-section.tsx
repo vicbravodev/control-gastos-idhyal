@@ -1,10 +1,9 @@
 import { router } from '@inertiajs/react';
-import { AlertCircle, ChevronRight, FileText, Trash2 } from 'lucide-react';
+import { ChevronRight, FileText, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import ExpenseReportController from '@/actions/App/Http/Controllers/ExpenseRequests/ExpenseReportController';
 import { StatusBadge } from '@/components/status-badge';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
     Collapsible,
@@ -14,7 +13,6 @@ import {
 import { formatCentsMx } from '@/lib/money';
 
 import ExpenseReportCfdiCard from './expense-report-cfdi-card';
-import ExpenseReportReviewCard from './expense-report-review-card';
 import ExpenseReportSummaryCard from './expense-report-summary-card';
 import type { ExpenseReportSummary } from './types';
 
@@ -29,26 +27,14 @@ function ReportBody({
     expenseRequestId,
     canDownloadPdf,
     canDownloadXml,
-    canReview,
 }: {
     report: ExpenseReportSummary;
     expenseRequestId: number;
     canDownloadPdf: boolean;
     canDownloadXml: boolean;
-    canReview: boolean;
 }) {
-    const needsReview = report.status === REVIEW_STATUS;
-
     return (
         <div className="flex flex-col gap-4">
-            {needsReview && canReview && (
-                <ExpenseReportReviewCard
-                    expenseRequestId={expenseRequestId}
-                    expenseReportId={report.id}
-                    reportLabel={report.label}
-                    reportedAmountCents={report.reported_amount_cents}
-                />
-            )}
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 [&>*]:min-w-0">
                 <ExpenseReportSummaryCard
                     expenseRequestId={expenseRequestId}
@@ -146,7 +132,6 @@ function CollapsibleReport({
                     expenseRequestId={expenseRequestId}
                     canDownloadPdf={canDownloadPdf}
                     canDownloadXml={canDownloadXml}
-                    canReview={canReview}
                 />
                 {canRemove &&
                 (report.status === 'submitted' ||
@@ -251,10 +236,6 @@ export default function ExpenseReportsSection({
         return null;
     }
 
-    const pendingForMe = canReview
-        ? reports.filter((r) => r.status === REVIEW_STATUS)
-        : [];
-
     const toggleOpen = (reportId: number, next: boolean) => {
         setOpenIds((prev) => {
             const out = new Set(prev);
@@ -283,63 +264,6 @@ export default function ExpenseReportsSection({
                 />
                 <h2 className="text-sm font-semibold">{headerTitle}</h2>
             </header>
-
-            {pendingForMe.length > 0 && (
-                <Alert className="border-warning/50 bg-warning-bg text-warning-fg">
-                    <AlertCircle className="size-4" />
-                    <AlertTitle>
-                        {pendingForMe.length === 1
-                            ? 'Tienes 1 comprobación por revisar'
-                            : `Tienes ${pendingForMe.length} comprobaciones por revisar`}
-                    </AlertTitle>
-                    <AlertDescription>
-                        {pendingForMe.length === 1 ? (
-                            <p>
-                                Está marcada como{' '}
-                                <span className="font-semibold">
-                                    “Te toca decidir”
-                                </span>{' '}
-                                abajo. Ábrela para aprobarla o rechazarla.
-                            </p>
-                        ) : (
-                            <>
-                                <span>
-                                    Están marcadas como{' '}
-                                    <span className="font-semibold">
-                                        “Te toca decidir”
-                                    </span>
-                                    :
-                                </span>
-                                <ul className="mt-1.5 flex flex-col gap-1">
-                                    {pendingForMe.map((report, idx) => (
-                                        <li key={report.id}>
-                                            <a
-                                                href={`#${reportAnchorId(report.id)}`}
-                                                className="font-medium underline-offset-2 hover:underline"
-                                                onClick={() =>
-                                                    toggleOpen(report.id, true)
-                                                }
-                                            >
-                                                {report.label ??
-                                                    `Comprobación ${reports.indexOf(report) + 1}`}
-                                            </a>{' '}
-                                            <span className="text-xs text-warning-fg/80">
-                                                ·{' '}
-                                                {formatCentsMx(
-                                                    report.reported_amount_cents,
-                                                )}
-                                            </span>
-                                            {idx < pendingForMe.length - 1
-                                                ? ''
-                                                : ''}
-                                        </li>
-                                    ))}
-                                </ul>
-                            </>
-                        )}
-                    </AlertDescription>
-                </Alert>
-            )}
 
             <div className="flex flex-col gap-2">
                 {reports.map((report, index) => (

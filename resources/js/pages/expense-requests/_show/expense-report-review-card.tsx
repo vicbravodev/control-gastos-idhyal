@@ -1,23 +1,32 @@
 import { useForm } from '@inertiajs/react';
+import { TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import ExpenseReportController from '@/actions/App/Http/Controllers/ExpenseRequests/ExpenseReportController';
+import { Cifras } from '@/components/cifras';
 import ConfirmationDialog from '@/components/confirmation-dialog';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { formatCentsMx } from '@/lib/money';
+import type { BalanceSummary } from './types';
 
 export default function ExpenseReportReviewCard({
     expenseRequestId,
     expenseReportId,
     reportLabel,
     reportedAmountCents,
+    approvedCents,
+    balance,
+    missingFiles,
 }: {
     expenseRequestId: number;
     expenseReportId: number;
     reportLabel?: string | null;
     reportedAmountCents?: number;
+    approvedCents: number;
+    balance: BalanceSummary;
+    missingFiles?: boolean;
 }) {
     const form = useForm<{ note: string }>({ note: '' });
     const [confirmReject, setConfirmReject] = useState(false);
@@ -32,13 +41,63 @@ export default function ExpenseReportReviewCard({
         : `#${expenseReportId}`;
 
     return (
-        <div className="flex flex-col gap-4 rounded-md border border-pending-solid/60 bg-sheet p-5">
-            <h3 className="t-h3">
+        <div className="flex flex-col gap-5">
+            <h2 className="t-h3">
                 {reportedAmountCents != null
                     ? `¿Apruebas la comprobación de ${formatCentsMx(reportedAmountCents)}?`
                     : `¿Apruebas la comprobación ${subjectLabel}?`}
-            </h3>
-            <div className="grid gap-2">
+            </h2>
+            <Cifras
+                items={[
+                    { label: 'Aprobado', cents: approvedCents },
+                    ...(reportedAmountCents != null
+                        ? [
+                              {
+                                  label: 'Esta comprobación',
+                                  cents: reportedAmountCents,
+                              },
+                          ]
+                        : []),
+                    {
+                        label: 'Comprobado en total',
+                        cents: balance.reported_cents,
+                    },
+                    balance.remaining_cents >= 0
+                        ? {
+                              label: 'Sobrante a devolver',
+                              cents: balance.remaining_cents,
+                          }
+                        : {
+                              label: 'Excedente',
+                              cents: -balance.remaining_cents,
+                              tone: 'danger' as const,
+                          },
+                ]}
+            />
+            {balance.over_cap || missingFiles ? (
+                <div
+                    role="alert"
+                    className="flex gap-3 rounded-md border border-pending-solid/50 bg-pending-soft px-4 py-3 text-sm text-pending-ink"
+                >
+                    <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+                    <p>
+                        {balance.over_cap ? (
+                            <>
+                                <span className="font-semibold">
+                                    Rebasa el monto aprobado.
+                                </span>{' '}
+                                {balance.over_cap_pending_extra_approval
+                                    ? 'El excedente necesita otra aprobación.'
+                                    : 'Queda dentro de la tolerancia.'}{' '}
+                            </>
+                        ) : null}
+                        {missingFiles
+                            ? 'Falta el PDF o el XML de la factura.'
+                            : null}
+                    </p>
+                </div>
+            ) : null}
+            <div className="grid max-w-2xl gap-2">
                 <Label htmlFor={noteId}>
                     Nota{' '}
                     <span className="font-normal text-ink-3">
@@ -72,7 +131,8 @@ export default function ExpenseReportReviewCard({
                 <Button
                     type="button"
                     size="lg"
-                    variant="destructive"
+                    variant="outline"
+                    className="text-danger-ink"
                     disabled={form.processing}
                     onClick={() => {
                         if (!form.data.note.trim()) {

@@ -1,7 +1,6 @@
 import { Form, Link, usePage } from '@inertiajs/react';
 import { Lock } from 'lucide-react';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
-import DeleteUser from '@/components/delete-user';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -213,8 +212,6 @@ export default function Profile({
                     corrija.
                 </p>
             </Hoja>
-
-            <DeleteUser />
         </SettingsLayout>
     );
 }

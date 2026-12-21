@@ -208,7 +208,7 @@ export default function ExpenseRequestsIndex({
                                 <SlidersHorizontal />
                                 Filtros
                                 {activeExtra > 0 ? (
-                                    <span className="text-ink-3 tabular-nums">
+                                    <span className="text-ink-3 tabular-nums group-aria-pressed:text-sheet/70">
                                         {activeExtra}
                                     </span>
                                 ) : null}
@@ -257,7 +257,7 @@ export default function ExpenseRequestsIndex({
                                 {states.length > 0 ? (
                                     <FilterSelect
                                         id="f-estado"
-                                        label="Estado"
+                                        label="Estado de la república"
                                         value={filters.state}
                                         all="Todos"
                                         options={
@@ -329,10 +329,10 @@ export default function ExpenseRequestsIndex({
                                     type="button"
                                     aria-pressed={filters.group === g.id}
                                     onClick={() => apply({ group: g.id })}
-                                    className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-line-strong px-3 text-[13px] font-medium text-ink-2 hover:bg-sunken aria-pressed:border-brand aria-pressed:bg-brand-soft aria-pressed:text-brand-text"
+                                    className="group inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-sm border border-line-strong bg-sheet px-3 text-[13px] font-medium text-ink-2 hover:bg-sunken aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-sheet"
                                 >
                                     {g.label}
-                                    <span className="text-ink-3 tabular-nums">
+                                    <span className="text-ink-3 tabular-nums group-aria-pressed:text-sheet/70">
                                         {g.count}
                                     </span>
                                 </button>

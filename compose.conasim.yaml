@@ -1,0 +1,27 @@
+# Segunda instancia (Conasim) en local, con el mismo código:
+#   docker compose -f compose.yaml -f compose.conasim.yaml up -d
+services:
+    conasim:
+        image: sail-8.5/app
+        extra_hosts:
+            - 'host.docker.internal:host-gateway'
+        ports:
+            - '${CONASIM_PORT:-8091}:80'
+        environment:
+            APP_BRAND: conasim
+            APP_NAME: Control de Gastos CONASIM
+            APP_URL: 'http://127.0.0.1:${CONASIM_PORT:-8091}'
+            DB_DATABASE: conasim
+            FILESYSTEM_LOCAL_ROOT: /var/www/html/storage/app/private-conasim
+            WWWUSER: '${WWWUSER:-1337}'
+            LARAVEL_SAIL: 1
+            # Sin --no-reload, artisan serve descarta estas variables y saldría como IDHYAL.
+            SUPERVISOR_PHP_COMMAND: '/usr/bin/php -d variables_order=EGPCS /var/www/html/artisan serve --host=0.0.0.0 --port=80 --no-reload'
+        volumes:
+            - '.:/var/www/html'
+        networks:
+            - sail
+        depends_on:
+            - pgsql
+            - mailpit
+            - redis

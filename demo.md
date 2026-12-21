@@ -9,6 +9,15 @@
 
 ---
 
+## Las dos instancias
+
+- IDHYAL: http://localhost:8090
+- Conasim: http://127.0.0.1:8091 (mismos usuarios de demo, datos separados)
+
+Se abren a la vez sin cruzar sesiones porque usan nombres de host distintos.
+
+---
+
 ## 1. Usuarios de demo
 
 Cada usuario está asignado a un rol distinto. El campo **Género** alimenta el saludo personalizado del dashboard (Bienvenido / Bienvenida / Bienvenido(a)).

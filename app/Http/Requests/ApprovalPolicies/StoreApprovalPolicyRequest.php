@@ -42,6 +42,7 @@ class StoreApprovalPolicyRequest extends FormRequest
             'steps.*.approver_type' => ['required', 'string', Rule::enum(ApprovalApproverType::class)],
             'steps.*.approver_id' => ['required', 'integer'],
             'steps.*.step_mode' => ['required', 'string', Rule::enum(ApprovalStepMode::class)],
+            'steps.*.min_amount_cents' => ['nullable', 'integer', 'min:1'],
         ];
     }
 
@@ -69,6 +70,8 @@ class StoreApprovalPolicyRequest extends FormRequest
                 );
             }
 
+            $this->validateAmountConditions($validator, $steps);
+
             // Validate group homogeneity (no mixing any_of and all_of in same group).
             $groups = $this->groupModes($steps);
             foreach ($groups as $groupIdx => $modes) {
@@ -81,6 +84,35 @@ class StoreApprovalPolicyRequest extends FormRequest
                 }
             }
         });
+    }
+
+    /**
+     * Un paso con monto mínimo va solo en su grupo (en orden con el anterior y con el siguiente),
+     * así quitarlo no junta a sus vecinos. El primero siempre se pide, para que la cadena nunca quede vacía.
+     *
+     * @param  list<array<string, mixed>>  $steps
+     */
+    private function validateAmountConditions(Validator $validator, array $steps): void
+    {
+        $sequential = ApprovalStepMode::Sequential->value;
+        $isExpense = $this->input('document_type') === ApprovalPolicyDocumentType::ExpenseRequest->value;
+
+        foreach (array_values($steps) as $i => $step) {
+            if (($step['min_amount_cents'] ?? null) === null) {
+                continue;
+            }
+
+            $error = match (true) {
+                ! $isExpense => 'Las condiciones de monto solo aplican a solicitudes de gasto.',
+                $i === 0 => 'El primer paso siempre se pide: no puede llevar condición de monto.',
+                $steps[$i - 1]['step_mode'] !== $sequential || ($i < count($steps) - 1 && $step['step_mode'] !== $sequential) => 'Un paso con condición de monto debe ir en orden con el paso anterior y con el siguiente.',
+                default => null,
+            };
+
+            if ($error !== null) {
+                $validator->errors()->add("steps.$i.min_amount_cents", $error);
+            }
+        }
     }
 
     /**

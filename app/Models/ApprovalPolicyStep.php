@@ -24,6 +24,7 @@ class ApprovalPolicyStep extends Model
         'approver_type',
         'approver_id',
         'step_mode',
+        'min_amount_cents',
     ];
 
     /**
@@ -34,7 +35,14 @@ class ApprovalPolicyStep extends Model
         return [
             'approver_type' => ApprovalApproverType::class,
             'step_mode' => ApprovalStepMode::class,
+            'min_amount_cents' => 'integer',
         ];
+    }
+
+    /** Si el paso se pide para este monto solicitado (las condiciones solo aplican a gastos). */
+    public function appliesToAmount(int $requestedCents): bool
+    {
+        return $this->min_amount_cents === null || $requestedCents > $this->min_amount_cents;
     }
 
     /**

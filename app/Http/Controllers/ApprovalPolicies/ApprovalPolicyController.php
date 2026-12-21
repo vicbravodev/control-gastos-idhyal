@@ -75,6 +75,7 @@ class ApprovalPolicyController extends Controller
                     'approver_type' => $step['approver_type'],
                     'approver_id' => $step['approver_id'],
                     'step_mode' => $step['step_mode'],
+                    'min_amount_cents' => $step['min_amount_cents'] ?? null,
                 ]);
             }
         });
@@ -126,6 +127,7 @@ class ApprovalPolicyController extends Controller
                     'approver_type' => $step['approver_type'],
                     'approver_id' => $step['approver_id'],
                     'step_mode' => $step['step_mode'],
+                    'min_amount_cents' => $step['min_amount_cents'] ?? null,
                 ]);
             }
         });
@@ -184,6 +186,7 @@ class ApprovalPolicyController extends Controller
                 'approver_id' => $step->approver_id,
                 'approver_label' => $step->approver?->name ?? '—',
                 'step_mode' => $step->step_mode->value,
+                'min_amount_cents' => $step->min_amount_cents,
             ])->all(),
         ];
     }

@@ -45,7 +45,7 @@ class ExpenseRequestApprovalService
             $requester = $expenseRequest->user;
             $policy = $this->resolver->resolve(ApprovalPolicyDocumentType::ExpenseRequest, $requester);
 
-            foreach ($policy->steps->sortBy('step_order') as $step) {
+            foreach ($policy->steps->sortBy('step_order')->filter(fn ($s) => $s->appliesToAmount((int) $expenseRequest->requested_amount_cents)) as $step) {
                 ExpenseRequestApproval::query()->create([
                     'expense_request_id' => $expenseRequest->id,
                     'step_order' => $step->step_order,
@@ -197,7 +197,7 @@ class ExpenseRequestApprovalService
                 ->where('reason', ExpenseRequestApprovalReason::Initial)
                 ->delete();
 
-            foreach ($policy->steps->sortBy('step_order') as $step) {
+            foreach ($policy->steps->sortBy('step_order')->filter(fn ($s) => $s->appliesToAmount((int) $expenseRequest->requested_amount_cents)) as $step) {
                 ExpenseRequestApproval::query()->create([
                     'expense_request_id' => $expenseRequest->id,
                     'step_order' => $step->step_order,

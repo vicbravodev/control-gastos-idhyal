@@ -8,6 +8,8 @@ use App\Models\CfdiTraslado;
 use App\Models\ExpenseReport;
 use App\Services\ExpenseReports\Exceptions\DuplicateCfdiException;
 use App\Services\ExpenseReports\Exceptions\InvalidExpenseReportException;
+use App\Services\Sat\CfdiSatVerifier;
+use App\Services\Sat\SatCfdiVerification;
 use Illuminate\Http\UploadedFile;
 
 /**
@@ -16,11 +18,13 @@ use Illuminate\Http\UploadedFile;
  *  2. Aplica el monto del CFDI cuando el reportado viene en cero (auto-fill).
  *  3. Valida reglas de negocio (total↔monto, RFC del receptor, rango de fecha).
  *  4. Verifica que el UUID no se haya comprobado antes.
+ *  5. Si la marca lo pide, revisa la factura contra el SAT (estado y lista 69-B).
  */
 final class CfdiComprobanteIngestor
 {
     public function __construct(
         private readonly CfdiComprobanteValidator $validator,
+        private readonly CfdiSatVerifier $satVerifier,
     ) {}
 
     /**
@@ -50,7 +54,16 @@ final class CfdiComprobanteIngestor
 
         $this->assertNotDuplicated($cfdi->uuid, $excludeReport);
 
-        return new CfdiComprobanteIngestionResult($cfdi, $resolvedAmount);
+        $sat = null;
+        if ($enforceBusinessRules && CfdiSatVerifier::enabled()) {
+            $sat = $this->satVerifier->verify($cfdi);
+            $blockingReason = $sat->blockingReason();
+            if ($blockingReason !== null) {
+                throw new InvalidExpenseReportException($blockingReason);
+            }
+        }
+
+        return new CfdiComprobanteIngestionResult($cfdi, $resolvedAmount, $sat);
     }
 
     /**
@@ -58,9 +71,16 @@ final class CfdiComprobanteIngestor
      *
      * @return array<string, mixed> Atributos cfdi_* listos para `update()`.
      */
-    public function metadataAttributes(CfdiComprobante $cfdi): array
+    public function metadataAttributes(CfdiComprobante $cfdi, ?SatCfdiVerification $sat = null): array
     {
-        return [
+        $satAttributes = $sat?->toAttributes() ?? [
+            'sat_estado' => null,
+            'sat_efos' => null,
+            'sat_emisor_69b' => null,
+            'sat_checked_at' => null,
+        ];
+
+        return $satAttributes + [
             'cfdi_uuid' => $cfdi->uuid,
             'cfdi_emisor_rfc' => $cfdi->emisorRfc,
             'cfdi_emisor_nombre' => $cfdi->emisorNombre,

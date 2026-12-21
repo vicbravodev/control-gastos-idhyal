@@ -687,7 +687,10 @@ class ExpenseRequestController extends Controller
             'has_pdf_and_xml' => $writer->hasPdfAndXml($report),
             'verification_pdf_attachment_id' => $writer->findVerificationAttachment($report, 'pdf')?->id,
             'verification_xml_attachment_id' => $writer->findVerificationAttachment($report, 'xml')?->id,
-            'fiscal_warnings' => ExpenseReportFiscalWarnings::for($report),
+            // Los avisos fiscales son para contabilidad; quien comprueba no los ve.
+            'fiscal_warnings' => auth()->user()?->hasPermission('expense_request.review_accounting')
+                ? ExpenseReportFiscalWarnings::for($report)
+                : [],
             'cfdi' => $report->cfdi_uuid === null ? null : [
                 'uuid' => $report->cfdi_uuid,
                 'sat_estado' => $report->sat_estado?->value,

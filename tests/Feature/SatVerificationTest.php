@@ -301,6 +301,25 @@ class SatVerificationTest extends TestCase
         $this->assertStringContainsString('efectivo', $warnings[0]);
     }
 
+    public function test_only_accounting_sees_fiscal_warnings_on_the_request(): void
+    {
+        $this->fakeSat('Vigente');
+        [$requester, $accounting, $expenseRequest] = $this->pendingReportSetup(300_000);
+        $this->submitFactura(
+            $requester,
+            $expenseRequest,
+            $this->cfdiXmlForReportedCents(250_000, formaPago: '01'),
+            250_000,
+        )->assertSessionHasNoErrors();
+
+        $warnings = fn (User $user) => $this->actingAs($user)
+            ->get(route('expense-requests.show', $expenseRequest))
+            ->viewData('page')['props']['expenseRequest']['expense_reports'][0]['fiscal_warnings'];
+
+        $this->assertCount(1, $warnings($accounting));
+        $this->assertSame([], $warnings($requester));
+    }
+
     public function test_69b_import_reads_the_sat_csv_and_keeps_only_known_situations(): void
     {
         config()->set('expense_reports.sat.list_69b_min_rows', 2);

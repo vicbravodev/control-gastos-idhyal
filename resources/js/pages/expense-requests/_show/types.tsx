@@ -67,6 +67,11 @@ export type CfdiSummary = {
     traslados: CfdiTraslado[];
     retenciones: CfdiRetencion[];
     impuestos_locales: CfdiImpuestoLocal[];
+    /** Consulta al SAT (solo donde la empresa la tiene encendida). */
+    sat_estado?: 'vigente' | 'cancelado' | 'no_encontrado' | null;
+    sat_estado_label?: string | null;
+    sat_emisor_69b?: string | null;
+    sat_checked_at?: string | null;
 };
 
 export type ExpenseReportSummary = {
@@ -82,6 +87,8 @@ export type ExpenseReportSummary = {
     has_pdf_and_xml: boolean;
     verification_pdf_attachment_id?: number | null;
     verification_xml_attachment_id?: number | null;
+    /** Avisos fiscales para contabilidad; vacío si no aplica. */
+    fiscal_warnings?: string[];
     cfdi: CfdiSummary | null;
 };
 

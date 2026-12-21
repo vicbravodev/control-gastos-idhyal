@@ -1,9 +1,10 @@
-import { Download } from 'lucide-react';
+import { Download, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import ExpenseRequestController from '@/actions/App/Http/Controllers/ExpenseRequests/ExpenseRequestController';
 import { Monto } from '@/components/monto';
 import { Button } from '@/components/ui/button';
 import { formatDate } from '@/lib/dates';
+import { cn } from '@/lib/utils';
 import ExpenseReportCfdiCard from './expense-report-cfdi-card';
 import type { ExpenseReportSummary } from './types';
 
@@ -30,8 +31,38 @@ export default function ExpenseReportSummaryCard({
             ? !report.has_pdf_and_xml
             : report.verification_pdf_attachment_id == null;
 
+    const warnings = report.fiscal_warnings ?? [];
+    const satTone = {
+        vigente: 'bg-done-soft text-done-ink',
+        cancelado: 'bg-danger-soft text-danger-ink',
+        no_encontrado: 'bg-pending-soft text-pending-ink',
+    } as const;
+
     return (
         <div className="flex flex-col">
+            {warnings.length > 0 ? (
+                <div
+                    role="alert"
+                    className="mx-5 mt-4 flex gap-3 rounded-sm border border-danger-ink/30 bg-danger-soft px-4 py-3 text-sm text-danger-ink"
+                >
+                    <TriangleAlert
+                        className="mt-0.5 size-4 shrink-0"
+                        aria-hidden
+                    />
+                    <div>
+                        <b className="block font-semibold">
+                            {warnings.length === 1
+                                ? 'Aviso fiscal'
+                                : `${warnings.length} avisos fiscales`}
+                        </b>
+                        <ul className="mt-1 list-disc ps-4">
+                            {warnings.map((w) => (
+                                <li key={w}>{w}</li>
+                            ))}
+                        </ul>
+                    </div>
+                </div>
+            ) : null}
             <div className="overflow-x-auto">
                 <table className="w-full min-w-[560px] text-sm">
                     <thead className="bg-sunken text-left">
@@ -75,6 +106,21 @@ export default function ExpenseReportSummaryCard({
                                         <span className="block max-w-[180px] truncate font-mono text-xs text-ink-3">
                                             {cfdi.uuid}
                                         </span>
+                                        {cfdi.sat_estado ? (
+                                            <span
+                                                className={cn(
+                                                    'mt-1 inline-block rounded-xs px-1.5 py-0.5 text-xs font-medium',
+                                                    satTone[cfdi.sat_estado],
+                                                )}
+                                                title={
+                                                    cfdi.sat_checked_at
+                                                        ? `Consultado el ${formatDate(cfdi.sat_checked_at)}`
+                                                        : undefined
+                                                }
+                                            >
+                                                SAT: {cfdi.sat_estado_label}
+                                            </span>
+                                        ) : null}
                                     </>
                                 ) : (
                                     <span className="text-ink-3">Sin CFDI</span>

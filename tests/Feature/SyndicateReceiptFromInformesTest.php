@@ -9,6 +9,7 @@ use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -34,7 +35,7 @@ class SyndicateReceiptFromInformesTest extends TestCase
         Http::preventStrayRequests();
 
         $this->fesil = Syndicate::query()->create(['name' => 'Federación de Sindicatos Libres', 'short_name' => 'FESIL']);
-        $this->fesil->forceFill(['informes_id' => 7])->save();
+        DB::table('informes_syndicates')->insert(['informes_id' => 7, 'name' => 'Alimentos FESIL', 'syndicate_id' => $this->fesil->id]);
         // Sin sindicatos asignados aquí: lo que puede usar lo dice informes.
         $this->asesor = User::factory()->forRole('asesor')->create(['cuentas_id' => (string) Str::uuid()]);
     }
@@ -124,20 +125,38 @@ class SyndicateReceiptFromInformesTest extends TestCase
         $this->actingAs($admin)->post(route('companies.store'), ['syndicate_id' => $this->fesil->id, 'name' => 'Libre'])->assertNotFound();
     }
 
-    public function test_pairing_matches_syndicates_by_name_or_by_hand(): void
+    public function test_several_informes_branches_issue_with_one_syndicate_here(): void
     {
-        $fenasip = Syndicate::query()->create(['name' => 'Federación Nacional de Sindicatos Progresistas']);
-        $otro = Syndicate::query()->create(['name' => 'Nombre distinto']);
+        DB::table('informes_syndicates')->insert(['informes_id' => 8, 'name' => 'Automotriz FESIL', 'syndicate_id' => $this->fesil->id]);
+        $this->fakeInformes([
+            ['id' => 41, 'name' => 'Bimbo', 'branch' => null, 'syndicate_id' => 7],
+            ['id' => 42, 'name' => 'Nissan', 'branch' => 'Aguascalientes', 'syndicate_id' => 8],
+        ]);
+
+        $this->actingAs($this->asesor)->get(route('syndicate-receipts.create'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('syndicates', 1)
+                ->where('syndicates.0.id', $this->fesil->id)
+                ->has('syndicates.0.companies', 2));
+    }
+
+    public function test_pairing_maps_informes_branches_by_initials_name_or_hand(): void
+    {
+        $fenasip = Syndicate::query()->create(['name' => 'Federación Nacional de Sindicatos Progresistas', 'short_name' => 'FENASIP']);
+        $conasim = Syndicate::query()->create(['name' => 'Confederación de Agrupaciones Sindicales Mexicanas', 'short_name' => 'CONASIM']);
         Http::fake(['informes.test/gastos/sindicatos' => Http::response([
-            ['id' => 7, 'name' => 'FEDERACION DE SINDICATOS LIBRES', 'is_active' => true],
-            ['id' => 8, 'name' => 'Federacion  Nacional de Sindicatos Progresistas', 'is_active' => true],
-            ['id' => 9, 'name' => 'Otro nombre', 'is_active' => true],
+            ['id' => 7, 'name' => 'Alimentos FESIL', 'is_active' => true],
+            ['id' => 8, 'name' => 'Automotriz FESIL', 'is_active' => true],
+            ['id' => 9, 'name' => 'Comercio FENASIP', 'is_active' => true],
+            ['id' => 10, 'name' => 'C.T.M.', 'is_active' => true],
+            ['id' => 11, 'name' => 'UTCYF', 'is_active' => true],
         ])]);
 
-        $this->artisan('gastos:emparejar-sindicatos', ['--par' => ["{$otro->id}:9"]])->assertSuccessful();
+        $this->artisan('gastos:emparejar-sindicatos', ['--par' => ["{$conasim->id}:10"]])->assertSuccessful();
 
-        $this->assertSame(7, $this->fesil->fresh()->informes_id);
-        $this->assertSame(8, $fenasip->fresh()->informes_id);
-        $this->assertSame(9, $otro->fresh()->informes_id);
+        $this->assertSame(
+            [7 => $this->fesil->id, 8 => $this->fesil->id, 9 => $fenasip->id, 10 => $conasim->id],
+            DB::table('informes_syndicates')->orderBy('informes_id')->pluck('syndicate_id', 'informes_id')->all(),
+        );
     }
 }

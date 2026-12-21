@@ -3,6 +3,7 @@ import { es } from 'date-fns/locale';
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
+import { formatDate } from '@/lib/dates';
 
 /** Guarda las fechas como JSON ["AAAA-MM-DD", ...]; el usuario solo ve el calendario y la lista. */
 export function BlackoutDatesField({
@@ -59,13 +60,13 @@ export function BlackoutDatesField({
                         key={d.getTime()}
                         className="flex items-center gap-1 rounded-md border px-2 py-1 text-sm"
                     >
-                        {format(d, "d 'de' MMMM yyyy", { locale: es })}
+                        {formatDate(format(d, 'yyyy-MM-dd'))}
                         <Button
                             type="button"
                             variant="ghost"
                             size="icon"
                             className="size-5"
-                            aria-label={`Quitar ${format(d, 'dd/MM/yyyy')}`}
+                            aria-label={`Quitar ${formatDate(format(d, 'yyyy-MM-dd'))}`}
                             onClick={() =>
                                 save(
                                     dates.filter(

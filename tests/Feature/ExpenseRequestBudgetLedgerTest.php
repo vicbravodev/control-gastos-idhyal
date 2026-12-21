@@ -331,4 +331,36 @@ class ExpenseRequestBudgetLedgerTest extends TestCase
             ->where('amount_cents', 50_000)
             ->exists());
     }
+
+    public function test_approver_sees_budget_overrun_warning(): void
+    {
+        $this->seedRoles();
+        $this->createTwoStepAndApprovalPolicy();
+        $requester = User::factory()->forRole('asesor')->create();
+        Budget::factory()->forBudgetable('user', $requester->id)->create([
+            'period_starts_on' => now()->subYear()->toDateString(),
+            'period_ends_on' => now()->addYear()->toDateString(),
+            'amount_limit_cents' => 30_000,
+            'priority' => 1,
+        ]);
+        $expense = ExpenseRequest::factory()->create([
+            'user_id' => $requester->id,
+            'status' => ExpenseRequestStatus::Submitted,
+            'requested_amount_cents' => 50_000,
+        ]);
+        app(ExpenseRequestApprovalService::class)->startWorkflow($expense);
+        $coord = User::factory()->forRole('coord_regional')->create();
+
+        $this->actingAs($coord)
+            ->get(route('expense-requests.show', $expense))
+            ->assertInertia(fn ($page) => $page
+                ->where('budgetCheck.exceeds', true)
+                ->where('budgetCheck.available_cents', 30_000)
+                ->where('budgetCheck.requested_cents', 50_000));
+
+        // El solicitante no ve el aviso.
+        $this->actingAs($requester)
+            ->get(route('expense-requests.show', $expense))
+            ->assertInertia(fn ($page) => $page->where('budgetCheck', null));
+    }
 }

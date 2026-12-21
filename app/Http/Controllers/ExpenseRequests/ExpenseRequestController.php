@@ -22,6 +22,7 @@ use App\Models\User;
 use App\Services\Approvals\Exceptions\InvalidApprovalStateException;
 use App\Services\Approvals\Exceptions\NoActiveApprovalPolicyException;
 use App\Services\Approvals\ExpenseRequestApprovalService;
+use App\Services\Budgets\ExpenseRequestBudgetCheck;
 use App\Services\ExpenseReports\CreateReimbursement;
 use App\Services\ExpenseReports\Exceptions\InvalidExpenseReportException;
 use App\Services\ExpenseReports\ExpenseReportAttachmentWriter;
@@ -226,6 +227,7 @@ class ExpenseRequestController extends Controller
         ExpenseRequestApprovalProgressResolver $approvalProgress,
         ExpenseReportAttachmentWriter $expenseReportAttachments,
         ExpenseRequestDocumentEventTimelinePresenter $documentEventTimeline,
+        ExpenseRequestBudgetCheck $budgetCheck,
     ): InertiaResponse {
         $this->authorize('view', $expenseRequest);
 
@@ -261,6 +263,10 @@ class ExpenseRequestController extends Controller
             ? $expenseReportAttachments->findVerificationAttachment($latestReport, 'xml')
             : null;
 
+        $activeApprovalId = $user instanceof User
+            ? $this->activeApprovalIdForUser($expenseRequest, $user, $approvalService)
+            : null;
+
         return Inertia::render('expense-requests/show', [
             'expenseRequest' => array_merge($this->toDetail($expenseRequest), [
                 'approval_progress' => $approvalProgress->snapshot($expenseRequest),
@@ -291,9 +297,9 @@ class ExpenseRequestController extends Controller
             'canCancel' => $user?->can('cancel', $expenseRequest) ?? false,
             'canAddSubmissionAttachments' => $user?->can('addSubmissionAttachments', $expenseRequest) ?? false,
             'canRebuildWorkflow' => $user?->can('rebuildWorkflow', $expenseRequest) ?? false,
-            'activeApprovalId' => $user instanceof User
-                ? $this->activeApprovalIdForUser($expenseRequest, $user, $approvalService)
-                : null,
+            'activeApprovalId' => $activeApprovalId,
+            // Solo quien tiene que aprobar ve cómo queda el presupuesto.
+            'budgetCheck' => $activeApprovalId !== null ? $budgetCheck->check($expenseRequest) : null,
         ]);
     }
 

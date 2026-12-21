@@ -40,6 +40,8 @@ import { formatCentsMx } from '@/lib/money';
 import { dashboard } from '@/routes';
 import type { ApprovalRow, BreadcrumbItem } from '@/types';
 import ActionRequiredCard from './_show/action-required-card';
+import { BudgetCheckNotice } from './_show/budget-check-notice';
+import type { BudgetCheck } from './_show/budget-check-notice';
 import DocumentTimelineCard from './_show/document-timeline-card';
 import DocumentsSection from './_show/documents-section';
 import ExpenseReportsSection from './_show/expense-reports-section';
@@ -150,6 +152,7 @@ export default function ExpenseRequestsShow({
     canAddSubmissionAttachments,
     canRebuildWorkflow = false,
     activeApprovalId,
+    budgetCheck = null,
 }: {
     expenseRequest: Detail;
     canUpdate: boolean;
@@ -170,6 +173,7 @@ export default function ExpenseRequestsShow({
     canAddSubmissionAttachments: boolean;
     canRebuildWorkflow?: boolean;
     activeApprovalId: number | null;
+    budgetCheck?: BudgetCheck | null;
 }) {
     const { flash } = usePage<{ flash?: { status?: string } }>().props;
 
@@ -324,6 +328,10 @@ export default function ExpenseRequestsShow({
                 <div className="grid gap-5 lg:grid-cols-[2fr_1fr]">
                     {/* ── Left column ──────────────────────── */}
                     <div className="flex flex-col gap-5">
+                        {budgetCheck && (
+                            <BudgetCheckNotice check={budgetCheck} />
+                        )}
+
                         {hasAction && (
                             <ActionRequiredCard
                                 expenseRequest={expenseRequest}

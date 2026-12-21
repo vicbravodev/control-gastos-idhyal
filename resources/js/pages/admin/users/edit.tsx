@@ -29,8 +29,13 @@ const str = (v: number | null) => (v != null ? String(v) : NONE);
 export default function AdminUsersEdit({
     user,
     isSelf,
+    syndicateIds,
     ...options
-}: UserOptions & { user: UserPayload; isSelf: boolean }) {
+}: UserOptions & {
+    user: UserPayload;
+    isSelf: boolean;
+    syndicateIds: number[];
+}) {
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'Usuarios', href: StaffUserController.index.url() },
         { title: user.name, href: StaffUserController.edit.url(user.id) },
@@ -47,6 +52,7 @@ export default function AdminUsersEdit({
             region_id: str(user.region_id),
             state_id: str(user.state_id),
             department_id: str(user.department_id),
+            ...(options.syndicates ? { syndicate_ids: syndicateIds } : {}),
         });
 
     function submit(e: FormEvent) {

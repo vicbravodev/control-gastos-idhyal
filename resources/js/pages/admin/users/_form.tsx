@@ -6,6 +6,7 @@ import RegionStatesController from '@/actions/App/Http/Controllers/Admin/RegionS
 import RoleController from '@/actions/App/Http/Controllers/Admin/RoleController';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
+import { Checkbox } from '@/components/ui/checkbox';
 import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -34,6 +35,8 @@ export type UserOptions = {
     regions: Opt[];
     departments: Opt[];
     permissionsTotal: number;
+    /** Solo en marcas con sindicatos. */
+    syndicates?: { id: number; name: string }[] | null;
 };
 
 export type UserData = {
@@ -49,6 +52,7 @@ export type UserData = {
     department_id: string;
     password?: string;
     password_confirmation?: string;
+    syndicate_ids?: number[];
 };
 
 /** Lo que el servidor espera: vacíos como null y ids como número. */
@@ -348,6 +352,15 @@ export function UserFormBody({
                                 disabled={data.region_id === NONE}
                             />
                         </Campo>
+                        {options.syndicates && data.syndicate_ids ? (
+                            <SyndicateScope
+                                syndicates={options.syndicates}
+                                value={data.syndicate_ids}
+                                onChange={(ids) =>
+                                    setData('syndicate_ids', ids)
+                                }
+                            />
+                        ) : null}
                     </div>
                 </Hoja>
 
@@ -452,5 +465,45 @@ export function UserFormBody({
                 </p>
             </aside>
         </div>
+    );
+}
+
+/** A qué sindicatos entra la persona: son los únicos que ve en recibos, empresas y solicitudes. */
+function SyndicateScope({
+    syndicates,
+    value,
+    onChange,
+}: {
+    syndicates: { id: number; name: string }[];
+    value: number[];
+    onChange: (ids: number[]) => void;
+}) {
+    return (
+        <fieldset className="grid gap-2 sm:col-span-2">
+            <legend className="text-sm font-medium">Sindicatos</legend>
+            <p className="text-xs text-ink-3">
+                Solo verá estos sindicatos en recibos, empresas y solicitudes.
+            </p>
+            <div className="grid gap-2 sm:grid-cols-2">
+                {syndicates.map((s) => (
+                    <label
+                        key={s.id}
+                        className="flex items-center gap-2 text-sm"
+                    >
+                        <Checkbox
+                            checked={value.includes(s.id)}
+                            onCheckedChange={(on) =>
+                                onChange(
+                                    on
+                                        ? [...value, s.id]
+                                        : value.filter((id) => id !== s.id),
+                                )
+                            }
+                        />
+                        {s.name}
+                    </label>
+                ))}
+            </div>
+        </fieldset>
     );
 }

@@ -1,0 +1,285 @@
+import { Head, useForm } from '@inertiajs/react';
+import { useState } from 'react';
+import type { FormEvent } from 'react';
+import SyndicateController from '@/actions/App/Http/Controllers/Admin/SyndicateController';
+import { ActivePill } from '@/components/active-pill';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import AppLayout from '@/layouts/app-layout';
+import { cn } from '@/lib/utils';
+import { Field, PanelForm } from '@/pages/admin/_catalog';
+
+type SyndicateRow = {
+    id: number;
+    name: string;
+    short_name: string | null;
+    address: string | null;
+    registration: string | null;
+    city: string | null;
+    is_active: boolean;
+    logo_url: string | null;
+    users_count: number;
+    companies_count: number;
+    receipts_count: number;
+};
+
+function SyndicatePanel({
+    syndicate,
+    done,
+}: {
+    syndicate: SyndicateRow | null;
+    done: () => void;
+}) {
+    const { data, setData, post, processing, errors } = useForm<{
+        name: string;
+        short_name: string;
+        address: string;
+        registration: string;
+        city: string;
+        is_active: boolean;
+        logo: File | null;
+        _method?: string;
+    }>({
+        name: syndicate?.name ?? '',
+        short_name: syndicate?.short_name ?? '',
+        address: syndicate?.address ?? '',
+        registration: syndicate?.registration ?? '',
+        city: syndicate?.city ?? '',
+        is_active: syndicate?.is_active ?? true,
+        logo: null,
+        // Con archivo, la edición viaja como POST con _method.
+        ...(syndicate ? { _method: 'put' } : {}),
+    });
+
+    function submit(e: FormEvent) {
+        e.preventDefault();
+        const url = syndicate
+            ? SyndicateController.update.url(syndicate.id)
+            : SyndicateController.store.url();
+        post(url, {
+            preserveScroll: true,
+            forceFormData: true,
+            onSuccess: done,
+        });
+    }
+
+    return (
+        <PanelForm
+            title="Nuevo sindicato"
+            editing={syndicate?.name ?? null}
+            onSubmit={submit}
+            onCancel={done}
+            processing={processing}
+            submitLabel="Guardar sindicato"
+        >
+            <Field id="name" label="Nombre" error={errors.name}>
+                <Input
+                    id="name"
+                    value={data.name}
+                    onChange={(e) => setData('name', e.target.value)}
+                    required
+                />
+            </Field>
+            <Field
+                id="short_name"
+                label="Siglas"
+                error={errors.short_name}
+                hint="Así aparece en listas y en el nombre del PDF."
+            >
+                <Input
+                    id="short_name"
+                    value={data.short_name}
+                    onChange={(e) => setData('short_name', e.target.value)}
+                />
+            </Field>
+            <Field id="address" label="Domicilio" error={errors.address}>
+                <Textarea
+                    id="address"
+                    rows={3}
+                    value={data.address}
+                    onChange={(e) => setData('address', e.target.value)}
+                />
+            </Field>
+            <Field
+                id="registration"
+                label="Registro federal"
+                error={errors.registration}
+            >
+                <Input
+                    id="registration"
+                    value={data.registration}
+                    onChange={(e) => setData('registration', e.target.value)}
+                />
+            </Field>
+            <Field
+                id="city"
+                label="Ciudad"
+                error={errors.city}
+                hint="Va antes de la fecha: «Ciudad de México, a 1 de marzo»."
+            >
+                <Input
+                    id="city"
+                    value={data.city}
+                    onChange={(e) => setData('city', e.target.value)}
+                />
+            </Field>
+            <Field
+                id="logo"
+                label="Logo"
+                error={errors.logo}
+                hint="PNG o JPG, hasta 2 MB. Sale en el recibo junto al de la empresa."
+            >
+                {syndicate?.logo_url ? (
+                    <img
+                        src={syndicate.logo_url}
+                        alt=""
+                        className="h-14 w-fit object-contain"
+                    />
+                ) : null}
+                <Input
+                    id="logo"
+                    type="file"
+                    accept="image/png,image/jpeg"
+                    onChange={(e) =>
+                        setData('logo', e.target.files?.[0] ?? null)
+                    }
+                />
+            </Field>
+            <label className="flex items-start gap-2.5">
+                <Checkbox
+                    className="mt-0.5"
+                    checked={data.is_active}
+                    onCheckedChange={(v) => setData('is_active', v === true)}
+                />
+                <span>
+                    <span className="block text-sm">Activo</span>
+                    <span className="block text-xs text-ink-3">
+                        Inactivo ya no se ofrece para recibos ni solicitudes.
+                    </span>
+                </span>
+            </label>
+        </PanelForm>
+    );
+}
+
+export default function AdminSyndicatesIndex({
+    syndicates,
+}: {
+    syndicates: SyndicateRow[];
+}) {
+    const [editing, setEditing] = useState<SyndicateRow | null>(null);
+
+    return (
+        <AppLayout
+            breadcrumbs={[
+                { title: 'Sindicatos', href: SyndicateController.index.url() },
+            ]}
+        >
+            <Head title="Sindicatos" />
+            <div className="flex flex-col gap-6 p-4 sm:p-6">
+                <div className="flex flex-col gap-1">
+                    <span className="t-overline">
+                        Administración · Sindicatos
+                    </span>
+                    <h1 className="t-h1">Sindicatos</h1>
+                    <p className="text-ink-3">
+                        Sus datos y su logo salen en cada recibo. A quién se le
+                        asigna cada uno se elige en Usuarios.
+                    </p>
+                </div>
+                <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+                    <section className="overflow-x-auto rounded-md border border-line bg-sheet">
+                        <table className="w-full min-w-[560px] text-sm">
+                            <thead className="bg-sunken text-left">
+                                <tr className="t-overline">
+                                    <th className="px-5 py-2.5 font-medium">
+                                        Sindicato
+                                    </th>
+                                    <th className="px-3 py-2.5 font-medium">
+                                        Estado
+                                    </th>
+                                    <th className="px-3 py-2.5 text-right font-medium">
+                                        Personas
+                                    </th>
+                                    <th className="px-3 py-2.5 text-right font-medium">
+                                        Empresas
+                                    </th>
+                                    <th className="px-3 py-2.5 text-right font-medium">
+                                        Recibos
+                                    </th>
+                                    <th className="px-5 py-2.5" />
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-line">
+                                {syndicates.map((s) => (
+                                    <tr
+                                        key={s.id}
+                                        className={cn(
+                                            'hover:bg-paper',
+                                            editing?.id === s.id &&
+                                                'bg-brand-soft/50',
+                                        )}
+                                    >
+                                        <td className="px-5 py-3">
+                                            <span className="flex items-center gap-3">
+                                                {s.logo_url ? (
+                                                    <img
+                                                        src={s.logo_url}
+                                                        alt=""
+                                                        className="size-8 object-contain"
+                                                    />
+                                                ) : null}
+                                                <span>
+                                                    <span className="block font-medium">
+                                                        {s.short_name ?? s.name}
+                                                    </span>
+                                                    {s.short_name ? (
+                                                        <span className="block text-xs text-ink-3">
+                                                            {s.name}
+                                                        </span>
+                                                    ) : null}
+                                                </span>
+                                            </span>
+                                        </td>
+                                        <td className="px-3 py-3">
+                                            <ActivePill active={s.is_active} />
+                                        </td>
+                                        <td className="px-3 py-3 text-right tabular-nums">
+                                            {s.users_count}
+                                        </td>
+                                        <td className="px-3 py-3 text-right tabular-nums">
+                                            {s.companies_count}
+                                        </td>
+                                        <td className="px-3 py-3 text-right tabular-nums">
+                                            {s.receipts_count}
+                                        </td>
+                                        <td className="px-5 py-3 text-right">
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={() => setEditing(s)}
+                                            >
+                                                Editar
+                                            </Button>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </section>
+                    <div
+                        key={editing?.id ?? 'nuevo'}
+                        className="lg:sticky lg:top-4"
+                    >
+                        <SyndicatePanel
+                            syndicate={editing}
+                            done={() => setEditing(null)}
+                        />
+                    </div>
+                </div>
+            </div>
+        </AppLayout>
+    );
+}

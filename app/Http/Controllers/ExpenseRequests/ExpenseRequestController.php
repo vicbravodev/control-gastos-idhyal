@@ -22,6 +22,7 @@ use App\Models\ExpenseReport;
 use App\Models\ExpenseRequest;
 use App\Models\Region;
 use App\Models\State;
+use App\Models\Syndicate;
 use App\Models\User;
 use App\Services\Approvals\ApprovalPolicyResolver;
 use App\Services\Approvals\Exceptions\InvalidApprovalStateException;
@@ -51,6 +52,7 @@ use App\Services\Materiality\TravelExpenseWarnings;
 use App\Services\Materiality\TripDetails;
 use App\Services\Sat\ExpenseReportFiscalWarnings;
 use App\Support\Approvals\ApprovalChainHumanSummary;
+use App\Support\Brand;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -170,6 +172,10 @@ class ExpenseRequestController extends Controller
                     ->orderBy('name')
                     ->get(['id', 'name'])
                 : [],
+            // null: la marca no usa sindicatos.
+            'syndicates' => Brand::module('syndicates')
+                ? Syndicate::query()->usableBy($user)->orderBy('name')->get()->map(fn (Syndicate $s): array => ['id' => $s->id, 'name' => $s->label()])
+                : null,
             'requiresStatePick' => $requiresStatePick,
             'approvalChain' => $this->approvalChainFor($user),
             'budgets' => $this->budgetsFor($user, $requiresStatePick),
@@ -307,6 +313,7 @@ class ExpenseRequestController extends Controller
                         : null,
                     ...TripDetails::attributes($request),
                     'delivery_method' => $request->input('delivery_method'),
+                    'syndicate_id' => $request->filled('syndicate_id') ? $request->integer('syndicate_id') : null,
                 ]);
 
                 $folioGenerator->assign($expenseRequest);
@@ -679,6 +686,7 @@ class ExpenseRequestController extends Controller
             'approved_amount_cents' => $r->approved_amount_cents,
             'concept_label' => $r->conceptLabel(),
             'concept_description' => $r->concept_description,
+            'syndicate' => $r->syndicate?->label(),
             'trip' => $r->trip_destination === null ? null : [
                 'destination' => $r->trip_destination,
                 'starts_on' => $r->trip_starts_on?->toDateString(),

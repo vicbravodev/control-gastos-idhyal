@@ -24,6 +24,7 @@ export type User = {
     can_manage_approval_policies?: boolean;
     can_manage_roles?: boolean;
     can_view_reports?: boolean;
+    has_syndicates?: boolean;
     unread_notifications_count?: number;
     [key: string]: unknown;
 };

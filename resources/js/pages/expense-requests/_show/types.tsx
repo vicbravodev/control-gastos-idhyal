@@ -170,6 +170,7 @@ export type Detail = {
     approved_amount_cents: number | null;
     concept_label: string;
     concept_description: string | null;
+    syndicate?: string | null;
     trip?: TripSummary | null;
     delivery_method: string;
     created_at: string | null;

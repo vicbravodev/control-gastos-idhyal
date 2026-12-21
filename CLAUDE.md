@@ -37,13 +37,14 @@ se quedan en cada instancia. Se enciende en cada gastos con `CUENTAS_URL`; sin e
 ## Base de datos en producción
 No correr `migrate --seed` ni `db:seed` sin clase: incluye datos de demo con un super admin de contraseña
 conocida. Correr `migrate --force` y luego, uno por uno con `db:seed --class=`: `RoleSeeder`,
-`PermissionSeeder`, `RolePermissionSeeder`, `ApprovalPolicySeeder`. El primer administrador se crea aparte.
+`PermissionSeeder`, `RolePermissionSeeder`, `ApprovalPolicySeeder`, `SyndicateSeeder` (solo hace algo en Conasim).
+El primer administrador se crea aparte.
 Despliegue en Dokploy (imagen, Horizon, scheduler, dominios): `docs/despliegue.md`.
 
 ## Partes
 1. Gemelo Conasim (hecho).
-2. Sindicatos: catálogo, solicitudes ligadas y folio con prefijo. Solo Conasim.
-3. Recibos de dinero ya recibido: se cancelan, no se borran. Solo Conasim.
+2. Sindicatos: catálogo, sindicatos asignados por persona, empresas afiliadas y solicitud ligada (hecho). Falta, si se pide: folio de solicitud con prefijo del sindicato. Solo Conasim.
+3. Recibos sindicales (hecho): folio por sindicato, PDF con los dos logos; se cancelan, no se borran. Solo Conasim.
 4. Usuario único: modo `cuentas` de este mismo código (cuentas.idhyal.com). Antes de dar de alta usuarios reales.
 
 El catálogo real de sindicatos y empresas está en `../conasim/informes`.

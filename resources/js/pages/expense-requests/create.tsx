@@ -113,7 +113,10 @@ export default function ExpenseRequestsCreate({
     requiresStatePick = false,
     approvalChain = [],
     budgets = null,
+    syndicates = null,
 }: {
+    /** null: la marca no usa sindicatos. */
+    syndicates?: { id: number; name: string }[] | null;
     budgets?: Record<string, BudgetInfo | null> | null;
     approvalChain?: ChainGroup[];
     expenseConcepts?: ConceptOption[];
@@ -249,6 +252,34 @@ export default function ExpenseRequestsCreate({
                                     </div>
                                     {needsTrip ? (
                                         <TripFields errors={errors} />
+                                    ) : null}
+                                    {syndicates && syndicates.length > 0 ? (
+                                        <div className="grid max-w-sm gap-2">
+                                            <Label htmlFor="syndicate_id">
+                                                Sindicato{' '}
+                                                <span className="font-normal text-ink-3">
+                                                    (opcional)
+                                                </span>
+                                            </Label>
+                                            <Select name="syndicate_id">
+                                                <SelectTrigger id="syndicate_id">
+                                                    <SelectValue placeholder="Ninguno" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {syndicates.map((s) => (
+                                                        <SelectItem
+                                                            key={s.id}
+                                                            value={String(s.id)}
+                                                        >
+                                                            {s.name}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                            <InputError
+                                                message={errors.syndicate_id}
+                                            />
+                                        </div>
                                     ) : null}
                                 </FormSheet>
 

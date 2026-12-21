@@ -79,6 +79,9 @@ class RolePermissionSeeder extends Seeder
                 'approval_policy.manage',
                 'admin.users.view',
                 'admin.users.manage',
+                'syndicate.manage',
+                'syndicate.view_all',
+                'syndicate_receipt.cancel',
             ],
             'contabilidad' => [
                 'expense_request.view_any',
@@ -100,6 +103,8 @@ class RolePermissionSeeder extends Seeder
                 'expense_concept.manage',
                 'report.expenses.view',
                 'admin.reminders.manage',
+                'syndicate.view_all',
+                'syndicate_receipt.cancel',
             ],
             'coord_regional' => [
                 'expense_request.view_any',

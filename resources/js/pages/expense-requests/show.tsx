@@ -464,6 +464,11 @@ export default function ExpenseRequestsShow({
                                 <Fila label="Concepto">
                                     {expenseRequest.concept_label}
                                 </Fila>
+                                {expenseRequest.syndicate ? (
+                                    <Fila label="Sindicato">
+                                        {expenseRequest.syndicate}
+                                    </Fila>
+                                ) : null}
                                 {expenseRequest.concept_description ? (
                                     <Fila label="Justificación">
                                         <span className="whitespace-pre-wrap">

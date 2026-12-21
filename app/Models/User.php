@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -93,6 +94,16 @@ class User extends Authenticatable implements HasLocalePreference
     public function state(): BelongsTo
     {
         return $this->belongsTo(State::class);
+    }
+
+    /**
+     * Sindicatos que tiene asignados (solo en marcas con el módulo syndicates).
+     *
+     * @return BelongsToMany<Syndicate, $this>
+     */
+    public function syndicates(): BelongsToMany
+    {
+        return $this->belongsToMany(Syndicate::class);
     }
 
     /**

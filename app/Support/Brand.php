@@ -21,6 +21,11 @@ class Brand
         return ['key' => $key, ...$brand];
     }
 
+    public static function module(string $module): bool
+    {
+        return (bool) (self::current()['modules'][$module] ?? false);
+    }
+
     public static function apply(): void
     {
         $name = self::current()['app_name'];

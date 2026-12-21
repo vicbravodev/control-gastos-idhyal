@@ -40,8 +40,18 @@ class RoleController extends Controller
                     && ! $role->approvalPoliciesTargeting()->exists(),
             ]);
 
+        // Matriz "qué puede hacer cada rol": permisos concedidos por módulo, de los que tiene el módulo.
+        $modules = Permission::query()->selectRaw('module, count(*) as total')->groupBy('module')->pluck('total', 'module');
+        $granted = Role::query()->with('permissions:id,module')->orderBy('name')->get()
+            ->mapWithKeys(fn (Role $r) => [$r->id => $r->permissions->countBy('module')]);
+
         return Inertia::render('admin/roles/index', [
             'roles' => $roles,
+            'permissionsTotal' => $modules->sum(),
+            'matrix' => [
+                'modules' => $modules,
+                'granted' => $granted,
+            ],
             'filters' => [
                 'search' => $request->query('search', ''),
             ],
@@ -85,10 +95,15 @@ class RoleController extends Controller
                 'name' => $role->name,
                 'description' => $role->description,
                 'permission_ids' => $role->permissions->pluck('id')->all(),
+                'users_count' => $role->users()->count(),
             ],
             'permissions' => $this->permissionsByModule(),
             'can' => [
-                'delete' => auth()->user()?->can('delete', $role) ?? false,
+                // Igual que en la lista: con usuarios o usado por una política no se elimina, ni siquiera el super admin.
+                'delete' => (auth()->user()?->can('delete', $role) ?? false)
+                    && ! $role->users()->exists()
+                    && ! $role->approvalPolicyStepsTargeting()->exists()
+                    && ! $role->approvalPoliciesTargeting()->exists(),
             ],
         ]);
     }

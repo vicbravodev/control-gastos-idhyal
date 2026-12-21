@@ -59,6 +59,35 @@ class NotificationPreferencesTest extends TestCase
         $this->assertFalse(AppSetting::isSettlementReminderDay(20));
     }
 
+    public function test_account_page_lists_every_topic_with_its_mail_choice(): void
+    {
+        $user = User::factory()->create(['notification_preferences' => ['mail' => ['my_requests' => false]]]);
+
+        $topics = collect($this->actingAs($user)
+            ->get(route('notification-preferences.edit'))
+            ->assertOk()
+            ->viewData('page')['props']['topics'])->keyBy('key');
+
+        $this->assertFalse($topics['my_requests']['mail']);
+        $this->assertTrue($topics['to_approve']['mail']);
+    }
+
+    public function test_rules_page_shows_reminders_only_with_the_permission(): void
+    {
+        $this->seed([RoleSeeder::class, PermissionSeeder::class, RolePermissionSeeder::class]);
+
+        $this->actingAs(User::factory()->forRole('asesor')->create())
+            ->get(route('expense-requests.expense-reports.tolerance'))
+            ->assertForbidden();
+
+        $props = $this->actingAs(User::factory()->forRole('contabilidad')->create())
+            ->get(route('expense-requests.expense-reports.tolerance'))
+            ->assertOk()
+            ->viewData('page')['props'];
+        $this->assertSame([3, 7, 14], $props['reminders']['days']);
+        $this->assertSame(7, $props['reminders']['repeat_days']);
+    }
+
     public function test_expense_report_review_notice_goes_only_to_accounting_that_covers_the_region(): void
     {
         $this->seed([RoleSeeder::class, PermissionSeeder::class, RolePermissionSeeder::class]);

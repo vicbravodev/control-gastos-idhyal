@@ -20,6 +20,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware('throttle:6,1')
         ->name('user-password.update');
 
+    Route::get('settings/notification-preferences', [NotificationPreferenceController::class, 'edit'])
+        ->name('notification-preferences.edit');
     Route::put('settings/notification-preferences', [NotificationPreferenceController::class, 'update'])
         ->name('notification-preferences.update');
 

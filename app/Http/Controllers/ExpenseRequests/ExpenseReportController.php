@@ -23,13 +23,22 @@ use Inertia\Response;
 
 class ExpenseReportController extends Controller
 {
-    /** Cuánto puede pasarse lo comprobado de lo aprobado sin volver a la cadena. Lo edita contabilidad. */
+    /**
+     * Reglas de comprobación: tolerancia de excedente (contabilidad) y recordatorio de saldo
+     * pendiente (permiso admin.reminders.manage). Cada parte se ve solo con su permiso.
+     */
     public function tolerance(Request $request): Response
     {
-        abort_unless($request->user()->hasPermission('expense_request.review_accounting'), 403);
+        $tolerance = $request->user()->hasPermission('expense_request.review_accounting');
+        $reminders = $request->user()->hasPermission('admin.reminders.manage');
+        abort_unless($tolerance || $reminders, 403);
 
         return Inertia::render('admin/tolerance', [
-            'overCapTolerancePercent' => AppSetting::overCapTolerancePercent(),
+            'overCapTolerancePercent' => $tolerance ? AppSetting::overCapTolerancePercent() : null,
+            'reminders' => $reminders ? [
+                'days' => AppSetting::settlementReminderDays(),
+                'repeat_days' => AppSetting::settlementReminderRepeatDays(),
+            ] : null,
         ]);
     }
 

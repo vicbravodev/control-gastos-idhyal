@@ -98,8 +98,11 @@ export function useNavigation() {
                     label: 'Políticas de aprobación',
                     href: ApprovalPolicyController.index.url(),
                 },
-                has('expense_request.review_accounting') && {
-                    label: 'Tolerancia de excedente',
+                has(
+                    'expense_request.review_accounting',
+                    'admin.reminders.manage',
+                ) && {
+                    label: 'Tolerancia y recordatorios',
                     href: ExpenseReportController.tolerance.url(),
                 },
             ].filter(Boolean) as NavLink[],

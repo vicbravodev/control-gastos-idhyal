@@ -8,12 +8,21 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
 
 /**
  * Qué avisos le llegan por correo a cada persona. La campana siempre los muestra.
  */
 class NotificationPreferenceController extends Controller
 {
+    public function edit(Request $request): Response
+    {
+        return Inertia::render('settings/notifications', [
+            'topics' => self::topicsFor($request->user()),
+        ]);
+    }
+
     public function update(Request $request): RedirectResponse
     {
         $data = $request->validate([

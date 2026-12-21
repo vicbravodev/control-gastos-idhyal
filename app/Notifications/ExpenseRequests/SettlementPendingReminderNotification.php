@@ -4,6 +4,7 @@ namespace App\Notifications\ExpenseRequests;
 
 use App\Models\ExpenseRequest;
 use App\Models\Settlement;
+use App\Notifications\ExpenseRequests\Concerns\BuildsExpenseRequestMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -11,6 +12,7 @@ use Illuminate\Notifications\Notification;
 
 class SettlementPendingReminderNotification extends Notification implements ShouldQueue
 {
+    use BuildsExpenseRequestMail;
     use Queueable;
 
     public function __construct(
@@ -28,16 +30,21 @@ class SettlementPendingReminderNotification extends Notification implements Shou
 
     public function toMail(object $notifiable): MailMessage
     {
-        $folio = $this->expenseRequest->folio ?? (string) $this->expenseRequest->id;
+        $diff = (int) $this->settlement->difference_cents;
+        $mail = $this->expenseRequestMail(
+            $this->expenseRequest, $notifiable,
+            __('Recordatorio: saldo pendiente'),
+            __('Esta solicitud tiene un saldo de comprobación pendiente de liquidar.'),
+            showRequester: true,
+        );
 
-        return (new MailMessage)
-            ->subject(__('Recordatorio: balance pendiente'))
-            ->line(__('Hay un balance de comprobación pendiente de liquidar para esta solicitud.'))
-            ->line(__('Folio: :folio', ['folio' => $folio]))
-            ->action(
-                __('Ver solicitud'),
-                route('expense-requests.show', $this->expenseRequest),
-            );
+        if ($diff !== 0) {
+            $mail->line($diff > 0
+                ? __('El solicitante debe devolver :amount.', ['amount' => self::money($diff)])
+                : __('La empresa debe reembolsar :amount.', ['amount' => self::money(-$diff)]));
+        }
+
+        return $this->viewRequestAction($mail, $this->expenseRequest);
     }
 
     /**

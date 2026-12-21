@@ -3,6 +3,7 @@
 namespace App\Notifications\ExpenseRequests;
 
 use App\Models\ExpenseRequest;
+use App\Notifications\ExpenseRequests\Concerns\BuildsExpenseRequestMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -10,6 +11,7 @@ use Illuminate\Notifications\Notification;
 
 class ExpenseRequestRejectedNotification extends Notification implements ShouldQueue
 {
+    use BuildsExpenseRequestMail;
     use Queueable;
 
     public function __construct(
@@ -27,17 +29,13 @@ class ExpenseRequestRejectedNotification extends Notification implements ShouldQ
 
     public function toMail(object $notifiable): MailMessage
     {
-        $folio = $this->expenseRequest->folio ?? (string) $this->expenseRequest->id;
+        $mail = $this->expenseRequestMail(
+            $this->expenseRequest, $notifiable,
+            __('Solicitud rechazada'),
+            __('Tu solicitud de gasto fue rechazada.'),
+        );
 
-        return (new MailMessage)
-            ->subject(__('Solicitud de gasto rechazada'))
-            ->line(__('Tu solicitud de gasto fue rechazada.'))
-            ->line(__('Folio: :folio', ['folio' => $folio]))
-            ->line(__('Motivo: :note', ['note' => $this->note]))
-            ->action(
-                __('Ver solicitud'),
-                route('expense-requests.show', $this->expenseRequest),
-            );
+        return $this->viewRequestAction($mail->line(__('Motivo: :note', ['note' => $this->note])), $this->expenseRequest);
     }
 
     /**

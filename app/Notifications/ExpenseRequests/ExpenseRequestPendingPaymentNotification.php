@@ -3,6 +3,7 @@
 namespace App\Notifications\ExpenseRequests;
 
 use App\Models\ExpenseRequest;
+use App\Notifications\ExpenseRequests\Concerns\BuildsExpenseRequestMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -10,6 +11,7 @@ use Illuminate\Notifications\Notification;
 
 class ExpenseRequestPendingPaymentNotification extends Notification implements ShouldQueue
 {
+    use BuildsExpenseRequestMail;
     use Queueable;
 
     public function __construct(public ExpenseRequest $expenseRequest) {}
@@ -24,22 +26,12 @@ class ExpenseRequestPendingPaymentNotification extends Notification implements S
 
     public function toMail(object $notifiable): MailMessage
     {
-        $this->expenseRequest->loadMissing(['expenseConcept', 'user']);
-
-        $folio = $this->expenseRequest->folio ?? (string) $this->expenseRequest->id;
-        $approved = (int) ($this->expenseRequest->approved_amount_cents ?? 0);
-
-        return (new MailMessage)
-            ->subject(__('Solicitud de gasto por pagar'))
-            ->line(__('Una solicitud completó sus aprobaciones y está lista para registrar el pago.'))
-            ->line(__('Folio: :folio', ['folio' => $folio]))
-            ->line(__('Solicitante: :name', ['name' => $this->expenseRequest->user?->name ?? '—']))
-            ->line(__('Concepto: :concept', ['concept' => $this->expenseRequest->conceptLabel()]))
-            ->line(__('Monto aprobado: $:approved', ['approved' => number_format($approved / 100, 2)]))
-            ->action(
-                __('Ver solicitud'),
-                route('expense-requests.show', $this->expenseRequest),
-            );
+        return $this->viewRequestAction($this->expenseRequestMail(
+            $this->expenseRequest, $notifiable,
+            __('Solicitud por pagar'),
+            __('Una solicitud completó sus aprobaciones y está lista para registrar el pago.'),
+            showRequester: true,
+        ), $this->expenseRequest);
     }
 
     /**

@@ -4,6 +4,7 @@ namespace App\Notifications\ExpenseRequests;
 
 use App\Models\ExpenseRequest;
 use App\Models\Settlement;
+use App\Notifications\ExpenseRequests\Concerns\BuildsExpenseRequestMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -11,6 +12,7 @@ use Illuminate\Notifications\Notification;
 
 class SettlementClosedNotification extends Notification implements ShouldQueue
 {
+    use BuildsExpenseRequestMail;
     use Queueable;
 
     public function __construct(
@@ -28,16 +30,11 @@ class SettlementClosedNotification extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
-        $folio = $this->expenseRequest->folio ?? (string) $this->expenseRequest->id;
-
-        return (new MailMessage)
-            ->subject(__('Solicitud cerrada'))
-            ->line(__('Contabilidad cerró el balance; el ciclo de tu solicitud de gasto quedó finalizado.'))
-            ->line(__('Folio: :folio', ['folio' => $folio]))
-            ->action(
-                __('Ver solicitud'),
-                route('expense-requests.show', $this->expenseRequest),
-            );
+        return $this->viewRequestAction($this->expenseRequestMail(
+            $this->expenseRequest, $notifiable,
+            __('Solicitud cerrada'),
+            __('Contabilidad cerró el saldo. Tu solicitud de gasto quedó terminada.'),
+        ), $this->expenseRequest);
     }
 
     /**

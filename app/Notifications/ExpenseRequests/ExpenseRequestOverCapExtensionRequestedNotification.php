@@ -3,6 +3,7 @@
 namespace App\Notifications\ExpenseRequests;
 
 use App\Models\ExpenseRequest;
+use App\Notifications\ExpenseRequests\Concerns\BuildsExpenseRequestMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -10,6 +11,7 @@ use Illuminate\Notifications\Notification;
 
 class ExpenseRequestOverCapExtensionRequestedNotification extends Notification implements ShouldQueue
 {
+    use BuildsExpenseRequestMail;
     use Queueable;
 
     public function __construct(public ExpenseRequest $expenseRequest) {}
@@ -24,22 +26,18 @@ class ExpenseRequestOverCapExtensionRequestedNotification extends Notification i
 
     public function toMail(object $notifiable): MailMessage
     {
-        $this->expenseRequest->loadMissing(['expenseConcept', 'user']);
+        $mail = $this->expenseRequestMail(
+            $this->expenseRequest, $notifiable,
+            __('Re-autorización por excedente'),
+            __('La comprobación excede el monto aprobado y necesita tu autorización.'),
+            showRequester: true,
+        );
 
-        $folio = $this->expenseRequest->folio ?? (string) $this->expenseRequest->id;
-        $approved = (int) ($this->expenseRequest->approved_amount_cents ?? 0);
-        $reported = $this->expenseRequest->recognizedReportedCents();
-
-        return (new MailMessage)
-            ->subject(__('Re-autorización requerida por comprobación que excede el monto aprobado'))
-            ->line(__('La comprobación del folio :folio excede el monto originalmente aprobado y requiere una nueva autorización.', ['folio' => $folio]))
-            ->line(__('Solicitante: :name', ['name' => $this->expenseRequest->user?->name ?? '—']))
-            ->line(__('Monto aprobado: $:approved', ['approved' => number_format($approved / 100, 2)]))
-            ->line(__('Monto comprobado: $:reported', ['reported' => number_format($reported / 100, 2)]))
-            ->action(
-                __('Revisar solicitud'),
-                route('expense-requests.show', $this->expenseRequest),
-            );
+        return $this->viewRequestAction(
+            $mail->line(__('Monto comprobado: :amount', ['amount' => self::money($this->expenseRequest->recognizedReportedCents())])),
+            $this->expenseRequest,
+            __('Revisar solicitud'),
+        );
     }
 
     /**

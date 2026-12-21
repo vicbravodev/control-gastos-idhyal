@@ -3,6 +3,7 @@
 namespace App\Notifications\ExpenseRequests;
 
 use App\Models\ExpenseRequest;
+use App\Notifications\ExpenseRequests\Concerns\BuildsExpenseRequestMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -10,6 +11,7 @@ use Illuminate\Notifications\Notification;
 
 class ExpenseRequestOverCapExtensionResolvedNotification extends Notification implements ShouldQueue
 {
+    use BuildsExpenseRequestMail;
     use Queueable;
 
     public function __construct(
@@ -28,25 +30,19 @@ class ExpenseRequestOverCapExtensionResolvedNotification extends Notification im
 
     public function toMail(object $notifiable): MailMessage
     {
-        $folio = $this->expenseRequest->folio ?? (string) $this->expenseRequest->id;
-
-        $mail = (new MailMessage)
-            ->subject($this->approved
-                ? __('Re-autorización aprobada')
-                : __('Re-autorización rechazada'))
-            ->line($this->approved
+        $mail = $this->expenseRequestMail(
+            $this->expenseRequest, $notifiable,
+            $this->approved ? __('Re-autorización aprobada') : __('Re-autorización rechazada'),
+            $this->approved
                 ? __('Se autorizó el excedente de tu comprobación sobre el monto aprobado.')
-                : __('No se autorizó el excedente de tu comprobación sobre el monto aprobado.'))
-            ->line(__('Folio: :folio', ['folio' => $folio]));
+                : __('No se autorizó el excedente de tu comprobación sobre el monto aprobado.'),
+        );
 
         if (! $this->approved && $this->note !== null) {
             $mail->line(__('Motivo: :note', ['note' => $this->note]));
         }
 
-        return $mail->action(
-            __('Ver solicitud'),
-            route('expense-requests.show', $this->expenseRequest),
-        );
+        return $this->viewRequestAction($mail, $this->expenseRequest);
     }
 
     /**

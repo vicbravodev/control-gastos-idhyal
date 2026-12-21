@@ -46,13 +46,12 @@ final class ExpenseRequestSubmissionAttachmentWriter
             && (int) $attachment->attachable_id === (int) $expenseRequest->getKey();
     }
 
-    public function deleteAttachment(ExpenseRequest $expenseRequest, Attachment $attachment): void
+    public function deleteAttachment(ExpenseRequest $expenseRequest, Attachment $attachment, User $actor): void
     {
         if (! $this->attachmentBelongsToExpenseRequest($expenseRequest, $attachment)) {
             abort(404);
         }
 
-        // El archivo se conserva (CFF); solo se desliga de la solicitud.
-        $attachment->delete();
+        $attachment->removeBy($actor);
     }
 }

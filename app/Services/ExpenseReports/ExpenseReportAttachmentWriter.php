@@ -9,7 +9,7 @@ use Illuminate\Http\UploadedFile;
 
 final class ExpenseReportAttachmentWriter
 {
-    public function removeKind(ExpenseReport $report, string $kind): void
+    public function removeKind(ExpenseReport $report, string $kind, User $actor): void
     {
         $report->loadMissing('attachments');
 
@@ -18,8 +18,7 @@ final class ExpenseReportAttachmentWriter
                 continue;
             }
 
-            // El archivo se conserva (CFF); solo se desliga del comprobante.
-            $attachment->delete();
+            $attachment->removeBy($actor);
         }
     }
 
@@ -29,7 +28,7 @@ final class ExpenseReportAttachmentWriter
         UploadedFile $file,
         string $kind,
     ): void {
-        $this->removeKind($report, $kind);
+        $this->removeKind($report, $kind, $actor);
 
         $directory = $report->expenseRequest->filesDirectory('comprobantes/'.$report->getKey());
         $path = $file->store($directory);

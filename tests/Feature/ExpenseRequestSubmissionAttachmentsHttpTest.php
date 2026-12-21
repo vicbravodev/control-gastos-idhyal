@@ -207,8 +207,11 @@ class ExpenseRequestSubmissionAttachmentsHttpTest extends TestCase
             ]))
             ->assertRedirect(route('expense-requests.show', $expense));
 
+        // Nada se borra: el registro queda marcado con quién lo quitó y el archivo se conserva (CFF).
         $this->assertNull(Attachment::query()->find($attachment->id));
-        Storage::disk('local')->assertExists($path); // el archivo se conserva (CFF)
+        $this->assertSoftDeleted($attachment);
+        $this->assertSame($owner->id, Attachment::withTrashed()->find($attachment->id)->deleted_by_user_id);
+        Storage::disk('local')->assertExists($path);
     }
 
     public function test_update_adds_attachments_while_submitted(): void

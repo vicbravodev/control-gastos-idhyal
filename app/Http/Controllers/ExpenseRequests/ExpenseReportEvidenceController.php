@@ -72,10 +72,8 @@ class ExpenseReportEvidenceController extends Controller
         $this->assertBelongs($expenseRequest, $expenseReport, $evidence);
         abort_unless(ExpenseEvidenceRequirements::canEdit($request->user(), $expenseReport), 403);
 
-        DB::transaction(function () use ($evidence): void {
-            $attachment = $evidence->attachment;
-            // El archivo se conserva (CFF); solo se desliga de la evidencia.
-            $attachment?->delete();
+        DB::transaction(function () use ($request, $evidence): void {
+            $evidence->attachment?->removeBy($request->user());
             $evidence->delete();
         });
 

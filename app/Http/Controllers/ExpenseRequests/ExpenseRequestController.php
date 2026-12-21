@@ -607,13 +607,14 @@ class ExpenseRequestController extends Controller
     }
 
     public function destroySubmissionAttachment(
+        Request $request,
         ExpenseRequest $expense_request,
         Attachment $attachment,
         ExpenseRequestSubmissionAttachmentWriter $submissionAttachments,
     ): RedirectResponse {
         $this->authorize('deleteSubmissionAttachment', [$expense_request, $attachment]);
 
-        $submissionAttachments->deleteAttachment($expense_request, $attachment);
+        $submissionAttachments->deleteAttachment($expense_request, $attachment, $request->user());
 
         return redirect()
             ->route('expense-requests.show', $expense_request)

@@ -86,7 +86,9 @@ class ExpenseRequestController extends Controller
             'totalCents' => (int) (clone $filtered)->sum('requested_amount_cents'),
             'filters' => $filters,
             'groups' => $groups,
-            'regions' => $user->hasExpenseRequestOversight()
+            'supervises' => $user->hasExpenseRequestOversight(),
+            // El filtro de región solo sirve a quien ve todo el país.
+            'regions' => $user->hasExpenseRequestOversight() && ! ExpenseRequestList::hasTerritory($user)
                 ? Region::query()->orderBy('name')->get(['id', 'name'])
                 : [],
         ]);

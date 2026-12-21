@@ -55,6 +55,7 @@ type Props = {
     filters: Filters;
     groups: { id: string; label: string; count: number }[];
     regions: { id: number; name: string }[];
+    supervises: boolean;
 };
 
 const plural = (n: number) => (n === 1 ? '1 solicitud' : `${n} solicitudes`);
@@ -68,6 +69,7 @@ export default function ExpenseRequestsIndex({
     filters,
     groups,
     regions,
+    supervises,
 }: Props) {
     const [search, setSearch] = useState(filters.search);
     const [showFilters, setShowFilters] = useState(false);
@@ -128,7 +130,7 @@ export default function ExpenseRequestsIndex({
                     <div>
                         <h1 className="t-h1">Solicitudes de gasto</h1>
                         <p className="mt-1 text-ink-3">
-                            {regions.length > 0
+                            {supervises
                                 ? 'Las que creaste o supervisas, de la más reciente a la más vieja.'
                                 : 'Las solicitudes que creaste, de la más reciente a la más vieja.'}
                         </p>

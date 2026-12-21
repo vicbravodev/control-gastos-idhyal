@@ -5,12 +5,14 @@ namespace App\Services\ExpenseRequests;
 use App\Enums\ExpenseRequestStatus as S;
 use App\Models\ExpenseRequest;
 use App\Models\User;
+use App\Services\Approvals\ApprovalTerritory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 
 /**
  * Filtros de la lista de solicitudes, compartidos por la página y la exportación a Excel.
- * Quien tiene supervisión ve todas; los demás, solo las suyas.
+ * Misma regla que ExpenseRequestPolicy::view: las suyas, más las de su territorio si tiene
+ * supervisión (sin territorio, todas). Las que solo le tocan por aprobar están en Pendientes.
  */
 final class ExpenseRequestList
 {
@@ -68,7 +70,14 @@ final class ExpenseRequestList
     public static function base(User $user, array $f): Builder
     {
         return ExpenseRequest::query()
-            ->unless($user->hasExpenseRequestOversight(), fn ($q) => $q->where('user_id', $user->id))
+            ->where(function ($q) use ($user): void {
+                if (! $user->hasExpenseRequestOversight()) {
+                    $q->where('user_id', $user->id);
+                } elseif (self::hasTerritory($user)) {
+                    $q->where('user_id', $user->id)
+                        ->orWhere(fn ($q) => ApprovalTerritory::scopeExpenseRequests($q, $user));
+                }
+            })
             ->when($f['search'] !== '', function ($q) use ($f): void {
                 $like = '%'.mb_strtolower($f['search']).'%';
                 $q->where(fn ($q) => $q->whereRaw('lower(folio) like ?', [$like])
@@ -92,6 +101,12 @@ final class ExpenseRequestList
     public static function inGroup(Builder $query, string $group): Builder
     {
         return $group === '' ? $query : $query->whereIn('status', self::GROUPS[$group][1]);
+    }
+
+    /** Sin estado ni región ve todo el país (oficina central). */
+    public static function hasTerritory(User $user): bool
+    {
+        return $user->state_id !== null || $user->region_id !== null;
     }
 
     public static function region(ExpenseRequest $r): string

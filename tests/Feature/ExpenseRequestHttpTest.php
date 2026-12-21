@@ -224,6 +224,31 @@ class ExpenseRequestHttpTest extends TestCase
                 ->where('expenseRequests.data.0.requester_name', $other->name));
     }
 
+    public function test_expense_request_index_limits_coordinators_to_their_territory(): void
+    {
+        $this->seed(RoleSeeder::class);
+        $norte = Region::query()->create(['code' => 'N', 'name' => 'Norte']);
+        $sur = Region::query()->create(['code' => 'S', 'name' => 'Sur']);
+        $inNorte = ExpenseRequest::factory()->create([
+            'user_id' => User::factory()->create()->id,
+            'state_id' => State::query()->create(['code' => 'NA', 'name' => 'Norte A', 'region_id' => $norte->id])->id,
+            'folio' => 'EXP-NORTE',
+        ]);
+        ExpenseRequest::factory()->create([
+            'user_id' => User::factory()->create()->id,
+            'state_id' => State::query()->create(['code' => 'SA', 'name' => 'Sur A', 'region_id' => $sur->id])->id,
+        ]);
+        $coord = User::factory()->forRole('coord_regional')->create(['region_id' => $norte->id, 'state_id' => null]);
+
+        $this->actingAs($coord)
+            ->get(route('expense-requests.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('expenseRequests.data', 1)
+                ->where('expenseRequests.data.0.folio', $inNorte->folio)
+                ->where('regions', [])
+                ->where('supervises', true));
+    }
+
     public function test_expense_request_export_downloads_only_visible_requests(): void
     {
         $user = User::factory()->create();

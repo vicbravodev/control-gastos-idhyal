@@ -12,7 +12,6 @@ import {
 } from '@/components/ui/collapsible';
 import { formatCentsMx } from '@/lib/money';
 
-import ExpenseReportCfdiCard from './expense-report-cfdi-card';
 import ExpenseReportSummaryCard from './expense-report-summary-card';
 import type { ExpenseReportSummary } from './types';
 
@@ -34,22 +33,12 @@ function ReportBody({
     canDownloadXml: boolean;
 }) {
     return (
-        <div className="flex flex-col gap-4">
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 [&>*]:min-w-0">
-                <ExpenseReportSummaryCard
-                    expenseRequestId={expenseRequestId}
-                    report={report}
-                    canDownloadPdf={canDownloadPdf}
-                    canDownloadXml={canDownloadXml}
-                />
-                {report.cfdi ? (
-                    <ExpenseReportCfdiCard
-                        cfdi={report.cfdi}
-                        label={report.label}
-                    />
-                ) : null}
-            </div>
-        </div>
+        <ExpenseReportSummaryCard
+            expenseRequestId={expenseRequestId}
+            report={report}
+            canDownloadPdf={canDownloadPdf}
+            canDownloadXml={canDownloadXml}
+        />
     );
 }
 
@@ -85,27 +74,20 @@ function CollapsibleReport({
             id={reportAnchorId(report.id)}
             open={open}
             onOpenChange={onOpenChange}
-            className={`scroll-mt-24 overflow-hidden rounded-md border bg-sheet ${
-                needsReview && canReview
-                    ? 'border-warning/60 ring-1 ring-warning/30'
-                    : 'border-border'
-            }`}
+            className="scroll-mt-24 overflow-hidden rounded-md border border-line bg-sheet"
         >
-            <CollapsibleTrigger className="group flex w-full flex-wrap items-center gap-3 px-5 py-3.5 text-left transition-colors hover:bg-[var(--card-soft)]">
+            <CollapsibleTrigger className="group flex w-full flex-wrap items-center gap-3 px-5 py-3.5 text-left transition-colors hover:bg-sunken">
                 <ChevronRight
-                    className={`size-4 shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-90' : ''}`}
+                    className={`size-4 shrink-0 text-ink-3 transition-transform ${open ? 'rotate-90' : ''}`}
                     aria-hidden
                 />
-                <FileText
-                    className="size-4 shrink-0 text-[var(--brand-blue-600)]"
-                    aria-hidden
-                />
+                <FileText className="size-4 shrink-0 text-ink-3" aria-hidden />
                 <div className="flex min-w-0 flex-col">
                     <span className="truncate text-sm font-semibold">
                         {headerTitle}
                     </span>
                     {reviewerLine ? (
-                        <span className="truncate text-xs text-muted-foreground">
+                        <span className="truncate text-xs text-ink-3">
                             {reviewerLine}
                         </span>
                     ) : null}
@@ -118,15 +100,15 @@ function CollapsibleReport({
                     }
                 />
                 {needsReview && canReview ? (
-                    <span className="rounded-full bg-warning px-2 py-0.5 text-[11px] font-semibold text-warning-foreground">
-                        Te toca decidir
+                    <span className="text-xs font-medium text-pending-ink">
+                        La decides arriba
                     </span>
                 ) : null}
                 <span className="t-num ml-auto text-sm font-semibold tabular-nums">
                     {formatCentsMx(report.reported_amount_cents)}
                 </span>
             </CollapsibleTrigger>
-            <CollapsibleContent className="border-t border-border bg-[var(--card-soft)] p-4">
+            <CollapsibleContent className="border-t border-line">
                 <ReportBody
                     report={report}
                     expenseRequestId={expenseRequestId}
@@ -136,7 +118,7 @@ function CollapsibleReport({
                 {canRemove &&
                 (report.status === 'submitted' ||
                     report.status === 'rejected') ? (
-                    <div className="mt-3 flex justify-end">
+                    <div className="flex justify-end border-t border-line px-5 py-3">
                         <Button
                             variant="outline"
                             size="sm"
@@ -258,10 +240,7 @@ export default function ExpenseReportsSection({
     return (
         <section className="flex flex-col gap-3">
             <header className="flex items-center gap-2.5">
-                <FileText
-                    className="size-4 text-[var(--brand-blue-600)]"
-                    aria-hidden
-                />
+                <FileText className="size-4 text-ink-3" aria-hidden />
                 <h2 className="text-sm font-semibold">{headerTitle}</h2>
             </header>
 

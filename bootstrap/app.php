@@ -33,5 +33,9 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withSchedule(function (Schedule $schedule): void {
         $schedule->command('settlements:send-pending-reminders')->daily();
+        // Verificación con el SAT (solo hace algo en marcas con verifies_cfdi_with_sat).
+        $schedule->command('sat:sync-69b')->weeklyOn(1, '05:00');
+        $schedule->command('sat:recheck-cfdis')->weeklyOn(1, '06:00');
+        $schedule->command('sat:recheck-cfdis --pending')->hourly();
     })
     ->create();

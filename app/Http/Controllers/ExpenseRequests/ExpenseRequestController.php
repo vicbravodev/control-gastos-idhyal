@@ -42,6 +42,7 @@ use App\Services\ExpenseRequests\ExpenseRequestPaymentReceiptPdf;
 use App\Services\ExpenseRequests\ExpenseRequestSettlementLiquidationReceiptPdf;
 use App\Services\ExpenseRequests\ExpenseRequestSubmissionAttachmentWriter;
 use App\Services\ExpenseRequests\ExpenseRequestSubmissionReceiptPdf;
+use App\Services\Sat\ExpenseReportFiscalWarnings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -686,8 +687,13 @@ class ExpenseRequestController extends Controller
             'has_pdf_and_xml' => $writer->hasPdfAndXml($report),
             'verification_pdf_attachment_id' => $writer->findVerificationAttachment($report, 'pdf')?->id,
             'verification_xml_attachment_id' => $writer->findVerificationAttachment($report, 'xml')?->id,
+            'fiscal_warnings' => ExpenseReportFiscalWarnings::for($report),
             'cfdi' => $report->cfdi_uuid === null ? null : [
                 'uuid' => $report->cfdi_uuid,
+                'sat_estado' => $report->sat_estado?->value,
+                'sat_estado_label' => $report->sat_estado?->label(),
+                'sat_emisor_69b' => $report->sat_emisor_69b?->value,
+                'sat_checked_at' => $report->sat_checked_at?->toIso8601String(),
                 'emisor_rfc' => $report->cfdi_emisor_rfc,
                 'emisor_nombre' => $report->cfdi_emisor_nombre,
                 'emisor_regimen_fiscal' => $report->cfdi_emisor_regimen_fiscal,

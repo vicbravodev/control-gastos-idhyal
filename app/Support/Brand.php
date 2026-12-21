@@ -7,7 +7,7 @@ use InvalidArgumentException;
 class Brand
 {
     /**
-     * @return array{key: string, name: string, app_name: string, logo: string, logo_alt: string, pdf: array{primary: string, accent: string}, modules: array{syndicates: bool, receipts: bool}, validates_cfdi_receiver_rfc: bool}
+     * @return array{key: string, name: string, app_name: string, logo: string, logo_alt: string, pdf: array{primary: string, accent: string}, modules: array{syndicates: bool, receipts: bool}, validates_cfdi_receiver_rfc: bool, verifies_cfdi_with_sat: bool}
      */
     public static function current(): array
     {

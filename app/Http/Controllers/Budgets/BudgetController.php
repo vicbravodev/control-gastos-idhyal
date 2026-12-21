@@ -129,7 +129,10 @@ class BudgetController extends Controller
         $budget->loadCount('ledgerEntries');
 
         return Inertia::render('budgets/edit', array_merge($this->budgetFormShared(), [
-            'budget' => $this->presentBudgetForForm($budget),
+            'budget' => $this->presentBudgetForForm($budget) + array_intersect_key(
+                $this->presentBudgetSummary($budget),
+                array_flip(['committed_cents', 'spent_cents']),
+            ),
             'audits' => $this->presentAudits($budget),
             'can' => [
                 'update' => auth()->user()?->can('update', $budget) ?? false,

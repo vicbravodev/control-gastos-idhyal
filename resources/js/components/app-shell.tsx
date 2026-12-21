@@ -8,7 +8,6 @@ import {
     Plus,
     Settings,
     Sun,
-    Palmtree,
     Bell,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -131,13 +130,13 @@ function DesktopBar({ nav }: { nav: ReturnType<typeof useNavigation> }) {
 
             <div className="flex items-center gap-2">
                 <NotificationHeaderWidget />
-                <AccountMenu vacaciones={nav.vacaciones} />
+                <AccountMenu />
             </div>
         </header>
     );
 }
 
-function AccountMenu({ vacaciones }: { vacaciones: NavLink[] }) {
+function AccountMenu() {
     const user = usePage().props.auth.user;
     const initials = useInitials();
 
@@ -171,33 +170,23 @@ function AccountMenu({ vacaciones }: { vacaciones: NavLink[] }) {
                     </span>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <AccountLinks vacaciones={vacaciones} asMenu />
+                <AccountLinks asMenu />
             </DropdownMenuContent>
         </DropdownMenu>
     );
 }
 
-/** Mi cuenta, Apariencia, Vacaciones (mientras siga en la app) y Salir: en el menú de cuenta y en "Más". */
+/** Mi cuenta, Apariencia y Salir: en el menú de cuenta y en "Más". */
 function AccountLinks({
-    vacaciones,
     asMenu = false,
     onNavigate,
 }: {
-    vacaciones: NavLink[];
     asMenu?: boolean;
     onNavigate?: () => void;
 }) {
     const links: [string, string, typeof Settings][] = [
         ['Mi cuenta', editProfile().url, Settings],
         ['Apariencia', editAppearance().url, Sun],
-        ...vacaciones.map(
-            (v) =>
-                [v.label, v.href, Palmtree] as [
-                    string,
-                    string,
-                    typeof Settings,
-                ],
-        ),
     ];
     const logoutLink = (
         <Link
@@ -447,10 +436,7 @@ function MobileTabBar({ nav }: { nav: ReturnType<typeof useNavigation> }) {
                     {rest.length > 0 ? (
                         <hr className="my-1 border-line" />
                     ) : null}
-                    <AccountLinks
-                        vacaciones={nav.vacaciones}
-                        onNavigate={() => setMore(false)}
-                    />
+                    <AccountLinks onNavigate={() => setMore(false)} />
                 </SheetContent>
             </Sheet>
         </>

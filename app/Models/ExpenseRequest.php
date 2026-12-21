@@ -37,6 +37,7 @@ class ExpenseRequest extends Model
         'trip_purpose',
         'delivery_method',
         'is_reimbursement',
+        'syndicate_id',
     ];
 
     /**
@@ -51,6 +52,14 @@ class ExpenseRequest extends Model
             'trip_starts_on' => 'date',
             'trip_ends_on' => 'date',
         ];
+    }
+
+    /**
+     * @return BelongsTo<Syndicate, $this>
+     */
+    public function syndicate(): BelongsTo
+    {
+        return $this->belongsTo(Syndicate::class);
     }
 
     /**

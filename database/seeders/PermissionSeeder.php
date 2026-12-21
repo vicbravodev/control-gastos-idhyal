@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Permission;
+use App\Support\Brand;
 use Illuminate\Database\Seeder;
 
 class PermissionSeeder extends Seeder
@@ -33,7 +34,7 @@ class PermissionSeeder extends Seeder
      */
     public static function catalog(): array
     {
-        return [
+        $catalog = [
             'expense_requests' => [
                 'expense_request.view_any' => 'Ver bandeja completa de solicitudes de gasto',
                 'expense_request.view_pending_balances' => 'Ver bandeja de balances pendientes',
@@ -79,9 +80,20 @@ class PermissionSeeder extends Seeder
             'reports' => [
                 'report.expenses.view' => 'Ver y descargar reporte de gastos',
             ],
+            'syndicates' => [
+                'syndicate.manage' => 'Gestionar el catálogo de sindicatos',
+                'syndicate_receipt.cancel' => 'Cancelar recibos sindicales',
+            ],
             'system' => [
                 'system.bypass_all' => 'Bypass total de autorización (acceso completo)',
             ],
         ];
+
+        // Sindicatos solo existen en marcas con ese módulo (config/brand.php).
+        if (! Brand::module('syndicates')) {
+            unset($catalog['syndicates']);
+        }
+
+        return $catalog;
     }
 }

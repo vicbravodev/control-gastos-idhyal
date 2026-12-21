@@ -57,6 +57,8 @@ class UpdateStaffUserRequest extends FormRequest
             'state_id' => ['nullable', 'integer', Rule::exists('states', 'id')],
             'department_id' => ['nullable', 'integer', Rule::exists('departments', 'id')],
             'hire_date' => ['nullable', 'date', 'before_or_equal:today'],
+            'syndicate_ids' => ['sometimes', 'array'],
+            'syndicate_ids.*' => ['integer', Rule::exists('syndicates', 'id')],
         ];
     }
 

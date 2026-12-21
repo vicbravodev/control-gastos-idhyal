@@ -49,6 +49,13 @@ class BrandTest extends TestCase
 
         $this->get('/login')->assertInertia(fn ($page) => $page
             ->where('brand.name', 'CONASIM')
+            ->where('brand.modules.syndicates', true)
+            ->where('brand.modules.receipts', true));
+    }
+
+    public function test_idhyal_has_no_syndicate_modules(): void
+    {
+        $this->get('/login')->assertInertia(fn ($page) => $page
             ->where('brand.modules.syndicates', false)
             ->where('brand.modules.receipts', false));
     }

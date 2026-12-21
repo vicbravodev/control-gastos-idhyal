@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Middleware\EnsureBrandModule;
 use App\Http\Middleware\EnsureCuentasSession;
+use App\Http\Middleware\EnsurePermission;
 use App\Http\Middleware\EnsureUserHasRole;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\HandleAppearance;
@@ -32,6 +34,8 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'role' => EnsureUserHasRole::class,
+            'permission' => EnsurePermission::class,
+            'module' => EnsureBrandModule::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

@@ -25,6 +25,7 @@ export const MODULE_LABELS: Record<string, string> = {
     approval_policies: 'Políticas de aprobación',
     admin: 'Administración',
     reports: 'Reportes',
+    syndicates: 'Sindicatos',
     system: 'Sistema',
 };
 

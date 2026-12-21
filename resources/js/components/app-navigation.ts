@@ -4,19 +4,28 @@ import RegionController from '@/actions/App/Http/Controllers/Admin/RegionControl
 import RoleController from '@/actions/App/Http/Controllers/Admin/RoleController';
 import StaffUserController from '@/actions/App/Http/Controllers/Admin/StaffUserController';
 import StateController from '@/actions/App/Http/Controllers/Admin/StateController';
+import SyndicateController from '@/actions/App/Http/Controllers/Admin/SyndicateController';
 import ApprovalPolicyController from '@/actions/App/Http/Controllers/ApprovalPolicies/ApprovalPolicyController';
 import BudgetController from '@/actions/App/Http/Controllers/Budgets/BudgetController';
 import ExpenseConceptController from '@/actions/App/Http/Controllers/ExpenseConcepts/ExpenseConceptController';
 import ExpenseReportController from '@/actions/App/Http/Controllers/ExpenseRequests/ExpenseReportController';
 import ExpenseRequestController from '@/actions/App/Http/Controllers/ExpenseRequests/ExpenseRequestController';
 import ExpenseAnalyticsController from '@/actions/App/Http/Controllers/Reports/ExpenseAnalyticsController';
+import CompanyController from '@/actions/App/Http/Controllers/Syndicates/CompanyController';
+import SyndicateReceiptController from '@/actions/App/Http/Controllers/Syndicates/SyndicateReceiptController';
 import { dashboard } from '@/routes';
 
 export type NavLink = { label: string; href: string };
 export type NavLinkGroup = { label: string; links: NavLink[] };
 
 export type Section = {
-    id: 'pendientes' | 'solicitudes' | 'presupuestos' | 'reportes' | 'admin';
+    id:
+        | 'pendientes'
+        | 'solicitudes'
+        | 'recibos'
+        | 'presupuestos'
+        | 'reportes'
+        | 'admin';
     label: string;
     href: string;
     /** Pestañas bajo la barra (Pendientes, Reportes) o columna lateral (Administración). */
@@ -29,6 +38,7 @@ const OWNED: [Section['id'], string[]][] = [
     ['pendientes', ['/dashboard']],
     ['admin', ['/expense-requests/expense-reports/tolerance']],
     ['solicitudes', ['/expense-requests']],
+    ['recibos', ['/syndicate-receipts', '/companies']],
     ['presupuestos', ['/budgets']],
     ['reportes', ['/reports', '/admin/reports']],
     ['admin', ['/admin', '/expense-concepts', '/approval-policies']],
@@ -47,6 +57,7 @@ export function useNavigation() {
     const has = (...slugs: string[]) =>
         slugs.some((s) => permissions.includes(s));
 
+    const syndicatesOn = page.props.brand.modules.syndicates;
     const reportesTabs: NavLink[] = [];
 
     if (has('report.expenses.view')) {
@@ -85,6 +96,11 @@ export function useNavigation() {
                     label: 'Estados',
                     href: StateController.index.url(),
                 },
+                syndicatesOn &&
+                    has('syndicate.manage') && {
+                        label: 'Sindicatos',
+                        href: SyndicateController.index.url(),
+                    },
             ].filter(Boolean) as NavLink[],
         },
         {
@@ -121,6 +137,24 @@ export function useNavigation() {
             href: ExpenseRequestController.index.url(),
         },
     ];
+
+    if (
+        page.props.brand.modules.receipts &&
+        page.props.auth.user?.has_syndicates
+    ) {
+        sections.push({
+            id: 'recibos',
+            label: 'Recibos',
+            href: SyndicateReceiptController.index.url(),
+            tabs: [
+                {
+                    label: 'Recibos',
+                    href: SyndicateReceiptController.index.url(),
+                },
+                { label: 'Empresas', href: CompanyController.index.url() },
+            ],
+        });
+    }
 
     if (has('budget.manage', 'budget.view_any')) {
         sections.push({

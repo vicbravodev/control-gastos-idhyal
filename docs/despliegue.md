@@ -72,6 +72,7 @@ php artisan db:seed --class=RoleSeeder --force
 php artisan db:seed --class=PermissionSeeder --force
 php artisan db:seed --class=RolePermissionSeeder --force
 php artisan db:seed --class=ApprovalPolicySeeder --force
+php artisan db:seed --class=SyndicateSeeder --force   # solo hace algo en Conasim
 ```
 
 Nunca `db:seed` sin clase ni `migrate --seed`: el seeder general trae datos de demo.

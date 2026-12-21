@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Enums\UserGender;
 use App\Models\ApprovalPolicy;
+use App\Models\Syndicate;
 use App\Services\Inbox\PendingInbox;
 use App\Support\AppMode;
 use App\Support\Brand;
@@ -61,6 +62,8 @@ class HandleInertiaRequests extends Middleware
             $payload['can_manage_approval_policies'] = $user->can('viewAny', ApprovalPolicy::class);
             $payload['can_manage_roles'] = $user->hasPermission('admin.roles.manage');
             $payload['can_view_reports'] = $user->hasPermission('report.expenses.view');
+            // Sección de recibos: solo en marcas con sindicatos y con alguno asignado.
+            $payload['has_syndicates'] = Brand::module('syndicates') && Syndicate::query()->visibleTo($user)->exists();
             $payload['unread_notifications_count'] = $user->unreadNotifications()->count();
             $payload['greeting'] = ($user->gender ?? UserGender::PreferNotToSay)->greeting();
             $authUser = $payload;

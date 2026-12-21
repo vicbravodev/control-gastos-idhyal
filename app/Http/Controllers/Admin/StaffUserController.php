@@ -9,7 +9,9 @@ use App\Models\Department;
 use App\Models\Permission;
 use App\Models\Region;
 use App\Models\Role;
+use App\Models\Syndicate;
 use App\Models\User;
+use App\Support\Brand;
 use App\Support\Cuentas;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -106,6 +108,7 @@ class StaffUserController extends Controller
 
         return Inertia::render('admin/users/edit', array_merge($this->formShared(), [
             'user' => $this->presentUserRow($user),
+            'syndicateIds' => $user->syndicates()->pluck('syndicates.id'),
             'isSelf' => $user->is(auth()->user()),
         ]));
     }
@@ -131,6 +134,10 @@ class StaffUserController extends Controller
             'department_id' => $request->filled('department_id') ? $request->integer('department_id') : null,
             'hire_date' => $request->filled('hire_date') ? $request->date('hire_date') : null,
         ]);
+
+        if (Brand::module('syndicates') && $request->has('syndicate_ids')) {
+            $user->syndicates()->sync($request->array('syndicate_ids'));
+        }
 
         return redirect()
             ->route('admin.users.index')
@@ -184,6 +191,10 @@ class StaffUserController extends Controller
             'permissionsTotal' => Permission::query()->count(),
             'regions' => Region::query()->orderBy('name')->get(['id', 'name', 'code']),
             'departments' => Department::query()->where('is_active', true)->orderBy('position')->orderBy('name')->get(['id', 'name', 'code']),
+            // Solo en marcas con sindicatos: a cuáles entra la persona (los que ve en recibos y solicitudes).
+            'syndicates' => Brand::module('syndicates')
+                ? Syndicate::query()->where('is_active', true)->orderBy('name')->get()->map(fn (Syndicate $s): array => ['id' => $s->id, 'name' => $s->label()])
+                : null,
         ];
     }
 

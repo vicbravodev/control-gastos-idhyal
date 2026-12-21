@@ -21,6 +21,7 @@ class DatabaseSeeder extends Seeder
         $this->call(PermissionSeeder::class);
         $this->call(RolePermissionSeeder::class);
         $this->call(ApprovalPolicySeeder::class);
+        $this->call(SyndicateSeeder::class);
 
         // El demo crea un super admin con contraseña conocida: nunca en producción.
         if (app()->environment(['local', 'testing'])) {

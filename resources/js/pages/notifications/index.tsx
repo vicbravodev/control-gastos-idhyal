@@ -1,23 +1,11 @@
-import { Form, Head, Link, usePage } from '@inertiajs/react';
-import { Bell } from 'lucide-react';
+import { Form, Link, router } from '@inertiajs/react';
+import { Check } from 'lucide-react';
 import ExpenseRequestController from '@/actions/App/Http/Controllers/ExpenseRequests/ExpenseRequestController';
 import NotificationInboxController from '@/actions/App/Http/Controllers/NotificationInboxController';
-import { EmptyState } from '@/components/empty-state';
-import Heading from '@/components/heading';
 import { PaginationNav } from '@/components/pagination-nav';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
-import AppLayout from '@/layouts/app-layout';
-import { dashboard } from '@/routes';
-import type { BreadcrumbItem } from '@/types';
+import SettingsLayout from '@/layouts/settings/layout';
+import { cn } from '@/lib/utils';
 
 type Row = {
     id: string;
@@ -26,6 +14,7 @@ type Row = {
     title: string;
     body_lines: string[];
     expense_request_id: number | null;
+    folio: string | null;
 };
 
 type Paginator = {
@@ -33,182 +22,228 @@ type Paginator = {
     links: { url: string | null; label: string; active: boolean }[];
     last_page: number;
     current_page: number;
+    total: number;
 };
 
-const breadcrumbs: BreadcrumbItem[] = [
-    { title: 'Dashboard', href: dashboard() },
-    {
-        title: 'Notificaciones',
-        href: NotificationInboxController.index.url(),
-    },
-];
+function when(iso: string | null): string {
+    return iso
+        ? new Intl.DateTimeFormat('es-MX', {
+              dateStyle: 'medium',
+              timeStyle: 'short',
+          }).format(new Date(iso))
+        : '';
+}
 
-function formatWhen(iso: string | null): string {
+/** Hoy, Ayer o Antes, según el día local. */
+function bucket(iso: string | null): string {
     if (!iso) {
-        return '';
+        return 'Antes';
     }
 
-    try {
-        return new Intl.DateTimeFormat('es-MX', {
-            dateStyle: 'medium',
-            timeStyle: 'short',
-        }).format(new Date(iso));
-    } catch {
-        return iso;
-    }
+    const day = (d: Date) =>
+        new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    const diff = (day(new Date()) - day(new Date(iso))) / 86_400_000;
+
+    return diff <= 0 ? 'Hoy' : diff === 1 ? 'Ayer' : 'Antes';
 }
 
 export default function NotificationsIndex({
     notifications,
+    filter,
+    counts,
 }: {
     notifications: Paginator;
+    filter: 'all' | 'unread';
+    counts: { all: number; unread: number };
 }) {
-    const page = usePage<{
-        flash?: { status?: string | null };
-    }>();
-    const { flash } = page.props;
+    const groups: [string, Row[]][] = [];
+
+    for (const row of notifications.data) {
+        const b = bucket(row.created_at);
+        const last = groups.at(-1);
+
+        if (last && last[0] === b) {
+            last[1].push(row);
+        } else {
+            groups.push([b, [row]]);
+        }
+    }
+
+    const chip = (value: 'all' | 'unread', label: string, n: number) => (
+        <button
+            type="button"
+            aria-pressed={filter === value}
+            onClick={() =>
+                router.get(
+                    NotificationInboxController.index.url(),
+                    value === 'unread' ? { filter: 'unread' } : {},
+                    { preserveScroll: true },
+                )
+            }
+            className="group inline-flex h-8 items-center gap-1.5 rounded-sm border border-line-strong bg-sheet px-2.5 text-sm aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-sheet"
+        >
+            {label}
+            <span className="text-ink-3 tabular-nums group-aria-pressed:text-sheet/70">
+                {n}
+            </span>
+        </button>
+    );
 
     return (
-        <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title="Notificaciones" />
-            <div className="flex animate-fade-in flex-col gap-4 p-4">
-                {flash?.status && (
-                    <Alert>
-                        <AlertDescription>{flash.status}</AlertDescription>
-                    </Alert>
-                )}
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                    <Heading
-                        title="Notificaciones"
-                        description="Alertas del sistema relacionadas con solicitudes de gasto y tareas pendientes."
-                    />
+        <SettingsLayout
+            title="Notificaciones"
+            description="Avisos de tus solicitudes de gasto y tareas pendientes."
+        >
+            <section className="overflow-hidden rounded-md border border-line bg-sheet">
+                <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-3">
+                    {chip('all', 'Todas', counts.all)}
+                    {chip('unread', 'Sin leer', counts.unread)}
                     <Form
                         {...NotificationInboxController.markAllRead.form.post()}
                         options={{ preserveScroll: true }}
+                        className="ms-auto"
                     >
                         {({ processing }) => (
                             <Button
                                 type="submit"
                                 variant="outline"
-                                disabled={
-                                    processing ||
-                                    notifications.data.length === 0
-                                }
+                                size="sm"
+                                disabled={processing || counts.unread === 0}
                             >
-                                {processing
-                                    ? 'Marcando…'
-                                    : 'Marcar todas como leídas'}
+                                <Check />
+                                Marcar todas como leídas
                             </Button>
                         )}
                     </Form>
                 </div>
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Bandeja</CardTitle>
-                        <CardDescription>
-                            Las notificaciones más recientes aparecen primero.
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        {notifications.data.length === 0 ? (
-                            <EmptyState
-                                icon={Bell}
-                                title="Sin notificaciones"
-                                description="No tienes notificaciones."
-                            />
-                        ) : (
-                            <>
-                                <ul className="divide-y rounded-md border">
-                                    {notifications.data.map((row) => (
-                                        <li key={row.id}>
-                                            <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-start sm:justify-between">
-                                                <div className="min-w-0 space-y-1">
-                                                    <div className="flex flex-wrap items-center gap-2">
-                                                        <span className="font-medium">
-                                                            {row.title}
-                                                        </span>
-                                                        {row.read_at ===
-                                                        null ? (
-                                                            <Badge variant="secondary">
-                                                                Sin leer
-                                                            </Badge>
-                                                        ) : null}
-                                                    </div>
-                                                    <p className="text-xs text-muted-foreground">
-                                                        {formatWhen(
-                                                            row.created_at,
-                                                        )}
-                                                    </p>
-                                                    <div className="space-y-0.5 text-sm text-muted-foreground">
-                                                        {row.body_lines.map(
-                                                            (line, i) => (
-                                                                <p key={i}>
-                                                                    {line}
-                                                                </p>
-                                                            ),
-                                                        )}
-                                                    </div>
-                                                </div>
-                                                <div className="flex shrink-0 flex-col gap-2 sm:items-end">
-                                                    {row.expense_request_id !==
-                                                    null ? (
-                                                        <Button
-                                                            asChild
-                                                            size="sm"
+
+                {notifications.data.length === 0 ? (
+                    <div className="px-6 py-16 text-center">
+                        <h3 className="t-h3">
+                            {filter === 'unread'
+                                ? 'Nada sin leer'
+                                : 'Sin notificaciones'}
+                        </h3>
+                        <p className="text-ink-3">
+                            Aquí aparecen los avisos de tus solicitudes.
+                        </p>
+                    </div>
+                ) : (
+                    groups.map(([label, rows]) => (
+                        <div key={label}>
+                            <div className="t-overline border-b border-line bg-sunken px-5 py-2">
+                                {label}
+                            </div>
+                            <ul className="divide-y divide-line border-b border-line">
+                                {rows.map((row) => {
+                                    const unread = row.read_at === null;
+                                    const lines = row.body_lines.filter(
+                                        (l) =>
+                                            !row.folio ||
+                                            l !== `Folio: ${row.folio}`,
+                                    );
+
+                                    return (
+                                        <li
+                                            key={row.id}
+                                            className={cn(
+                                                'relative flex flex-col gap-2 py-3.5 pr-5 pl-10',
+                                                unread && 'bg-brand-soft/60',
+                                            )}
+                                        >
+                                            {unread ? (
+                                                <span
+                                                    className="absolute top-5 left-5 size-2 rounded-full bg-brand"
+                                                    aria-label="Sin leer"
+                                                />
+                                            ) : null}
+                                            <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+                                                <b className="font-semibold">
+                                                    {row.title}
+                                                </b>
+                                                <span className="text-[13px] text-ink-3 tabular-nums">
+                                                    {when(row.created_at)}
+                                                </span>
+                                            </div>
+                                            {lines.length ? (
+                                                <p className="text-sm text-ink-2">
+                                                    {lines.join(' ')}
+                                                </p>
+                                            ) : null}
+                                            <div className="flex flex-wrap items-center gap-3">
+                                                {row.folio ? (
+                                                    <span className="t-folio">
+                                                        {row.folio}
+                                                    </span>
+                                                ) : null}
+                                                {row.expense_request_id !==
+                                                null ? (
+                                                    <Button
+                                                        asChild
+                                                        size="sm"
+                                                        variant="outline"
+                                                    >
+                                                        <Link
+                                                            href={ExpenseRequestController.show.url(
+                                                                row.expense_request_id,
+                                                            )}
                                                         >
-                                                            <Link
-                                                                href={ExpenseRequestController.show.url(
-                                                                    row.expense_request_id,
-                                                                )}
+                                                            Ver solicitud
+                                                        </Link>
+                                                    </Button>
+                                                ) : null}
+                                                {unread ? (
+                                                    <Form
+                                                        {...NotificationInboxController.markRead.form.post(
+                                                            { id: row.id },
+                                                        )}
+                                                        options={{
+                                                            preserveScroll: true,
+                                                        }}
+                                                    >
+                                                        {({ processing }) => (
+                                                            <button
+                                                                type="submit"
+                                                                disabled={
+                                                                    processing
+                                                                }
+                                                                className="text-sm font-medium text-brand-text hover:underline"
                                                             >
-                                                                Ver solicitud
-                                                            </Link>
-                                                        </Button>
-                                                    ) : null}
-                                                    {row.read_at === null ? (
-                                                        <Form
-                                                            {...NotificationInboxController.markRead.form.post(
-                                                                {
-                                                                    id: row.id,
-                                                                },
-                                                            )}
-                                                            options={{
-                                                                preserveScroll: true,
-                                                            }}
-                                                        >
-                                                            {({
-                                                                processing,
-                                                            }) => (
-                                                                <Button
-                                                                    type="submit"
-                                                                    variant="ghost"
-                                                                    size="sm"
-                                                                    disabled={
-                                                                        processing
-                                                                    }
-                                                                >
-                                                                    {processing
-                                                                        ? '…'
-                                                                        : 'Marcar leída'}
-                                                                </Button>
-                                                            )}
-                                                        </Form>
-                                                    ) : null}
-                                                </div>
+                                                                Marcar leída
+                                                            </button>
+                                                        )}
+                                                    </Form>
+                                                ) : null}
                                             </div>
                                         </li>
-                                    ))}
-                                </ul>
-                                <PaginationNav
-                                    links={notifications.links}
-                                    currentPage={notifications.current_page}
-                                    lastPage={notifications.last_page}
-                                />
-                            </>
-                        )}
-                    </CardContent>
-                </Card>
-            </div>
-        </AppLayout>
+                                    );
+                                })}
+                            </ul>
+                        </div>
+                    ))
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+                    <span className="text-[13px] text-ink-3">
+                        {notifications.total}{' '}
+                        {notifications.total === 1
+                            ? 'notificación'
+                            : 'notificaciones'}{' '}
+                        · las más recientes primero
+                    </span>
+                    {notifications.last_page > 1 ? (
+                        <PaginationNav
+                            links={notifications.links}
+                            currentPage={notifications.current_page}
+                            lastPage={notifications.last_page}
+                        />
+                    ) : null}
+                </div>
+            </section>
+            <p className="text-[13px] text-ink-3">
+                Cada aviso también te llega por correo. Aquí se quedan aunque
+                borres el correo.
+            </p>
+        </SettingsLayout>
     );
 }

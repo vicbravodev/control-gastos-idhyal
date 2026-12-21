@@ -51,7 +51,7 @@ final class RecordSettlementLiquidation
             $evidence,
             $settlement,
         ): Settlement {
-            $path = $evidence->store('settlements/'.$settlement->id, 'local');
+            $path = $evidence->store($expenseRequest->filesDirectory('liquidacion'));
             if ($path === false) {
                 throw new InvalidSettlementException(__('No se pudo guardar la evidencia de liquidación.'));
             }
@@ -60,7 +60,7 @@ final class RecordSettlementLiquidation
                 'attachable_type' => $settlement->getMorphClass(),
                 'attachable_id' => $settlement->getKey(),
                 'uploaded_by_user_id' => $actor->id,
-                'disk' => 'local',
+                'disk' => config('filesystems.default'),
                 'path' => $path,
                 'original_filename' => $evidence->getClientOriginalName(),
                 'mime_type' => $evidence->getClientMimeType(),

@@ -74,10 +74,19 @@ class SyndicateController extends Controller
             return;
         }
 
-        $old = $syndicate->logo_path;
-        $syndicate->update(['logo_path' => $request->file('logo')->store('syndicates/logos')]);
-        if ($old !== null) {
-            Storage::delete($old);
+        // El logo anterior se conserva, con quién y cuándo lo reemplazó: los recibos ya emitidos lo usaron.
+        $previous = $syndicate->previous_logos ?? [];
+        if ($syndicate->logo_path !== null) {
+            $previous[] = [
+                'path' => $syndicate->logo_path,
+                'replaced_at' => now()->toIso8601String(),
+                'replaced_by_user_id' => $request->user()->id,
+            ];
         }
+
+        $syndicate->forceFill([
+            'logo_path' => $request->file('logo')->store('sindicatos/logos'),
+            'previous_logos' => $previous,
+        ])->save();
     }
 }

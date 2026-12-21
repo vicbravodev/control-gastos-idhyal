@@ -208,6 +208,17 @@ class SyndicateReceiptTest extends TestCase
         Storage::assertExists($path);
         $this->actingAs($admin)->get(route('syndicates.logo', $this->fesil))->assertOk();
 
+        // Cambiar el logo no borra el anterior: queda en el historial y en el disco.
+        $this->actingAs($admin)->post(route('admin.syndicates.update', $this->fesil), [
+            '_method' => 'put', 'name' => $this->fesil->name, 'short_name' => 'FESIL', 'is_active' => '1',
+            'logo' => UploadedFile::fake()->image('fesil-2.png'),
+        ])->assertSessionHasNoErrors();
+        $this->fesil->refresh();
+        $this->assertNotSame($path, $this->fesil->logo_path);
+        $this->assertSame($path, $this->fesil->previous_logos[0]['path']);
+        $this->assertSame($admin->id, $this->fesil->previous_logos[0]['replaced_by_user_id']);
+        Storage::assertExists($path);
+
         $asesor = $this->asesorOf($this->fesil);
         $this->actingAs($asesor)->get(route('admin.syndicates.index'))->assertForbidden();
     }

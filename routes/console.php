@@ -1,5 +1,6 @@
 <?php
 
+use App\Cuentas\Jobs\NotifySystem;
 use App\Cuentas\Models\Account;
 use App\Cuentas\Models\Client;
 use App\Models\Role;
@@ -7,11 +8,14 @@ use App\Models\User;
 use App\Support\AppMode;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Laravel\Passport\ClientRepository;
+use OpenSpout\Reader\CSV\Reader as CsvReader;
+use OpenSpout\Reader\XLSX\Reader as XlsxReader;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
@@ -54,6 +58,125 @@ Artisan::command('cuentas:admin {correo} {nombre}', function (string $correo, st
     $this->line(route('password.reset', ['token' => Password::broker()->createToken($account), 'email' => $account->email]));
     $this->line('Al entrar se le pedirá activar el doble factor antes de usar el panel.');
 })->purpose('Crea o promueve al primer administrador de cuentas');
+
+Artisan::command('cuentas:importar {archivo : xlsx o csv con columnas de nombre, apellido (opcional) y correo} {--prueba : Solo muestra lo que haría, sin guardar nada} {--omitir=* : Correos que no se importan}', function (string $archivo) {
+    if (! AppMode::cuentas()) {
+        $this->error('Solo en modo cuentas (APP_MODE=cuentas).');
+
+        return 1;
+    }
+
+    if (! is_file($archivo)) {
+        $this->error("No existe el archivo {$archivo}.");
+
+        return 1;
+    }
+
+    $reader = str_ends_with(strtolower($archivo), '.csv') ? new CsvReader : new XlsxReader;
+    $reader->open($archivo);
+    $rows = [];
+    foreach ($reader->getSheetIterator() as $sheet) {
+        foreach ($sheet->getRowIterator() as $row) {
+            $rows[] = array_map(fn ($v) => trim((string) $v), $row->toArray());
+        }
+        break; // solo la primera hoja
+    }
+    $reader->close();
+
+    $header = array_map(mb_strtolower(...), array_shift($rows) ?? []);
+    $column = fn (string ...$names) => collect($header)->search(fn (string $h) => Str::contains($h, $names));
+    [$firstCol, $lastCol, $emailCol] = [$column('first name', 'nombre'), $column('last name', 'apellido'), $column('email', 'correo')];
+
+    if ($firstCol === false || $emailCol === false) {
+        $this->error('El archivo necesita columnas de nombre y correo (p. ej. «First Name» y «Email Address»).');
+
+        return 1;
+    }
+
+    // El sistema sale del dominio del correo: el que invita desde ese mismo dominio.
+    $systemsByDomain = Client::where('revoked', false)->whereNotNull('mail_from')->get()
+        ->groupBy(fn (Client $c) => Str::after($c->mail_from, '@'))
+        ->map(fn ($clients) => $clients->pluck('id')->all());
+    // Buzón compartido: su «persona» se llama como la empresa (Cobranza Idhyal, Facturacion IDHYAL).
+    $companies = array_keys(config('brand.brands'));
+    $skip = array_map(fn ($e) => mb_strtolower(trim($e)), $this->option('omitir'));
+    $existing = Account::pluck('email')->flip();
+
+    $report = ['nuevas' => [], 'sin sistema' => [], 'ya existían' => [], 'repetidas en el archivo' => [], 'correo inválido' => [], 'buzón compartido u omitida' => []];
+    $seen = [];
+    $new = [];
+
+    foreach ($rows as $row) {
+        $email = mb_strtolower($row[$emailCol] ?? '');
+        $first = $row[$firstCol] ?? '';
+        $last = $lastCol === false ? '' : ($row[$lastCol] ?? '');
+        $name = trim("{$first} {$last}");
+        if ($email === '' && $name === '') {
+            continue;
+        }
+        if ($name === mb_strtoupper($name)) {
+            $name = mb_convert_case(mb_strtolower($name), MB_CASE_TITLE);
+        }
+
+        $group = match (true) {
+            filter_var($email, FILTER_VALIDATE_EMAIL) === false || $name === '' => 'correo inválido',
+            isset($seen[$email]) => 'repetidas en el archivo',
+            $existing->has($email) => 'ya existían',
+            in_array($email, $skip, true), in_array(mb_strtolower($last), $companies, true), in_array(mb_strtolower($first), $companies, true) => 'buzón compartido u omitida',
+            default => null,
+        };
+        $seen[$email] = true;
+
+        if ($group !== null) {
+            $report[$group][] = $email ?: $name;
+
+            continue;
+        }
+
+        $systems = $systemsByDomain[Str::after($email, '@')] ?? [];
+        $report[$systems === [] ? 'sin sistema' : 'nuevas'][] = $email;
+        $new[] = compact('name', 'email', 'systems');
+    }
+
+    $this->table(['', 'Personas'], collect($report)->map(fn ($emails, $group) => [$group, count($emails)])->values()->all());
+    foreach (['sin sistema', 'repetidas en el archivo', 'correo inválido', 'buzón compartido u omitida'] as $group) {
+        if ($report[$group] !== []) {
+            $this->line("<comment>{$group}:</comment> ".implode(', ', $report[$group]));
+        }
+    }
+    $perSystem = collect($new)->flatMap(fn ($p) => $p['systems'])->countBy()
+        ->map(fn ($n, $id) => Client::find($id)->name.": {$n}")->join(', ');
+    $this->line('Por sistema: '.($perSystem ?: 'ninguno'));
+
+    if ($this->option('prueba')) {
+        $this->info('Modo prueba: no se guardó nada.');
+
+        return 0;
+    }
+
+    // Volver a correrlo repite el aviso a los que ya existían: si alguno falló, así se arregla. Sin cambios, el gastos lo ignora.
+    Account::with('systems:id')->whereIn('email', $report['ya existían'])->get()
+        ->each(fn (Account $a) => $a->systems->each(fn (Client $c) => NotifySystem::dispatch($c->id, $a->id)));
+
+    DB::transaction(function () use ($new) {
+        foreach ($new as $person) {
+            $account = Account::create(['name' => $person['name'], 'email' => $person['email']]);
+            $account->systems()->sync($person['systems']);
+            DB::table('account_events')->insert([
+                'account_id' => $account->id,
+                'action' => 'importacion',
+                'data' => json_encode(['sistemas' => $person['systems']]),
+                'created_at' => now(),
+            ]);
+            // Cada gastos crea a la persona sin rol: se le puede asignar antes de que entre.
+            foreach ($person['systems'] as $clientId) {
+                NotifySystem::dispatch($clientId, $account->id)->afterCommit();
+            }
+        }
+    });
+
+    $this->info('Se importaron '.count($new).' personas. No se mandó ningún correo: las invitaciones salen desde el panel de usuarios.');
+})->purpose('Importa personas desde un xlsx o csv sin mandarles correo');
 
 // --- Modo gastos con cuentas ------------------------------------------------------
 

@@ -2,7 +2,10 @@
 
 namespace App\Cuentas\Models;
 
+use App\Support\CuentasSignature;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Http;
 use Laravel\Passport\Client as PassportClient;
 
 /** Un sistema que inicia sesión contra cuentas (gastos IDHYAL, gastos CONASIM). */
@@ -20,6 +23,21 @@ class Client extends PassportClient
     }
 
     /** Página de inicio del sistema, sacada de su URL de regreso. */
+    /**
+     * Lee (GET) o cambia (PUT) el rol, la región, el área y los sindicatos de una persona en este gastos.
+     * Firmado en nombre de quien actúa: el gastos aplica los permisos que esa persona tiene allá.
+     */
+    public function access(Account $actor, Account $person, string $method = 'GET', array $data = []): Response
+    {
+        $url = rtrim($this->webhook_url ?? $this->homeUrl(), '/').'/cuentas/acceso/'.$person->uuid;
+        $body = $method === 'GET' ? '' : json_encode($data, JSON_THROW_ON_ERROR);
+        $http = Http::withHeaders(CuentasSignature::headers((string) $this->webhook_secret, $method, $url, $actor->uuid, $body))
+            ->acceptJson()
+            ->timeout(5);
+
+        return $method === 'GET' ? $http->get($url) : $http->withBody($body, 'application/json')->send($method, $url);
+    }
+
     public function homeUrl(): string
     {
         $uri = parse_url($this->redirect_uris[0] ?? '');

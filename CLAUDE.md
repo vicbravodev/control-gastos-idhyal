@@ -32,7 +32,8 @@ Sin `compose.cuentas.yaml`, cada gastos sigue con su login propio.
 (cuentas.conasim.com redirige ahí). Guarda nombre, correo, contraseña, doble factor y a qué sistema entra
 cada persona, con un panel de usuarios. Las dos instancias de gastos (`APP_MODE=gastos`, el valor por
 defecto) inician sesión contra ella por OAuth; una sola sesión sirve para las dos. Rol, región y permisos
-se quedan en cada instancia. Se enciende en cada gastos con `CUENTAS_URL`; sin ella, cada instancia tiene sus propios usuarios.
+se quedan en cada instancia; el panel de cuentas los edita vía `/cuentas/acceso` de cada gastos, que aplica
+los permisos que el admin tiene ahí. Se enciende en cada gastos con `CUENTAS_URL`; sin ella, cada instancia tiene sus propios usuarios.
 
 ## Base de datos en producción
 No correr `migrate --seed` ni `db:seed` sin clase: incluye datos de demo con un super admin de contraseña

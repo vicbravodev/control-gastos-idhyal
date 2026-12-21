@@ -1,9 +1,11 @@
 <?php
 
+use App\Http\Controllers\Cuentas\AccessController;
 use App\Http\Controllers\Cuentas\EmergencySignInController;
 use App\Http\Controllers\Cuentas\SignInController;
 use App\Http\Controllers\Cuentas\WebhookController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Middleware\VerifyCuentasSignature;
 use App\Support\AppMode;
 use App\Support\Cuentas;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -23,6 +25,14 @@ if (Cuentas::enabled()) {
         ->withoutMiddleware(PreventRequestForgery::class)
         ->middleware('throttle:120,1')
         ->name('cuentas.aviso');
+    // Cuentas cambia aquí rol, región, área y sindicatos, con los permisos que su administrador tiene aquí.
+    Route::middleware([VerifyCuentasSignature::class, 'throttle:120,1'])
+        ->withoutMiddleware(PreventRequestForgery::class)
+        ->prefix('cuentas/acceso')->name('cuentas.acceso.')
+        ->group(function () {
+            Route::get('{user:cuentas_id}', [AccessController::class, 'show'])->name('show');
+            Route::put('{user:cuentas_id}', [AccessController::class, 'update'])->name('update');
+        });
 }
 
 // Entrada de emergencia (si cuentas está caído): enlace firmado de un solo uso, de `php artisan gastos:login-link`.

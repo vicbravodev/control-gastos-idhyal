@@ -2,6 +2,7 @@
 
 namespace App\Cuentas\Models;
 
+use App\Cuentas\Notifications\Invitation;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -31,6 +32,7 @@ class Account extends Authenticatable implements OAuthenticatable
             'password' => 'hashed',
             'is_admin' => 'boolean',
             'deactivated_at' => 'datetime',
+            'invited_at' => 'datetime',
             'two_factor_confirmed_at' => 'datetime',
         ];
     }
@@ -56,6 +58,13 @@ class Account extends Authenticatable implements OAuthenticatable
     public function isActive(): bool
     {
         return $this->deactivated_at === null;
+    }
+
+    /** Manda el correo para crear contraseña y deja anotado cuándo, sin avisar a los sistemas. */
+    public function invite(): void
+    {
+        $this->forceFill(['invited_at' => now()])->saveQuietly();
+        $this->notify(new Invitation);
     }
 
     public function canEnter(Client $client): bool

@@ -4,14 +4,18 @@ namespace App\Cuentas\Notifications;
 
 use App\Cuentas\Models\Account;
 use App\Cuentas\Models\Client;
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 
-/** Correo para crear (o volver a crear) la contraseña. */
-class Invitation extends Notification
+/** Correo para crear (o volver a crear) la contraseña. En cola: se pueden mandar cientos de una vez. */
+class Invitation extends Notification implements ShouldQueue
 {
+    use Queueable;
+
     /** @return list<string> */
     public function via(Account $account): array
     {

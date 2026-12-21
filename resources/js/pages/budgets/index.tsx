@@ -23,6 +23,7 @@ import AppLayout from '@/layouts/app-layout';
 import { formatDate } from '@/lib/dates';
 import { formatCentsMx } from '@/lib/money';
 import { cn } from '@/lib/utils';
+import { Barra, usage } from '@/pages/budgets/_form';
 
 type BudgetRow = {
     id: number;
@@ -77,63 +78,6 @@ function formatPeriod(starts: string | null, ends: string | null): string {
 }
 
 /** Disponible: lo asignado menos lo comprometido (lo pagado ya estaba comprometido). */
-function usage(b: {
-    amount_limit_cents: number;
-    committed_cents: number;
-    spent_cents: number;
-}) {
-    const used = Math.max(b.committed_cents, b.spent_cents);
-    const pct = (n: number) =>
-        b.amount_limit_cents > 0
-            ? Math.min(100, (n / b.amount_limit_cents) * 100)
-            : 0;
-
-    return {
-        pendingPay: Math.max(0, b.committed_cents - b.spent_cents),
-        available: b.amount_limit_cents - used,
-        usedPct: pct(used),
-        paidPct: pct(b.spent_cents),
-        pendingPct: pct(Math.max(0, b.committed_cents - b.spent_cents)),
-        over: used > b.amount_limit_cents,
-    };
-}
-
-function Barra({
-    paidPct,
-    pendingPct,
-    over,
-    className,
-}: {
-    paidPct: number;
-    pendingPct: number;
-    over: boolean;
-    className?: string;
-}) {
-    return (
-        <div
-            className={cn(
-                'flex h-2 overflow-hidden rounded-xs bg-sunken',
-                className,
-            )}
-            aria-hidden
-        >
-            {over ? (
-                <div className="h-full w-full bg-danger-ink" />
-            ) : (
-                <>
-                    <div
-                        className="h-full bg-brand"
-                        style={{ width: `${paidPct}%` }}
-                    />
-                    <div
-                        className="h-full bg-pending-solid"
-                        style={{ width: `${pendingPct}%` }}
-                    />
-                </>
-            )}
-        </div>
-    );
-}
 
 const STATUS_TABS: { value: Filters['status']; label: string }[] = [
     { value: 'active', label: 'Activos' },

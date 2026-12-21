@@ -107,6 +107,9 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::get('expense-requests/{expense_request}/payments/payment-evidence/{attachment}', [ExpenseRequestController::class, 'downloadPaymentEvidence'])
         ->name('expense-requests.payments.payment-evidence');
 
+    Route::get('expense-requests/search', [ExpenseRequestController::class, 'search'])
+        ->name('expense-requests.search');
+
     Route::get('expense-requests/export', [ExpenseRequestController::class, 'export'])
         ->name('expense-requests.export');
 

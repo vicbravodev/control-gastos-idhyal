@@ -153,6 +153,20 @@ class ExpenseRequestHttpTest extends TestCase
         return $policy;
     }
 
+    public function test_create_shows_who_approves_from_the_active_policy(): void
+    {
+        $this->seedRoles();
+        $this->createExpensePolicyWithTwoAndSteps();
+        $asesor = User::factory()->forRole('asesor')->create();
+
+        $chain = $this->actingAs($asesor)
+            ->get(route('expense-requests.create'))
+            ->assertOk()
+            ->viewData('page')['props']['approvalChain'];
+
+        $this->assertSame(['Coordinador regional', 'Contabilidad'], collect($chain)->pluck('steps.0.label')->all());
+    }
+
     public function test_guests_cannot_view_expense_request_index(): void
     {
         $this->get(route('expense-requests.index'))

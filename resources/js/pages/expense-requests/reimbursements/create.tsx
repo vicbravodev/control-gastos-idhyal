@@ -295,7 +295,7 @@ export default function ReimbursementCreate({
                         </div>
 
                         <aside className="flex flex-col gap-5 lg:sticky lg:top-6">
-                            <FormSheet title="Resumen">
+                            <FormSheet title="Qué sigue">
                                 <div className="flex flex-col gap-1">
                                     <span className="t-overline">
                                         Te reembolsan
@@ -305,12 +305,50 @@ export default function ReimbursementCreate({
                                         className="text-[28px] leading-9 font-semibold"
                                     />
                                 </div>
-                                <p className="text-sm text-ink-3">
-                                    Entra directo a revisión contable. Al
-                                    aprobarse, la empresa te reembolsa el monto
-                                    comprobado.
-                                </p>
+                                <ol className="flex flex-col gap-3 text-sm">
+                                    {[
+                                        [
+                                            'Contabilidad revisa',
+                                            'Tu comprobante entra directo a revisión.',
+                                        ],
+                                        [
+                                            'Te reembolsan',
+                                            'Al aprobarse, te pagan el monto comprobado.',
+                                        ],
+                                        [
+                                            'Listo',
+                                            'No tienes que comprobar después.',
+                                        ],
+                                    ].map(([t, d], i) => (
+                                        <li key={t} className="flex gap-3">
+                                            <span className="grid size-6 shrink-0 place-items-center rounded-full border border-line text-xs font-medium text-ink-2">
+                                                {i + 1}
+                                            </span>
+                                            <span>
+                                                <span className="block font-medium">
+                                                    {t}
+                                                </span>
+                                                <span className="text-ink-3">
+                                                    {d}
+                                                </span>
+                                            </span>
+                                        </li>
+                                    ))}
+                                </ol>
                             </FormSheet>
+                            <section className="rounded-md border border-line bg-sunken p-5 text-sm">
+                                <h2 className="t-h4">¿Todavía no pagas?</h2>
+                                <p className="mt-1 text-ink-3">
+                                    Pide el dinero antes y compruebas después de
+                                    gastarlo.
+                                </p>
+                                <Link
+                                    href={ExpenseRequestController.create.url()}
+                                    className="mt-2 inline-block font-medium text-brand-text hover:underline"
+                                >
+                                    Nueva solicitud
+                                </Link>
+                            </section>
                         </aside>
                     </form>
                 )}

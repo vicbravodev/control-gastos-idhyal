@@ -19,6 +19,7 @@ use App\Models\DocumentEvent;
 use App\Models\ExpenseConcept;
 use App\Models\ExpenseReport;
 use App\Models\ExpenseRequest;
+use App\Models\Region;
 use App\Models\State;
 use App\Models\User;
 use App\Services\Approvals\Exceptions\InvalidApprovalStateException;
@@ -32,8 +33,10 @@ use App\Services\ExpenseRequests\CancelExpenseRequest;
 use App\Services\ExpenseRequests\ExpenseRequestApprovalProgressResolver;
 use App\Services\ExpenseRequests\ExpenseRequestDocumentEventTimelinePresenter;
 use App\Services\ExpenseRequests\ExpenseRequestExpenseReportVerificationReceiptPdf;
+use App\Services\ExpenseRequests\ExpenseRequestExporter;
 use App\Services\ExpenseRequests\ExpenseRequestFinalApprovalReceiptPdf;
 use App\Services\ExpenseRequests\ExpenseRequestFolioGenerator;
+use App\Services\ExpenseRequests\ExpenseRequestList;
 use App\Services\ExpenseRequests\ExpenseRequestNotificationDispatcher;
 use App\Services\ExpenseRequests\ExpenseRequestPaymentReceiptPdf;
 use App\Services\ExpenseRequests\ExpenseRequestSettlementLiquidationReceiptPdf;
@@ -55,29 +58,51 @@ class ExpenseRequestController extends Controller
     {
         $this->authorize('viewAny', ExpenseRequest::class);
 
-        $expenseRequests = ExpenseRequest::query()
-            ->where('user_id', auth()->id())
-            ->with('expenseConcept')
-            ->when($request->query('search'), fn ($q, $search) => $q->where('folio', 'like', "%{$search}%"))
-            ->when($request->query('status'), fn ($q, $status) => $q->where('status', $status))
-            ->latest()
-            ->paginate(15)
-            ->through(fn (ExpenseRequest $r) => $this->toListItem($r));
+        /** @var User $user */
+        $user = $request->user();
+        $filters = ExpenseRequestList::filters($request);
+        $base = ExpenseRequestList::base($user, $filters);
+
+        $counts = (clone $base)->toBase()->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status');
+        $groups = [['id' => '', 'label' => 'Todas', 'count' => (int) $counts->sum()]];
+        foreach (ExpenseRequestList::GROUPS as $id => [$label, $statuses]) {
+            $groups[] = [
+                'id' => $id,
+                'label' => $label,
+                'count' => (int) collect($statuses)->sum(fn ($s) => $counts[$s->value] ?? 0),
+            ];
+        }
+
+        $filtered = ExpenseRequestList::inGroup($base, $filters['group']);
 
         return Inertia::render('expense-requests/index', [
-            'expenseRequests' => $expenseRequests,
-            'filters' => [
-                'search' => $request->query('search', ''),
-                'status' => $request->query('status', ''),
-            ],
-            'available_statuses' => array_map(
-                static fn (ExpenseRequestStatus $status) => [
-                    'value' => $status->value,
-                    'label' => $status->label(),
-                ],
-                ExpenseRequestStatus::cases(),
-            ),
+            'expenseRequests' => (clone $filtered)
+                ->with(['expenseConcept', 'user.state.region', 'state.region'])
+                ->latest()
+                ->orderByDesc('id')
+                ->paginate(15)
+                ->withQueryString()
+                ->through(fn (ExpenseRequest $r) => $this->toListItem($r)),
+            'totalCents' => (int) (clone $filtered)->sum('requested_amount_cents'),
+            'filters' => $filters,
+            'groups' => $groups,
+            'supervises' => $user->hasExpenseRequestOversight(),
+            // El filtro de región solo sirve a quien ve todo el país.
+            'regions' => $user->hasExpenseRequestOversight() && ! ExpenseRequestList::hasTerritory($user)
+                ? Region::query()->orderBy('name')->get(['id', 'name'])
+                : [],
         ]);
+    }
+
+    public function export(Request $request, ExpenseRequestExporter $exporter): SymfonyResponse
+    {
+        $this->authorize('viewAny', ExpenseRequest::class);
+
+        /** @var User $user */
+        $user = $request->user();
+        $filters = ExpenseRequestList::filters($request);
+
+        return $exporter->download(ExpenseRequestList::inGroup(ExpenseRequestList::base($user, $filters), $filters['group']));
     }
 
     public function create(): InertiaResponse
@@ -518,6 +543,9 @@ class ExpenseRequestController extends Controller
             'concept_label' => $r->conceptLabel(),
             'concept_description' => $r->concept_description,
             'created_at' => $r->created_at?->toIso8601String(),
+            'requester_name' => $r->user?->name,
+            'is_reimbursement' => (bool) $r->is_reimbursement,
+            'region' => ExpenseRequestList::region($r),
         ];
     }
 

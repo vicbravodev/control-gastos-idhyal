@@ -13,6 +13,7 @@ use App\Models\Settlement;
 use App\Models\State;
 use App\Models\User;
 use App\Models\VacationRequest;
+use App\Support\Brand;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Date;
@@ -36,6 +37,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Brand::apply();
         $this->configureMorphMap();
         $this->configureAuthorization();
         $this->configureDefaults();

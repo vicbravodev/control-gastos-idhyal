@@ -5,7 +5,9 @@ namespace App\Http\Middleware;
 use App\Enums\UserGender;
 use App\Models\ApprovalPolicy;
 use App\Models\VacationRule;
+use App\Support\Brand;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -63,6 +65,7 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'name' => config('app.name'),
+            'brand' => Arr::only(Brand::current(), ['key', 'name', 'logo', 'logo_alt', 'modules']),
             'auth' => [
                 'user' => $authUser,
             ],

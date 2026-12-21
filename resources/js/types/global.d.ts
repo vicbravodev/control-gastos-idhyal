@@ -4,6 +4,13 @@ declare module '@inertiajs/core' {
     export interface InertiaConfig {
         sharedPageProps: {
             name: string;
+            brand: {
+                key: string;
+                name: string;
+                logo: string;
+                logo_alt: string;
+                modules: { syndicates: boolean; receipts: boolean };
+            };
             auth: Auth;
             sidebarOpen: boolean;
             flash?: { status?: string | null };

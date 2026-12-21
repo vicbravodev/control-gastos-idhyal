@@ -6,7 +6,7 @@ use App\Cuentas\Jobs\NotifySystem;
 use App\Cuentas\Models\Account;
 use App\Cuentas\Models\Client;
 use App\Cuentas\Notifications\EmailChanged;
-use App\Cuentas\Notifications\Invitation;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -21,14 +21,25 @@ class AccountController
     public function index(Request $request): Response
     {
         $search = trim((string) $request->query('q'));
+        $estado = (string) $request->query('estado');
+        $sistema = (string) $request->query('sistema');
 
         return Inertia::render('cuentas/usuarios/index', [
             'q' => $search,
+            'estado' => $estado,
+            'sistema' => $sistema,
+            'sistemas' => $this->systems(),
+            'sin_invitar' => $this->uninvited($sistema)->count(),
             'usuarios' => Account::query()
                 ->with('systems:id,name')
                 ->when($search !== '', fn ($q) => $q->where(fn ($q) => $q
                     ->whereLike('name', "%{$search}%")
                     ->orWhereLike('email', "%{$search}%")))
+                ->when($sistema !== '', fn ($q) => $q->whereRelation('systems', 'oauth_clients.id', $sistema))
+                ->when($estado === 'sin_invitar', fn ($q) => $q->whereNull('deactivated_at')->whereNull('password')->whereNull('invited_at'))
+                ->when($estado === 'invitado', fn ($q) => $q->whereNull('deactivated_at')->whereNull('password')->whereNotNull('invited_at'))
+                ->when($estado === 'activo', fn ($q) => $q->whereNull('deactivated_at')->whereNotNull('password'))
+                ->when($estado === 'baja', fn ($q) => $q->whereNotNull('deactivated_at'))
                 ->orderByRaw('deactivated_at is not null')
                 ->orderBy('name')
                 ->paginate(50)
@@ -54,7 +65,7 @@ class AccountController
             return $account;
         });
 
-        $account->notify(new Invitation);
+        $account->invite();
         $this->notifySystems($account, $data['sistemas']);
 
         return to_route('cuentas.usuarios.index')->with('status', "Se dio de alta a {$account->name} y se le mandó el correo para crear su contraseña.");
@@ -135,10 +146,51 @@ class AccountController
     {
         abort_unless($account->isActive(), 422);
 
-        $account->notify(new Invitation);
+        $account->invite();
         $this->log($request, $account, 'invitacion');
 
         return back()->with('status', "Se mandó a {$account->email} el correo para crear su contraseña.");
+    }
+
+    /**
+     * Invitaciones en bloque: a los seleccionados (aunque ya se les haya mandado, para reenviar) o, con
+     * «todos», a quienes aún no reciben ninguna, de un sistema o de todos. Nunca a quien ya tiene contraseña,
+     * está dado de baja o no entra a ningún sistema.
+     */
+    public function inviteMany(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'todos' => ['boolean'],
+            'ids' => [Rule::requiredIf(! $request->boolean('todos')), 'array'],
+            'ids.*' => ['integer'],
+            'sistema' => ['nullable', 'uuid'],
+        ]);
+
+        $accounts = $request->boolean('todos')
+            ? $this->uninvited((string) ($data['sistema'] ?? ''))->get()
+            : $this->invitable()->whereKey($data['ids'])->get();
+
+        foreach ($accounts as $account) {
+            $account->invite();
+            $this->log($request, $account, 'invitacion');
+        }
+
+        return back()->with('status', $accounts->count() === 1
+            ? 'Se mandó 1 invitación.'
+            : "Se mandaron {$accounts->count()} invitaciones.");
+    }
+
+    /** Puede recibir invitación: activo, sin contraseña y con al menos un sistema. */
+    private function invitable(): Builder
+    {
+        return Account::query()->whereNull('deactivated_at')->whereNull('password')->has('systems');
+    }
+
+    private function uninvited(string $sistema): Builder
+    {
+        return $this->invitable()
+            ->whereNull('invited_at')
+            ->when($sistema !== '', fn ($q) => $q->whereRelation('systems', 'oauth_clients.id', $sistema));
     }
 
     /** @return array{name: string, email: string, is_admin: bool, sistemas: list<string>} */
@@ -191,6 +243,7 @@ class AccountController
             'is_admin' => $account->is_admin,
             'activo' => $account->isActive(),
             'tiene_contrasena' => $account->password !== null,
+            'invitado' => $account->invited_at !== null,
             'sistemas' => $account->systems->pluck('id'),
             'sistemas_nombres' => $account->systems->pluck('name'),
         ];

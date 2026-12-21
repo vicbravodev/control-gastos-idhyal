@@ -118,6 +118,23 @@ en el Environment de ese gastos; no se vuelven a mostrar. `cuentas:admin` imprim
 contraseña; al entrar, el panel pide activar el doble factor antes de dejarlo administrar. El primer
 administrador entra a todos los sistemas registrados.
 
+### Alta masiva de personas
+
+Con un xlsx o csv con columnas de nombre, apellido y correo (la descarga de usuarios de Google Workspace sirve
+tal cual). El archivo trae datos personales: súbelo al contenedor, no al repo, y bórralo al terminar.
+
+```
+php artisan cuentas:importar /tmp/usuarios.xlsx --prueba   # solo reporta
+php artisan cuentas:importar /tmp/usuarios.xlsx
+```
+
+Cada quien entra al sistema cuyo remitente comparte dominio con su correo (@conasim.com → CONASIM); los de
+otro dominio quedan sin sistema. Se saltan los buzones compartidos (apellido igual al nombre de la empresa,
+p. ej. «Cobranza Idhyal») y lo que se pase en `--omitir=correo`. Correrlo dos veces no duplica a nadie.
+No manda correos: cada gastos recibe a la persona sin rol, para asignárselo antes de que entre. Las
+invitaciones se mandan desde **Usuarios** (todos los sin invitar, por sistema o por selección) y salen por
+la cola: Horizon de cuentas debe estar arriba. El enlace vence en 24 horas; quien no alcance, se le reenvía.
+
 ### Encender cuentas en cada gastos
 
 En el Environment de IDHYAL y de CONASIM, además de lo de arriba:

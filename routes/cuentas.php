@@ -30,6 +30,7 @@ Route::middleware(['auth', EnsureAdmin::class])->whereNumber('account')->prefix(
     Route::get('/', [AccountController::class, 'index'])->name('index');
     Route::get('nuevo', [AccountController::class, 'create'])->name('create');
     Route::post('/', [AccountController::class, 'store'])->name('store');
+    Route::post('invitaciones', [AccountController::class, 'inviteMany'])->name('invite-many');
     Route::get('{account}', [AccountController::class, 'edit'])->name('edit');
     Route::put('{account}', [AccountController::class, 'update'])->name('update');
     Route::post('{account}/baja', [AccountController::class, 'deactivate'])->name('deactivate');

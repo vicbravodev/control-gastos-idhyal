@@ -332,6 +332,59 @@
     --sidebar-ring: oklch(0.5 0.1 245);
 }
 
+/* Marca Conasim: azul del logo (#0076B3). El rojo y el amarillo se quedan dentro del logo. */
+[data-brand='conasim'] {
+    --brand-blue: #0076b3;
+    --brand-gold: oklch(0.7 0.11 225);
+    --primary: #0076b3;
+    --ring: #0076b3;
+    --accent: oklch(0.93 0.035 235);
+    --accent-foreground: oklch(0.3 0.08 240);
+    --chart-1: #0076b3;
+    --chart-2: oklch(0.7 0.11 225);
+    --sidebar: oklch(0.985 0.003 240);
+    --sidebar-accent: oklch(0.95 0.012 240);
+    --sidebar-ring: #0076b3;
+
+    --blue-50: oklch(0.97 0.015 240);
+    --blue-100: oklch(0.93 0.035 240);
+    --blue-200: oklch(0.87 0.06 240);
+    --blue-300: oklch(0.77 0.095 240);
+    --blue-400: oklch(0.65 0.125 240);
+    --blue-500: #0076b3;
+    --blue-600: #005a8a;
+    --blue-700: oklch(0.38 0.085 240);
+    --blue-800: oklch(0.3 0.065 240);
+    --blue-900: oklch(0.22 0.048 240);
+    --blue-950: oklch(0.15 0.035 240);
+
+    --gold-50: var(--blue-50);
+    --gold-100: var(--blue-100);
+    --gold-200: var(--blue-200);
+    --gold-300: var(--blue-300);
+    --gold-400: var(--blue-400);
+    --gold-500: var(--blue-500);
+    --gold-600: var(--blue-600);
+    --gold-700: var(--blue-700);
+    --gold-800: var(--blue-800);
+    --gold-900: var(--blue-900);
+    --gold-950: var(--blue-950);
+}
+
+[data-brand='conasim'].dark {
+    --brand-blue: #2a9bd6;
+    --brand-gold: oklch(0.78 0.09 225);
+    --primary: #2a9bd6;
+    --ring: #2a9bd6;
+    --accent: oklch(0.3 0.06 240);
+    --accent-foreground: oklch(0.95 0.02 235);
+    --chart-1: #2a9bd6;
+    --chart-2: oklch(0.78 0.09 225);
+    --sidebar: oklch(0.18 0.03 245);
+    --sidebar-accent: oklch(0.24 0.04 245);
+    --sidebar-ring: #2a9bd6;
+}
+
 @layer base {
     * {
         @apply border-border;

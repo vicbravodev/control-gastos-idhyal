@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Support\Brand;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class BrandTest extends TestCase
@@ -55,6 +57,38 @@ class BrandTest extends TestCase
     {
         foreach (config('brand.brands') as $brand) {
             $this->assertFileExists(public_path($brand['logo']));
+        }
+    }
+
+    public function test_conasim_login_has_no_idhyal(): void
+    {
+        config(['brand.key' => 'conasim']);
+        Brand::apply();
+
+        $this->get('/login')->assertSee('data-brand="conasim"', false)
+            ->assertSee('images/logo-conasim.png', false)
+            ->assertDontSee('IDHYAL')
+            ->assertDontSee('logo-idhyal');
+    }
+
+    public function test_no_brand_is_hardcoded_in_views_or_ui(): void
+    {
+        $hits = collect(File::allFiles(resource_path()))
+            ->filter(fn ($file) => preg_match('/IDHYAL|logo-idhyal/', $file->getContents()))
+            ->map->getRelativePathname()->values()->all();
+
+        $this->assertSame([], $hits);
+    }
+
+    public function test_conasim_colors_cover_light_and_dark(): void
+    {
+        $css = File::get(resource_path('css/app.css'));
+
+        $this->assertStringContainsString("[data-brand='conasim'] {", $css);
+        $this->assertStringContainsString("[data-brand='conasim'].dark {", $css);
+
+        foreach (['--brand-gold:', '--accent:', '--gold-500:', '--blue-500:'] as $token) {
+            $this->assertStringContainsString($token, Str::after($css, "[data-brand='conasim'] {"));
         }
     }
 }

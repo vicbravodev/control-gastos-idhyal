@@ -54,7 +54,7 @@ const DEFAULT_STATS: ExpenseStats = {
 };
 
 export default function Dashboard() {
-    const { auth, expenseStats, recentExpenses } =
+    const { brand, auth, expenseStats, recentExpenses } =
         usePage<DashboardPageProps>().props;
     const userName = auth?.user?.name ?? 'Usuario';
     const firstName = userName.split(' ')[0];
@@ -73,7 +73,7 @@ export default function Dashboard() {
                         <AppLogoIcon className="h-full w-auto object-contain" />
                     }
                     title={`${greeting}, ${firstName}`}
-                    subtitle="Panel de control de gastos y solicitudes de IDHYAL."
+                    subtitle={`Panel de control de gastos y solicitudes de ${brand.name}.`}
                     actions={
                         <Button asChild>
                             <Link href={ExpenseRequestController.create.url()}>

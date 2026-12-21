@@ -56,7 +56,7 @@ import { dashboard } from '@/routes';
 import type { NavGroup } from '@/types';
 
 export function AppSidebar() {
-    const { auth } = usePage().props;
+    const { auth, brand } = usePage().props;
     const permissions = auth.user?.permissions ?? [];
     const has = (slug: string) => permissions.includes(slug);
 
@@ -242,7 +242,7 @@ export function AppSidebar() {
                         <SidebarMenuButton
                             size="lg"
                             asChild
-                            tooltip="IDHYAL — Control de gastos"
+                            tooltip={`${brand.name} — Control de gastos`}
                         >
                             <Link href={dashboard()} prefetch>
                                 <AppLogo />

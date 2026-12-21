@@ -74,7 +74,7 @@ class AdminDepartmentsHttpTest extends TestCase
         Department::query()->create(['code' => 'TI', 'name' => 'Tecnología']);
 
         $this->actingAs($admin)
-            ->from(route('admin.departments.create'))
+            ->from(route('admin.departments.index'))
             ->post(route('admin.departments.store'), [
                 'code' => 'TI',
                 'name' => 'Otro',

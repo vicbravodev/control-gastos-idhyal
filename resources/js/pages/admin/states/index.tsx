@@ -1,206 +1,151 @@
-import { Head, Link, router } from '@inertiajs/react';
-import { Map, MapPin, Pencil, Plus, Trash2 } from 'lucide-react';
-import { useState } from 'react';
-
+import { useForm } from '@inertiajs/react';
+import type { FormEvent } from 'react';
 import StateController from '@/actions/App/Http/Controllers/Admin/StateController';
-import ConfirmationDialog from '@/components/confirmation-dialog';
-import { EmptyState } from '@/components/empty-state';
-import { PageHeader } from '@/components/idhyal';
-import { TableToolbar } from '@/components/table-toolbar';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from '@/components/ui/table';
-import AppLayout from '@/layouts/app-layout';
-import { dashboard } from '@/routes';
-import type { BreadcrumbItem } from '@/types';
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+import {
+    CatalogPage,
+    CodeInput,
+    Field,
+    PanelForm,
+} from '@/pages/admin/_catalog';
+import type { CatalogCounts } from '@/pages/admin/_catalog';
 
 type StateRow = {
     id: number;
     code: string;
     name: string;
     region: { id: number; name: string; code: string } | null;
+    can_delete: boolean;
 };
+type Opt = { value: string; label: string };
 
-const breadcrumbs: BreadcrumbItem[] = [
-    { title: 'Dashboard', href: dashboard() },
-    { title: 'Estados', href: StateController.index.url() },
-];
+function StatePanel({
+    state,
+    regions,
+    done,
+}: {
+    state: StateRow | null;
+    regions: Opt[];
+    done: () => void;
+}) {
+    const { data, setData, post, put, processing, errors } = useForm({
+        region_id: state?.region ? String(state.region.id) : '',
+        code: state?.code ?? '',
+        name: state?.name ?? '',
+    });
 
-function regionLabel(r: StateRow['region']): string {
-    if (!r) {
-        return '—';
+    function submit(e: FormEvent) {
+        e.preventDefault();
+        const options = { preserveScroll: true, onSuccess: done };
+
+        if (state) {
+            put(StateController.update.url(state.id), options);
+        } else {
+            post(StateController.store.url(), options);
+        }
     }
 
-    return r.name ?? r.code ?? `Región #${r.id}`;
+    return (
+        <PanelForm
+            title="Nuevo estado"
+            editing={state?.name ?? null}
+            onSubmit={submit}
+            onCancel={done}
+            processing={processing}
+            submitLabel="Guardar estado"
+        >
+            <Field id="region_id" label="Región" error={errors.region_id}>
+                <Select
+                    value={data.region_id}
+                    onValueChange={(v) => setData('region_id', v)}
+                >
+                    <SelectTrigger id="region_id">
+                        <SelectValue placeholder="Elige la región" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {regions.map((r) => (
+                            <SelectItem key={r.value} value={r.value}>
+                                {r.label}
+                            </SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+            </Field>
+            <Field
+                id="code"
+                label="Código"
+                error={errors.code}
+                hint="Clave corta, p. ej. JAL."
+            >
+                <CodeInput
+                    id="code"
+                    value={data.code}
+                    onChange={(e) => setData('code', e.target.value)}
+                    placeholder="JAL"
+                />
+            </Field>
+            <Field id="name" label="Nombre" error={errors.name}>
+                <Input
+                    id="name"
+                    value={data.name}
+                    onChange={(e) => setData('name', e.target.value)}
+                    placeholder="Jalisco"
+                    required
+                />
+            </Field>
+        </PanelForm>
+    );
 }
 
 export default function AdminStatesIndex({
     states,
-    filters,
     regions,
+    counts,
 }: {
     states: StateRow[];
-    filters: Record<string, string>;
-    regions: { value: string; label: string }[];
+    regions: Opt[];
+    counts: CatalogCounts;
 }) {
-    const [deleteTarget, setDeleteTarget] = useState<StateRow | null>(null);
-    const [deleting, setDeleting] = useState(false);
-
-    function handleConfirmDelete() {
-        if (!deleteTarget) {
-            return;
-        }
-
-        setDeleting(true);
-        router.delete(StateController.destroy.url(deleteTarget.id), {
-            preserveScroll: true,
-            onFinish: () => {
-                setDeleting(false);
-                setDeleteTarget(null);
-            },
-        });
-    }
-
     return (
-        <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title="Estados" />
-            <div className="flex animate-fade-in flex-col gap-5 p-4 sm:p-6">
-                <PageHeader
-                    eyebrow="Administración"
-                    title="Estados"
-                    subtitle="Entidades federativas u homólogas, agrupadas bajo una región."
-                    actions={
-                        <Button asChild>
-                            <Link href={StateController.create.url()}>
-                                <Plus />
-                                Nuevo estado
-                            </Link>
-                        </Button>
-                    }
-                />
-                <div className="rounded-xl border border-border bg-card p-3.5">
-                    <TableToolbar
-                        currentUrl={StateController.index.url()}
-                        filters={filters}
-                        searchPlaceholder="Buscar por nombre o código…"
-                        filterDefinitions={[
-                            {
-                                key: 'region',
-                                label: 'Región',
-                                options: regions,
-                                allLabel: 'Todas las regiones',
-                            },
-                        ]}
-                    />
-                </div>
-                <div className="overflow-hidden rounded-xl border border-border bg-card">
-                    {states.length === 0 ? (
-                        <EmptyState
-                            icon={Map}
-                            title="Sin estados"
-                            description="Cree estados vinculados a una región existente."
-                        />
-                    ) : (
-                        <Table>
-                            <TableHeader>
-                                <TableRow className="bg-[var(--card-soft)]">
-                                    <TableHead>Código</TableHead>
-                                    <TableHead>Nombre</TableHead>
-                                    <TableHead>Región</TableHead>
-                                    <TableHead className="w-[100px] text-right">
-                                        Acciones
-                                    </TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {states.map((s) => (
-                                    <TableRow key={s.id}>
-                                        <TableCell className="t-folio">
-                                            {s.code}
-                                        </TableCell>
-                                        <TableCell className="font-medium">
-                                            <span className="inline-flex items-center gap-2">
-                                                <MapPin
-                                                    className="size-4 text-[var(--brand-gold-700)]"
-                                                    aria-hidden
-                                                />
-                                                {s.name}
-                                            </span>
-                                        </TableCell>
-                                        <TableCell>
-                                            {s.region ? (
-                                                <Badge
-                                                    variant="secondary"
-                                                    className="bg-[var(--brand-blue-50)] text-[var(--brand-blue-700)]"
-                                                >
-                                                    {regionLabel(s.region)}
-                                                </Badge>
-                                            ) : (
-                                                <span className="text-muted-foreground">
-                                                    —
-                                                </span>
-                                            )}
-                                        </TableCell>
-                                        <TableCell className="text-right">
-                                            <div className="flex justify-end gap-1">
-                                                <Button
-                                                    variant="ghost"
-                                                    size="icon"
-                                                    asChild
-                                                >
-                                                    <Link
-                                                        href={StateController.edit.url(
-                                                            s.id,
-                                                        )}
-                                                    >
-                                                        <Pencil className="size-4" />
-                                                        <span className="sr-only">
-                                                            Editar
-                                                        </span>
-                                                    </Link>
-                                                </Button>
-                                                <Button
-                                                    variant="ghost"
-                                                    size="icon"
-                                                    onClick={() =>
-                                                        setDeleteTarget(s)
-                                                    }
-                                                >
-                                                    <Trash2 className="size-4" />
-                                                    <span className="sr-only">
-                                                        Eliminar
-                                                    </span>
-                                                </Button>
-                                            </div>
-                                        </TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    )}
-                </div>
-            </div>
-            <ConfirmationDialog
-                open={deleteTarget !== null}
-                onOpenChange={(open) => {
-                    if (!open) {
-                        setDeleteTarget(null);
-                    }
-                }}
-                title="Eliminar estado"
-                description="¿Eliminar este estado? Los usuarios perderán la asignación de estado."
-                confirmLabel="Eliminar"
-                variant="destructive"
-                processing={deleting}
-                onConfirm={handleConfirmDelete}
-            />
-        </AppLayout>
+        <CatalogPage
+            tab="states"
+            counts={counts}
+            intro="Segundo nivel del territorio. Al dar de alta a una persona, solo se ofrecen los estados de su región."
+            rows={states}
+            columns={[
+                { label: 'Estado', cell: (s) => s.name },
+                {
+                    label: 'Código',
+                    cell: (s) => s.code,
+                    className: 'font-mono text-[13px] text-ink-2',
+                },
+                {
+                    label: 'Región',
+                    cell: (s) => s.region?.name ?? '—',
+                    className: 'text-ink-2',
+                },
+            ]}
+            footer={(shown) => (
+                <tr>
+                    <td className="px-5 py-2.5" colSpan={4}>
+                        {shown.length}{' '}
+                        {shown.length === 1 ? 'estado' : 'estados'}
+                    </td>
+                </tr>
+            )}
+            lockNote="Un estado con presupuestos no se puede eliminar."
+            canDelete={(s) => s.can_delete}
+            deleteUrl={(s) => StateController.destroy.url(s.id)}
+            panel={(editing, done) => (
+                <StatePanel state={editing} regions={regions} done={done} />
+            )}
+        />
     );
 }

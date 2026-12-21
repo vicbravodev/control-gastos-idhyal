@@ -3,6 +3,7 @@ import { Lock, Search, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import ExpenseConceptController from '@/actions/App/Http/Controllers/ExpenseConcepts/ExpenseConceptController';
+import { ActivePill } from '@/components/active-pill';
 import ConfirmationDialog from '@/components/confirmation-dialog';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -26,25 +27,6 @@ type Filter = 'all' | 'active' | 'inactive';
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Conceptos de gasto', href: ExpenseConceptController.index.url() },
 ];
-
-export function ActivePill({ active }: { active: boolean }) {
-    return (
-        <span
-            className={cn(
-                'inline-flex items-center gap-1.5 rounded-xs px-1.5 py-0.5 text-xs',
-                active ? 'bg-done-soft text-done-ink' : 'bg-sunken text-ink-3',
-            )}
-        >
-            <span
-                className={cn(
-                    'size-1.5 rounded-full',
-                    active ? 'bg-done-solid' : 'bg-ink-3',
-                )}
-            />
-            {active ? 'Activo' : 'Inactivo'}
-        </span>
-    );
-}
 
 /** Alta o edición en el panel lateral: con `concept` edita, sin él da de alta. */
 function ConceptPanel({

@@ -3,23 +3,23 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Support\CatalogCounts;
 use App\Http\Requests\Admin\Regions\StoreRegionRequest;
 use App\Http\Requests\Admin\Regions\UpdateRegionRequest;
 use App\Models\Region;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class RegionController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(): Response
     {
         $this->authorize('viewAny', Region::class);
 
         $regions = Region::query()
-            ->withCount('states')
-            ->when($request->query('search'), fn ($q, $search) => $q->where(fn ($sub) => $sub->where('name', 'like', "%{$search}%")->orWhere('code', 'like', "%{$search}%")))
+            ->with('states:id,region_id,name')
+            ->withCount(['states', 'budgets'])
             ->orderBy('name')
             ->get()
             ->map(fn (Region $r): array => [
@@ -27,21 +27,14 @@ class RegionController extends Controller
                 'code' => $r->code,
                 'name' => $r->name,
                 'states_count' => $r->states_count,
+                'state_names' => $r->states->pluck('name')->sort()->values(),
+                'can_delete' => $r->states_count === 0 && $r->budgets_count === 0,
             ]);
 
         return Inertia::render('admin/regions/index', [
             'regions' => $regions,
-            'filters' => [
-                'search' => $request->query('search', ''),
-            ],
+            'counts' => CatalogCounts::all(),
         ]);
-    }
-
-    public function create(): Response
-    {
-        $this->authorize('create', Region::class);
-
-        return Inertia::render('admin/regions/create');
     }
 
     public function store(StoreRegionRequest $request): RedirectResponse
@@ -54,24 +47,6 @@ class RegionController extends Controller
         return redirect()
             ->route('admin.regions.index')
             ->with('status', __('Región creada.'));
-    }
-
-    public function edit(Region $region): Response
-    {
-        $this->authorize('update', $region);
-
-        return Inertia::render('admin/regions/edit', [
-            'region' => [
-                'id' => $region->id,
-                'code' => $region->code,
-                'name' => $region->name,
-            ],
-            'can' => [
-                'delete' => (auth()->user()?->can('delete', $region) ?? false)
-                    && ! $region->states()->exists()
-                    && ! $region->budgets()->exists(),
-            ],
-        ]);
     }
 
     public function update(UpdateRegionRequest $request, Region $region): RedirectResponse

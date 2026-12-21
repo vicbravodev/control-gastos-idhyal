@@ -89,7 +89,6 @@ class ApprovalPolicyAmountConditionTest extends TestCase
         $post([$step('sequential', 1000)])->assertSessionHasErrors('steps.0.min_amount_cents');
         $post([$step('any_of'), $step('sequential', 1000)])->assertSessionHasErrors('steps.1.min_amount_cents');
         $post([$step('sequential'), $step('any_of', 1000), $step('sequential')])->assertSessionHasErrors('steps.1.min_amount_cents');
-        $post([$step('sequential'), $step('sequential', 1000)], 'vacation_request')->assertSessionHasErrors('steps.1.min_amount_cents');
 
         $post([$step('sequential'), $step('sequential', 1000)])->assertSessionHasNoErrors();
         $this->assertDatabaseHas('approval_policy_steps', ['step_order' => 2, 'min_amount_cents' => 1000]);

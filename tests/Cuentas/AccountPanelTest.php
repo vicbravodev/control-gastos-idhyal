@@ -64,6 +64,18 @@ class AccountPanelTest extends TestCase
         $this->assertSame('idhyal', config('brand.key'));
     }
 
+    public function test_a_system_without_its_own_brand_invites_with_its_domains_brand(): void
+    {
+        $this->conasim->forceFill(['mail_from' => 'notificaciones@conasim.com', 'name' => 'Informes CONASIM'])->save();
+        $ana = Account::create(['name' => 'Ana', 'email' => 'ana@gmail.com']);
+        $ana->systems()->attach($this->conasim->id);
+
+        $mail = (new Invitation)->toMail($ana->fresh());
+
+        $this->assertSame(['notificaciones@conasim.com', 'Informes CONASIM'], $mail->from);
+        $this->assertSame('conasim', config('brand.key'));
+    }
+
     public function test_adding_a_person_invites_them_and_tells_each_chosen_system(): void
     {
         Http::fake();

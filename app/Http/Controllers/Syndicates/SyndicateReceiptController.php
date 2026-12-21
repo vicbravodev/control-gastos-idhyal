@@ -209,8 +209,9 @@ class SyndicateReceiptController extends Controller
     }
 
     /**
-     * La empresa elegida, si sigue entre las que la persona ve en informes, copiada aquí (por informes_id).
-     * La copia guarda el nombre de hoy: el recibo no cambia si después la editan o la dan de baja en informes.
+     * La empresa elegida, si sigue entre las que la persona ve en informes, copiada aquí con el nombre y el
+     * sindicato de hoy. Si después la renombran en informes, el siguiente recibo usa otra copia y los viejos
+     * conservan la suya: un recibo no cambia nunca.
      */
     private function companyFromInformes(User $user, int $informesId): Company
     {
@@ -227,13 +228,11 @@ class SyndicateReceiptController extends Controller
             throw ValidationException::withMessages(['company_id' => __('Esa empresa ya no está entre las tuyas en Informes.')]);
         }
 
-        $company = Company::query()->firstOrNew(['informes_id' => $informesId]);
-        $company->forceFill([
-            'informes_id' => $informesId,
-            'syndicate_id' => $syndicate->id,
-            'name' => self::companyLabel($chosen),
-            'created_by_user_id' => $company->created_by_user_id ?? $user->id,
-        ])->save();
+        // Por (sindicato, nombre), que es único: con el mismo nombre, el recibo se ve igual.
+        $company = Company::query()->firstOrNew(['syndicate_id' => $syndicate->id, 'name' => self::companyLabel($chosen)]);
+        if (! $company->exists) {
+            $company->forceFill(['informes_id' => $informesId, 'created_by_user_id' => $user->id])->save();
+        }
 
         return $company;
     }

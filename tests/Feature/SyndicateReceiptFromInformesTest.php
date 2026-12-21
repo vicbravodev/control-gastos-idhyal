@@ -64,7 +64,11 @@ class SyndicateReceiptFromInformesTest extends TestCase
 
     public function test_issuing_copies_the_company_and_the_receipt_keeps_its_name(): void
     {
-        $this->fakeInformes([['id' => 41, 'name' => 'Aceros del Norte', 'branch' => null, 'syndicate_id' => 7]]);
+        // Al día siguiente la renombran en informes.
+        $renamed = [['id' => 41, 'name' => 'Aceros del Norte SA', 'branch' => null, 'syndicate_id' => 7]];
+        Http::fake(['informes.test/gastos/empresas' => Http::sequence()
+            ->push([['id' => 41, 'name' => 'Aceros del Norte', 'branch' => null, 'syndicate_id' => 7]])
+            ->push($renamed)->push($renamed)]);
 
         $this->actingAs($this->asesor)->post(route('syndicate-receipts.store'), [
             'company_id' => 41, 'amount_cents' => 150_000, 'issued_on' => now()->toDateString(), 'concept' => 'Cuota',
@@ -76,16 +80,24 @@ class SyndicateReceiptFromInformesTest extends TestCase
         $this->assertSame('Aceros del Norte', $receipt->company->name);
         $this->assertSame(41, $receipt->company->informes_id);
 
-        // Al día siguiente la renombran en informes: el recibo viejo conserva su copia, el nuevo usa la misma empresa.
-        Http::fake(['informes.test/gastos/empresas' => Http::response([['id' => 41, 'name' => 'Aceros del Norte SA', 'branch' => null, 'syndicate_id' => 7]])]);
+        // El recibo viejo conserva su copia; el nuevo lleva el nombre de hoy.
         $this->actingAs($this->asesor)->post(route('syndicate-receipts.store'), [
             'company_id' => 41, 'amount_cents' => 1, 'issued_on' => now()->toDateString(), 'concept' => 'Otra',
         ])->assertSessionHasNoErrors();
-        $this->assertSame(1, Company::query()->count());
+        $this->assertSame(2, Company::query()->count());
+        $this->assertSame('Aceros del Norte', $receipt->fresh()->company->name);
+        $this->assertSame('Aceros del Norte SA', SyndicateReceipt::query()->latest('id')->first()->company->name);
+        $this->assertSame(2, SyndicateReceipt::query()->latest('id')->first()->folio);
 
         // Quien lo emitió lo ve y lo descarga aunque no tenga el sindicato asignado aquí.
+        // Repetir con el mismo nombre reutiliza la copia.
+        $this->actingAs($this->asesor)->post(route('syndicate-receipts.store'), [
+            'company_id' => 41, 'amount_cents' => 1, 'issued_on' => now()->toDateString(), 'concept' => 'Tercera',
+        ])->assertSessionHasNoErrors();
+        $this->assertSame(2, Company::query()->count());
+
         $this->actingAs($this->asesor)->get(route('syndicate-receipts.index'))
-            ->assertInertia(fn (Assert $page) => $page->where('receipts.total', 2));
+            ->assertInertia(fn (Assert $page) => $page->where('receipts.total', 3));
     }
 
     public function test_a_company_not_among_yours_in_informes_is_rejected(): void

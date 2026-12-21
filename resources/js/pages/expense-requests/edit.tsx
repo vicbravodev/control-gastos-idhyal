@@ -1,12 +1,12 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { ArrowLeft, Paperclip, Save, UploadCloud } from 'lucide-react';
+import { Paperclip } from 'lucide-react';
+import { useState } from 'react';
 
 import ExpenseRequestController from '@/actions/App/Http/Controllers/ExpenseRequests/ExpenseRequestController';
-import { PageHeader } from '@/components/idhyal';
+import { FileDrop, FormSheet, Segmented } from '@/components/form-sheet';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { CurrencyInput } from '@/components/ui/currency-input';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
     Select,
@@ -17,7 +17,6 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import AppLayout from '@/layouts/app-layout';
-import { dashboard } from '@/routes';
 import type { BreadcrumbItem } from '@/types';
 
 type ConceptOption = {
@@ -36,15 +35,8 @@ type FormPayload = {
 };
 
 const breadcrumbs = (id: number): BreadcrumbItem[] => [
-    { title: 'Dashboard', href: dashboard() },
-    {
-        title: 'Solicitudes de gasto',
-        href: ExpenseRequestController.index.url(),
-    },
-    {
-        title: 'Editar',
-        href: ExpenseRequestController.edit.url(id),
-    },
+    { title: 'Solicitudes', href: ExpenseRequestController.index.url() },
+    { title: 'Editar', href: ExpenseRequestController.edit.url(id) },
 ];
 
 export default function ExpenseRequestsEdit({
@@ -54,27 +46,18 @@ export default function ExpenseRequestsEdit({
     expenseRequest: FormPayload;
     expenseConcepts?: ConceptOption[];
 }) {
+    const [delivery, setDelivery] = useState(expenseRequest.delivery_method);
+
     return (
         <AppLayout breadcrumbs={breadcrumbs(expenseRequest.id)}>
             <Head title="Editar solicitud de gasto" />
-            <div className="mx-auto flex w-full max-w-3xl animate-fade-in flex-col gap-5 p-4 sm:p-6">
-                <PageHeader
-                    eyebrow="Solicitudes de gasto"
-                    title="Editar solicitud"
-                    subtitle="Solo puedes editar mientras el estado es enviada. Puedes añadir archivos opcionales."
-                    actions={
-                        <Button variant="outline" asChild>
-                            <Link
-                                href={ExpenseRequestController.show.url(
-                                    expenseRequest.id,
-                                )}
-                            >
-                                <ArrowLeft />
-                                Cancelar
-                            </Link>
-                        </Button>
-                    }
-                />
+            <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-4 sm:p-6">
+                <div>
+                    <h1 className="t-h1">Editar solicitud</h1>
+                    <p className="mt-1 text-ink-3">
+                        Puedes editarla mientras nadie la haya aprobado.
+                    </p>
+                </div>
                 <Form
                     {...ExpenseRequestController.update.form.patch(
                         expenseRequest.id,
@@ -87,12 +70,7 @@ export default function ExpenseRequestsEdit({
                 >
                     {({ processing, errors }) => (
                         <>
-                            <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
-                                <header className="mb-4">
-                                    <h2 className="text-sm font-semibold">
-                                        Datos de la solicitud
-                                    </h2>
-                                </header>
+                            <FormSheet title="Datos de la solicitud">
                                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                                     <div className="grid gap-2">
                                         <Label htmlFor="requested_amount_cents">
@@ -162,62 +140,48 @@ export default function ExpenseRequestsEdit({
                                         />
                                     </div>
                                     <div className="grid gap-2">
-                                        <Label htmlFor="delivery_method">
+                                        <span className="text-sm font-medium">
                                             Método de entrega
-                                        </Label>
-                                        <Select
+                                        </span>
+                                        <Segmented
+                                            label="Método de entrega"
                                             name="delivery_method"
-                                            defaultValue={
-                                                expenseRequest.delivery_method
-                                            }
-                                        >
-                                            <SelectTrigger id="delivery_method">
-                                                <SelectValue />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem value="cash">
-                                                    Efectivo
-                                                </SelectItem>
-                                                <SelectItem value="transfer">
-                                                    Transferencia
-                                                </SelectItem>
-                                            </SelectContent>
-                                        </Select>
+                                            value={delivery}
+                                            onChange={setDelivery}
+                                            options={[
+                                                {
+                                                    value: 'transfer',
+                                                    label: 'Transferencia',
+                                                },
+                                                {
+                                                    value: 'cash',
+                                                    label: 'Efectivo',
+                                                },
+                                            ]}
+                                        />
                                         <InputError
                                             message={errors.delivery_method}
                                         />
                                     </div>
                                 </div>
-                            </section>
+                            </FormSheet>
 
-                            <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
-                                <header className="mb-4 flex items-center gap-2">
-                                    <UploadCloud className="size-4 text-[var(--brand-blue-600)]" />
-                                    <h2 className="text-sm font-semibold">
-                                        Evidencia
-                                    </h2>
-                                </header>
+                            <FormSheet title="Evidencia" optional>
                                 <div className="grid gap-3">
-                                    <Label
-                                        htmlFor="attachments"
-                                        className="sr-only"
-                                    >
-                                        Añadir archivos
-                                    </Label>
-                                    <Input
+                                    <FileDrop
                                         id="attachments"
                                         name="attachments[]"
-                                        type="file"
                                         multiple
                                         accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
-                                        className="cursor-pointer"
+                                        title="Arrastra archivos o elígelos"
+                                        hint="PDF o imagen, hasta 10 archivos de 10 MB. Se suman a los que ya tiene."
                                     />
                                     <InputError message={errors.attachments} />
                                 </div>
                                 {expenseRequest.submission_attachments.length >
                                 0 ? (
-                                    <div className="mt-4 grid gap-2">
-                                        <p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                                    <div className="grid gap-2">
+                                        <p className="t-overline">
                                             Archivos ya adjuntos
                                         </p>
                                         <ul className="space-y-1">
@@ -225,7 +189,7 @@ export default function ExpenseRequestsEdit({
                                                 (a) => (
                                                     <li
                                                         key={a.id}
-                                                        className="flex items-center gap-2 text-sm text-muted-foreground"
+                                                        className="flex items-center gap-2 text-sm text-ink-2"
                                                     >
                                                         <Paperclip className="size-3.5 shrink-0" />
                                                         {a.original_filename}
@@ -235,16 +199,19 @@ export default function ExpenseRequestsEdit({
                                         </ul>
                                     </div>
                                 ) : null}
-                            </section>
+                            </FormSheet>
 
                             <div className="flex flex-wrap gap-2">
-                                <Button type="submit" disabled={processing}>
-                                    <Save />
+                                <Button
+                                    type="submit"
+                                    size="lg"
+                                    disabled={processing}
+                                >
                                     {processing
                                         ? 'Guardando…'
                                         : 'Guardar cambios'}
                                 </Button>
-                                <Button variant="outline" type="button" asChild>
+                                <Button variant="ghost" size="lg" asChild>
                                     <Link
                                         href={ExpenseRequestController.show.url(
                                             expenseRequest.id,

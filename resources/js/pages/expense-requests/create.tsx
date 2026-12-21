@@ -1,12 +1,13 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { ArrowLeft, Send, UploadCloud } from 'lucide-react';
+import { useState } from 'react';
 
 import ExpenseRequestController from '@/actions/App/Http/Controllers/ExpenseRequests/ExpenseRequestController';
-import { InfoAlert, PageHeader } from '@/components/idhyal';
+import { FileDrop, FormSheet, Segmented } from '@/components/form-sheet';
+import { InfoAlert } from '@/components/idhyal';
 import InputError from '@/components/input-error';
+import { Monto } from '@/components/monto';
 import { Button } from '@/components/ui/button';
 import { CurrencyInput } from '@/components/ui/currency-input';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
     Select,
@@ -17,22 +18,14 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import AppLayout from '@/layouts/app-layout';
-import { dashboard } from '@/routes';
 import type { BreadcrumbItem } from '@/types';
 
 type ConceptOption = { id: number; name: string };
 type StateOption = { id: number; name: string };
 
 const breadcrumbs: BreadcrumbItem[] = [
-    { title: 'Dashboard', href: dashboard() },
-    {
-        title: 'Solicitudes de gasto',
-        href: ExpenseRequestController.index.url(),
-    },
-    {
-        title: 'Nueva',
-        href: ExpenseRequestController.create.url(),
-    },
+    { title: 'Solicitudes', href: ExpenseRequestController.index.url() },
+    { title: 'Nueva', href: ExpenseRequestController.create.url() },
 ];
 
 export default function ExpenseRequestsCreate({
@@ -44,244 +37,285 @@ export default function ExpenseRequestsCreate({
     availableStates?: StateOption[];
     requiresStatePick?: boolean;
 }) {
-    const defaultConceptId =
-        expenseConcepts[0]?.id !== undefined
-            ? String(expenseConcepts[0].id)
-            : '';
+    const [cents, setCents] = useState(0);
+    const [delivery, setDelivery] = useState('cash');
+    const askState = requiresStatePick && availableStates.length > 0;
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Nueva solicitud de gasto" />
-            <div className="mx-auto flex w-full max-w-3xl animate-fade-in flex-col gap-5 p-4 sm:p-6">
-                <PageHeader
-                    eyebrow="Solicitudes de gasto"
-                    title="Nueva solicitud de gasto"
-                    subtitle="Completa los datos. Se enviará al primer aprobador según la política aplicable."
-                    actions={
-                        <Button variant="outline" asChild>
-                            <Link href={ExpenseRequestController.index.url()}>
-                                <ArrowLeft />
-                                Cancelar
-                            </Link>
-                        </Button>
-                    }
-                />
+            <div className="flex flex-col gap-6 p-4 sm:p-6">
+                <div>
+                    <h1 className="t-h1">Nueva solicitud de gasto</h1>
+                    <p className="mt-1 text-ink-3">
+                        Pide el dinero antes de gastarlo. Si ya lo pagaste tú,{' '}
+                        <Link
+                            href={ExpenseRequestController.createReimbursement.url()}
+                            className="font-medium text-brand underline-offset-2 hover:underline"
+                        >
+                            pide un reembolso
+                        </Link>
+                        .
+                    </p>
+                </div>
 
                 <Form
                     {...ExpenseRequestController.store.form()}
-                    className="flex flex-col gap-5"
-                    options={{
-                        preserveScroll: true,
-                        forceFormData: true,
-                    }}
+                    className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]"
+                    options={{ preserveScroll: true, forceFormData: true }}
                 >
                     {({ processing, errors }) => (
                         <>
-                            <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
-                                <header className="mb-4">
-                                    <h2 className="text-sm font-semibold">
-                                        Datos de la solicitud
-                                    </h2>
-                                </header>
-                                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                                    <div className="grid gap-2">
-                                        <Label htmlFor="requested_amount_cents">
-                                            Monto solicitado
-                                        </Label>
-                                        <CurrencyInput
-                                            id="requested_amount_cents"
-                                            name="requested_amount_cents"
-                                            required
-                                            placeholder="$0.00"
-                                        />
-                                        <InputError
-                                            message={
-                                                errors.requested_amount_cents
-                                            }
-                                        />
-                                    </div>
-                                    <div className="grid gap-2">
-                                        <Label htmlFor="expense_concept_id">
-                                            Concepto
-                                        </Label>
-                                        {expenseConcepts.length === 0 ? (
-                                            <p className="text-sm text-destructive">
-                                                No hay conceptos activos en el
-                                                catálogo. Un administrador debe
-                                                dar de alta conceptos antes de
-                                                crear solicitudes.
-                                            </p>
-                                        ) : (
-                                            <Select
-                                                name="expense_concept_id"
-                                                required
-                                                defaultValue={defaultConceptId}
-                                            >
-                                                <SelectTrigger id="expense_concept_id">
-                                                    <SelectValue placeholder="Selecciona un concepto" />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    {expenseConcepts.map(
-                                                        (c) => (
-                                                            <SelectItem
-                                                                key={c.id}
-                                                                value={String(
-                                                                    c.id,
-                                                                )}
-                                                            >
-                                                                {c.name}
-                                                            </SelectItem>
-                                                        ),
-                                                    )}
-                                                </SelectContent>
-                                            </Select>
-                                        )}
-                                        <InputError
-                                            message={errors.expense_concept_id}
-                                        />
-                                    </div>
-                                    <div className="grid gap-2 sm:col-span-2">
-                                        <Label htmlFor="concept_description">
-                                            Detalle o justificación (opcional)
-                                        </Label>
-                                        <Textarea
-                                            id="concept_description"
-                                            name="concept_description"
-                                            rows={3}
-                                            placeholder="Contexto adicional del gasto…"
-                                        />
-                                        <InputError
-                                            message={errors.concept_description}
-                                        />
-                                    </div>
-                                    <div className="grid gap-2">
-                                        <Label htmlFor="delivery_method">
-                                            Método de entrega
-                                        </Label>
-                                        <Select
-                                            name="delivery_method"
-                                            defaultValue="cash"
-                                        >
-                                            <SelectTrigger id="delivery_method">
-                                                <SelectValue placeholder="Selecciona un método" />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem value="cash">
-                                                    Efectivo
-                                                </SelectItem>
-                                                <SelectItem value="transfer">
-                                                    Transferencia
-                                                </SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                        <InputError
-                                            message={errors.delivery_method}
-                                        />
-                                    </div>
-                                    {requiresStatePick &&
-                                        availableStates.length > 0 && (
-                                            <div className="grid gap-2 sm:col-span-2">
-                                                <Label htmlFor="state_id">
-                                                    Estado al que se carga el
-                                                    gasto
-                                                </Label>
+                            <div className="flex min-w-0 flex-col gap-5">
+                                <FormSheet
+                                    title="Qué vas a gastar"
+                                    step="1 de 3"
+                                >
+                                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                        <div className="grid content-start gap-2">
+                                            <Label htmlFor="expense_concept_id">
+                                                Concepto
+                                            </Label>
+                                            {expenseConcepts.length === 0 ? (
+                                                <p className="text-sm text-danger-ink">
+                                                    No hay conceptos activos. Un
+                                                    administrador debe darlos de
+                                                    alta antes de crear
+                                                    solicitudes.
+                                                </p>
+                                            ) : (
                                                 <Select
-                                                    name="state_id"
+                                                    name="expense_concept_id"
                                                     required
+                                                    defaultValue={String(
+                                                        expenseConcepts[0].id,
+                                                    )}
                                                 >
-                                                    <SelectTrigger id="state_id">
-                                                        <SelectValue placeholder="Selecciona el estado" />
+                                                    <SelectTrigger id="expense_concept_id">
+                                                        <SelectValue placeholder="Elige un concepto" />
                                                     </SelectTrigger>
                                                     <SelectContent>
-                                                        {availableStates.map(
-                                                            (s) => (
+                                                        {expenseConcepts.map(
+                                                            (c) => (
                                                                 <SelectItem
-                                                                    key={s.id}
+                                                                    key={c.id}
                                                                     value={String(
-                                                                        s.id,
+                                                                        c.id,
                                                                     )}
                                                                 >
-                                                                    {s.name}
+                                                                    {c.name}
                                                                 </SelectItem>
                                                             ),
                                                         )}
                                                     </SelectContent>
                                                 </Select>
-                                                <p className="text-xs text-muted-foreground">
-                                                    Coordinas varios estados.
-                                                    Elige a cuál presupuesto
-                                                    estatal afecta esta
-                                                    solicitud.
-                                                </p>
-                                                <InputError
-                                                    message={errors.state_id}
-                                                />
-                                            </div>
-                                        )}
-                                </div>
-                            </section>
+                                            )}
+                                            <span className="text-xs text-ink-3">
+                                                Define la partida y si pide CFDI
+                                                al comprobar.
+                                            </span>
+                                            <InputError
+                                                message={
+                                                    errors.expense_concept_id
+                                                }
+                                            />
+                                        </div>
+                                        <div className="grid content-start gap-2">
+                                            <Label htmlFor="requested_amount_cents">
+                                                Monto
+                                            </Label>
+                                            <CurrencyInput
+                                                id="requested_amount_cents"
+                                                name="requested_amount_cents"
+                                                required
+                                                onChange={setCents}
+                                            />
+                                            <span className="text-xs text-ink-3">
+                                                Con centavos. Es lo máximo que
+                                                podrás comprobar sin justificar.
+                                            </span>
+                                            <InputError
+                                                message={
+                                                    errors.requested_amount_cents
+                                                }
+                                            />
+                                        </div>
+                                    </div>
+                                    <div className="grid gap-2">
+                                        <Label htmlFor="concept_description">
+                                            Detalle o justificación{' '}
+                                            <span className="font-normal text-ink-3">
+                                                (opcional)
+                                            </span>
+                                        </Label>
+                                        <Textarea
+                                            id="concept_description"
+                                            name="concept_description"
+                                            rows={3}
+                                            placeholder="Para qué es el gasto"
+                                        />
+                                        <InputError
+                                            message={errors.concept_description}
+                                        />
+                                    </div>
+                                </FormSheet>
 
-                            <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
-                                <header className="mb-4 flex items-center gap-2">
-                                    <UploadCloud className="size-4 text-[var(--brand-blue-600)]" />
-                                    <h2 className="text-sm font-semibold">
-                                        Evidencia (opcional)
-                                    </h2>
-                                </header>
-                                <div className="grid gap-3">
-                                    <Label
-                                        htmlFor="attachments"
-                                        className="sr-only"
-                                    >
-                                        Archivos
-                                    </Label>
-                                    <Input
+                                <FormSheet
+                                    title="Cómo y de dónde sale"
+                                    step="2 de 3"
+                                >
+                                    <div className="grid gap-2">
+                                        <span className="text-sm font-medium">
+                                            Método de entrega
+                                        </span>
+                                        <Segmented
+                                            label="Método de entrega"
+                                            name="delivery_method"
+                                            value={delivery}
+                                            onChange={setDelivery}
+                                            options={[
+                                                {
+                                                    value: 'transfer',
+                                                    label: 'Transferencia',
+                                                },
+                                                {
+                                                    value: 'cash',
+                                                    label: 'Efectivo',
+                                                },
+                                            ]}
+                                        />
+                                        <InputError
+                                            message={errors.delivery_method}
+                                        />
+                                    </div>
+                                    {askState ? (
+                                        <div className="grid max-w-sm gap-2">
+                                            <Label htmlFor="state_id">
+                                                Estado al que se carga el gasto
+                                            </Label>
+                                            <Select name="state_id" required>
+                                                <SelectTrigger id="state_id">
+                                                    <SelectValue placeholder="Elige el estado" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {availableStates.map(
+                                                        (s) => (
+                                                            <SelectItem
+                                                                key={s.id}
+                                                                value={String(
+                                                                    s.id,
+                                                                )}
+                                                            >
+                                                                {s.name}
+                                                            </SelectItem>
+                                                        ),
+                                                    )}
+                                                </SelectContent>
+                                            </Select>
+                                            <span className="text-xs text-ink-3">
+                                                Coordinas varios estados. Elige
+                                                qué presupuesto estatal afecta.
+                                            </span>
+                                            <InputError
+                                                message={errors.state_id}
+                                            />
+                                        </div>
+                                    ) : null}
+                                </FormSheet>
+
+                                <FormSheet
+                                    title="Evidencia"
+                                    optional
+                                    step="3 de 3"
+                                >
+                                    <FileDrop
                                         id="attachments"
                                         name="attachments[]"
-                                        type="file"
                                         multiple
                                         accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
-                                        className="cursor-pointer"
+                                        title="Arrastra cotizaciones o elige archivos"
+                                        hint="PDF o imagen, hasta 10 archivos de 10 MB. No sustituye la comprobación después del pago."
                                     />
-                                    <p className="text-xs text-muted-foreground">
-                                        PDF o imagen, hasta 10 archivos (10 MB
-                                        c/u). No sustituye la comprobación
-                                        posterior al pago.
-                                    </p>
                                     <InputError message={errors.attachments} />
-                                </div>
-                            </section>
+                                </FormSheet>
 
-                            {errors.approval_policy ? (
-                                <InfoAlert
-                                    tone="danger"
-                                    title="No fue posible enviar"
-                                >
-                                    {errors.approval_policy}
-                                </InfoAlert>
-                            ) : null}
-
-                            <div className="flex flex-wrap gap-2">
-                                <Button
-                                    type="submit"
-                                    disabled={
-                                        processing ||
-                                        expenseConcepts.length === 0
-                                    }
-                                >
-                                    <Send />
-                                    {processing
-                                        ? 'Enviando…'
-                                        : 'Crear y enviar'}
-                                </Button>
-                                <Button variant="outline" type="button" asChild>
-                                    <Link
-                                        href={ExpenseRequestController.index.url()}
+                                {errors.approval_policy ? (
+                                    <InfoAlert
+                                        tone="danger"
+                                        title="No se pudo enviar"
                                     >
-                                        Cancelar
-                                    </Link>
-                                </Button>
+                                        {errors.approval_policy}
+                                    </InfoAlert>
+                                ) : null}
+
+                                <div className="flex flex-wrap gap-2">
+                                    <Button
+                                        type="submit"
+                                        size="lg"
+                                        disabled={
+                                            processing ||
+                                            expenseConcepts.length === 0
+                                        }
+                                    >
+                                        {processing
+                                            ? 'Enviando…'
+                                            : 'Enviar a aprobación'}
+                                    </Button>
+                                    <Button variant="ghost" size="lg" asChild>
+                                        <Link
+                                            href={ExpenseRequestController.index.url()}
+                                        >
+                                            Cancelar
+                                        </Link>
+                                    </Button>
+                                </div>
                             </div>
+
+                            <aside className="flex flex-col gap-5 lg:sticky lg:top-6">
+                                <FormSheet title="Resumen">
+                                    <div className="flex flex-col gap-1">
+                                        <span className="t-overline">
+                                            Vas a pedir
+                                        </span>
+                                        <Monto
+                                            cents={cents}
+                                            className="text-[28px] leading-9 font-semibold"
+                                        />
+                                    </div>
+                                    <ol className="flex flex-col gap-3 text-sm">
+                                        {[
+                                            [
+                                                'Se aprueba',
+                                                'Según la política de aprobación vigente.',
+                                            ],
+                                            [
+                                                'Contabilidad paga',
+                                                delivery === 'cash'
+                                                    ? 'En efectivo.'
+                                                    : 'Por transferencia.',
+                                            ],
+                                            [
+                                                'Tú compruebas',
+                                                'Con CFDI o recibo, después del pago.',
+                                            ],
+                                        ].map(([t, d], i) => (
+                                            <li key={t} className="flex gap-3">
+                                                <span className="grid size-6 shrink-0 place-items-center rounded-full border border-line text-xs font-medium text-ink-2">
+                                                    {i + 1}
+                                                </span>
+                                                <span>
+                                                    <span className="block font-medium">
+                                                        {t}
+                                                    </span>
+                                                    <span className="text-ink-3">
+                                                        {d}
+                                                    </span>
+                                                </span>
+                                            </li>
+                                        ))}
+                                    </ol>
+                                </FormSheet>
+                            </aside>
                         </>
                     )}
                 </Form>

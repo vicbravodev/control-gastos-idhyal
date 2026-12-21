@@ -75,7 +75,7 @@ class ExpenseRequestMailTest extends TestCase
 
             $this->assertStringStartsWith('EXP-T-001 · ', $mail->subject, $key);
             $this->assertStringContainsString('Hola, Ana Pérez', $html, $key);
-            $this->assertStringContainsString('$1,750.00 MXN', $html, $key);
+            $this->assertStringContainsString('$1,750.00 MXN', preg_replace('/\s+/', ' ', strip_tags($html)), $key);
             $this->assertStringNotContainsString('Hello', $html, $key);
             $this->assertStringNotContainsString('Regards', $html, $key);
             $this->assertStringNotContainsString('centavos', $html, $key);
@@ -104,8 +104,8 @@ class ExpenseRequestMailTest extends TestCase
         $html = (string) (new ExpenseRequestSubmittedNotification($er))->toMail($requester)->render();
 
         $brand = Brand::current();
-        $this->assertStringContainsString($brand['mail']['bar'], $html);
-        $this->assertStringContainsString($brand['mail']['button'], $html);
+        $this->assertStringContainsString($brand['colors']['bar'], $html);
+        $this->assertStringContainsString($brand['colors']['brand'], $html);
         $this->assertStringContainsString('images/logo-conasim.png', $html);
         $this->assertStringNotContainsString('IDHYAL', $html);
     }

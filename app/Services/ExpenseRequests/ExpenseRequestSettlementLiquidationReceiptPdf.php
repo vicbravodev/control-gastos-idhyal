@@ -2,9 +2,9 @@
 
 namespace App\Services\ExpenseRequests;
 
+use App\Support\PdfDocument;
 use App\Models\Attachment;
 use App\Models\ExpenseRequest;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -29,14 +29,12 @@ final class ExpenseRequestSettlementLiquidationReceiptPdf
 
         $filename = 'recibo-liquidacion-'.($expenseRequest->folio ?? $expenseRequest->id).'.pdf';
 
-        $pdf = Pdf::loadView('pdf.expense-request-settlement-liquidation', [
+        $pdf = PdfDocument::make('pdf.expense-request-settlement-liquidation', [
             'expenseRequest' => $expenseRequest,
             'settlement' => $settlement,
             'evidence' => $evidence,
             'generatedAt' => now(),
         ]);
-
-        $pdf->setPaper('a4');
 
         return $pdf->download($filename);
     }

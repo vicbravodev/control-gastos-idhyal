@@ -39,7 +39,8 @@ a img {
 
 h1 {
     color: #17191D;
-    font-size: 18px;
+    font-size: 22px;
+    line-height: 1.25;
     font-weight: bold;
     margin-top: 0;
     text-align: start;
@@ -60,7 +61,7 @@ h3 {
 }
 
 p {
-    font-size: 16px;
+    font-size: 15px;
     line-height: 1.5em;
     margin-top: 0;
     text-align: left;
@@ -98,8 +99,18 @@ img {
 /* Header */
 
 .header {
-    padding: 25px 0;
-    text-align: center;
+    background-color: #F5F4F0;
+    padding: 32px 0 0;
+}
+
+.inner-header {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 570px;
+    margin: 0 auto;
+    width: 570px;
+    border-left: 1px solid #E3E1D9;
+    border-right: 1px solid #E3E1D9;
 }
 
 .header a {
@@ -138,10 +149,8 @@ img {
     -premailer-cellspacing: 0;
     -premailer-width: 570px;
     background-color: #ffffff;
-    border-color: #E3E1D9;
-    border-radius: 4px;
-    border-width: 1px;
-    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1);
+    border: 1px solid #E3E1D9;
+    border-top: 0;
     margin: 0 auto;
     padding: 0;
     width: 570px;
@@ -221,9 +230,9 @@ img {
     -premailer-cellpadding: 0;
     -premailer-cellspacing: 0;
     -premailer-width: 100%;
-    margin: 30px auto;
+    margin: 28px 0;
     padding: 0;
-    text-align: center;
+    text-align: left;
     width: 100%;
     float: unset;
 }

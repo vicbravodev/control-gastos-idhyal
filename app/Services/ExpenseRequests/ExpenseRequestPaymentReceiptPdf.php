@@ -2,9 +2,9 @@
 
 namespace App\Services\ExpenseRequests;
 
+use App\Support\PdfDocument;
 use App\Models\ExpenseReport;
 use App\Models\ExpenseRequest;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -27,14 +27,12 @@ final class ExpenseRequestPaymentReceiptPdf
 
         $filename = 'recibo-pago-'.($expenseRequest->folio ?? $expenseRequest->id).'.pdf';
 
-        $pdf = Pdf::loadView('pdf.expense-request-payment', [
+        $pdf = PdfDocument::make('pdf.expense-request-payment', [
             'expenseRequest' => $expenseRequest,
             'payment' => $payment,
             'cfdiSummaries' => self::buildCfdiSummaries($expenseRequest->expenseReports),
             'generatedAt' => now(),
         ]);
-
-        $pdf->setPaper('a4');
 
         return $pdf->download($filename);
     }

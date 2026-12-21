@@ -1,73 +1,53 @@
 @extends('pdf.layout')
+@php use App\Support\DocumentFormat as F; @endphp
 
-@section('title', 'Recibo de liquidación de balance')
-@section('doc-title', 'Recibo de liquidación de balance')
-@section('doc-subtitle', 'Constancia de conciliación financiera')
-@section('folio', $expenseRequest->folio ?? '—')
+@section('doc-type', 'Recibo de liquidación')
+@section('folio', $expenseRequest->folio ?? '#'.$expenseRequest->id)
+@section('doc-title', 'Recibo de liquidación')
+@section('doc-subtitle', 'Cierre del saldo entre lo entregado y lo comprobado')
+@section('status')<span class="stamp stamp-{{ F::tone($settlement->status) }}">{{ $settlement->status->label() }}</span>@endsection
 
 @section('content')
-    <h3 class="section-title">Datos de la solicitud</h3>
+    @php
+        $diff = (int) $settlement->difference_cents;
+        $meaning = match (true) {
+            // difference = entregado - comprobado
+            $diff > 0 => 'El solicitante devolvió a la empresa',
+            $diff < 0 => 'La empresa reembolsó al solicitante',
+            default => 'Sin saldo pendiente',
+        };
+    @endphp
 
-    <table class="detail-grid">
-        <tr>
-            <td class="label">Folio solicitud</td>
-            <td class="value">{{ $expenseRequest->folio ?? '—' }}</td>
-        </tr>
-        <tr>
-            <td class="label">Solicitante</td>
-            <td class="value">{{ $expenseRequest->user->name }}</td>
-        </tr>
-        <tr>
-            <td class="label">Concepto</td>
-            <td class="value">{{ $expenseRequest->expenseConcept?->name ?? '—' }}</td>
-        </tr>
-        @if(filled($expenseRequest->concept_description))
-        <tr>
-            <td class="label">Detalle</td>
-            <td class="value">{{ $expenseRequest->concept_description }}</td>
-        </tr>
+    <h2>Conciliación</h2>
+    <table class="ledger">
+        <tbody>
+            <tr><td>Monto entregado</td><td class="num">{{ F::moneyHtml((int) $settlement->basis_amount_cents) }}</td></tr>
+            <tr><td>Monto comprobado</td><td class="num">{{ F::moneyHtml((int) $settlement->reported_amount_cents) }}</td></tr>
+        </tbody>
+        <tfoot>
+            <tr><td>{{ $meaning }}</td><td class="num">{{ F::moneyHtml(abs($diff)) }} <span class="currency">MXN</span></td></tr>
+            <tr class="rule"><td colspan="2"></td></tr>
+        </tfoot>
+    </table>
+
+    <h2>Solicitud</h2>
+    <table class="facts">
+        <tr><td class="k">Solicitante</td><td>{{ $expenseRequest->user->name }}</td></tr>
+        <tr><td class="k">Concepto</td><td>{{ $expenseRequest->conceptLabel() }}</td></tr>
+        @if (filled($expenseRequest->concept_description))
+            <tr><td class="k">Detalle</td><td>{{ $expenseRequest->concept_description }}</td></tr>
         @endif
-        <tr>
-            <td class="label">Estado del balance</td>
-            <td class="value"><span class="badge badge-default">{{ $settlement->status->label() }}</span></td>
-        </tr>
     </table>
 
-    <h3 class="section-title">Conciliación de montos</h3>
-
-    <div style="display: table; width: 100%;">
-        <div style="display: table-cell; width: 31%; vertical-align: top;">
-            <div class="amount-card">
-                <p class="amount-label">Base pagada</p>
-                <p class="amount-value" style="font-size: 13pt;">${{ number_format($settlement->basis_amount_cents / 100, 2) }}</p>
-            </div>
-        </div>
-        <div style="display: table-cell; width: 3%;"></div>
-        <div style="display: table-cell; width: 31%; vertical-align: top;">
-            <div class="amount-card" style="border-left-color: {{ $brand['pdf']['primary'] }};">
-                <p class="amount-label">Monto comprobado</p>
-                <p class="amount-value" style="font-size: 13pt;">${{ number_format($settlement->reported_amount_cents / 100, 2) }}</p>
-            </div>
-        </div>
-        <div style="display: table-cell; width: 3%;"></div>
-        <div style="display: table-cell; width: 31%; vertical-align: top;">
-            <div class="amount-card" style="border-left-color: {{ $settlement->difference_cents >= 0 ? '#166534' : '#991b1b' }};">
-                <p class="amount-label">Diferencia</p>
-                <p class="amount-value" style="font-size: 13pt; color: {{ $settlement->difference_cents >= 0 ? '#166534' : '#991b1b' }};">${{ number_format($settlement->difference_cents / 100, 2) }}</p>
-            </div>
-        </div>
-    </div>
-
-    <h3 class="section-title">Evidencia</h3>
-
-    <table class="detail-grid">
-        <tr>
-            <td class="label">Archivo de evidencia</td>
-            <td class="value">{{ $evidence->original_filename }}</td>
-        </tr>
-        <tr>
-            <td class="label">Cargada por</td>
-            <td class="value">{{ $evidence->uploadedBy->name }}</td>
-        </tr>
+    <h2>Evidencia</h2>
+    <table class="facts">
+        <tr><td class="k">Archivo</td><td>{{ $evidence->original_filename }}</td></tr>
+        <tr><td class="k">Cargada por</td><td>{{ $evidence->uploadedBy->name }}</td></tr>
+        <tr><td class="k">Fecha</td><td>{{ F::dateTime($evidence->created_at) }}</td></tr>
     </table>
+
+    <table class="signatures"><tr>
+        <td><div class="line">Contabilidad<br><span class="muted">{{ $evidence->uploadedBy->name }}</span></div></td>
+        <td><div class="line">Solicitante<br><span class="muted">{{ $expenseRequest->user->name }}</span></div></td>
+    </tr></table>
 @endsection

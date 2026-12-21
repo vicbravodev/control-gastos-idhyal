@@ -166,10 +166,11 @@ La app no borra archivos: quitar un adjunto solo lo desliga. Se conservan al men
 Una vez, en Cloudflare: crear el bucket (privado, sin dominio público) y un token de API de R2 con
 permiso de lectura y escritura solo sobre ese bucket. El token da `R2_ACCESS_KEY_ID` y
 `R2_SECRET_ACCESS_KEY`. Para que nadie pueda borrar antes de tiempo, agregar al bucket una regla de
-retención (Settings → Bucket lock) de 1825 días, sin prefijo.
+retención (Settings → Bucket lock) indefinida y sin prefijo. Los 5 años del CFF cuentan desde la
+declaración del ejercicio, no desde que se sube el archivo; quitar la regla después sí se puede.
 
 Los PDFs (reportes, recibos) no se guardan: se generan al abrirlos.
-El volumen `storage-app` queda para lo que la app escribe en disco (logs y fuentes de los PDFs).
+Con `FILESYSTEM_DISK=r2`, el volumen `storage-app` ya no guarda documentos.
 
 ## Cada actualización
 

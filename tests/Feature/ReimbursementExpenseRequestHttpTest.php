@@ -70,6 +70,15 @@ class ReimbursementExpenseRequestHttpTest extends TestCase
         $this->assertSame(50_000, $report->reported_amount_cents);
         $this->assertSame(ExpenseReportDocumentType::Factura, $report->document_type);
 
+        // Todo lo de un folio queda junto: solicitudes/{año}/{folio}/comprobantes/{id}/.
+        $prefix = 'solicitudes/'.now()->year.'/'.$expenseRequest->folio.'/comprobantes/'.$report->id.'/';
+        $this->assertNotNull($expenseRequest->folio);
+        $this->assertCount(2, $report->attachments);
+        foreach ($report->attachments as $attachment) {
+            $this->assertStringStartsWith($prefix, $attachment->path);
+            Storage::disk('local')->assertExists($attachment->path);
+        }
+
         $this->assertTrue(
             DocumentEvent::query()
                 ->where('subject_id', $expenseRequest->id)

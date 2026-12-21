@@ -4,6 +4,8 @@ namespace App\Models;
 
 use App\Enums\ExpenseReportDocumentType;
 use App\Enums\ExpenseReportStatus;
+use App\Enums\Sat69bSituacion;
+use App\Enums\SatCfdiEstado;
 use Database\Factories\ExpenseReportFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -42,6 +44,10 @@ class ExpenseReport extends Model
         'cfdi_uso_cfdi',
         'cfdi_conceptos',
         'cfdi_has_hidrocarburos_complement',
+        'sat_estado',
+        'sat_efos',
+        'sat_emisor_69b',
+        'sat_checked_at',
     ];
 
     /**
@@ -57,6 +63,10 @@ class ExpenseReport extends Model
             'cfdi_fecha' => 'datetime',
             'cfdi_conceptos' => 'array',
             'cfdi_has_hidrocarburos_complement' => 'boolean',
+            'sat_estado' => SatCfdiEstado::class,
+            'sat_efos' => 'boolean',
+            'sat_emisor_69b' => Sat69bSituacion::class,
+            'sat_checked_at' => 'datetime',
         ];
     }
 

@@ -16,6 +16,9 @@ trait CfdiTestFixtures
         ?string $uuid = null,
         ?string $receptorRfc = null,
         ?string $fecha = null,
+        string $emisorRfc = 'STK230120D23',
+        string $formaPago = '03',
+        string $sello = 'c2VsbG9EZVBydWViYQ==AbCd1234',
     ): string {
         $total = number_format($reportedAmountCents / 100, 2, '.', '');
         $uuid ??= strtoupper((string) Str::uuid());
@@ -28,9 +31,10 @@ trait CfdiTestFixtures
             .'Version="4.0" Serie="A" Folio="42" '
             .'Fecha="'.htmlspecialchars($fechaIso, ENT_XML1).'" '
             .'Total="'.$total.'" SubTotal="'.$total.'" '
-            .'Moneda="MXN" FormaPago="03" MetodoPago="PUE" '
-            .'TipoDeComprobante="I" LugarExpedicion="66265" Exportacion="01">'
-            .'<cfdi:Emisor Rfc="STK230120D23" Nombre="EMISOR DEMO" RegimenFiscal="601"/>'
+            .'Moneda="MXN" FormaPago="'.$formaPago.'" MetodoPago="PUE" '
+            .'TipoDeComprobante="I" LugarExpedicion="66265" Exportacion="01" '
+            .'Sello="'.$sello.'">'
+            .'<cfdi:Emisor Rfc="'.$emisorRfc.'" Nombre="EMISOR DEMO" RegimenFiscal="601"/>'
             .'<cfdi:Receptor Rfc="'.$receptor.'" Nombre="DEMO" '
             .'DomicilioFiscalReceptor="64610" RegimenFiscalReceptor="601" UsoCFDI="G03"/>'
             .'<cfdi:Conceptos>'
@@ -53,7 +57,7 @@ trait CfdiTestFixtures
      */
     protected function cfdiXmlGasolinaIeps(?string $uuid = null): string
     {
-        $uuid ??= strtoupper((string) \Illuminate\Support\Str::uuid());
+        $uuid ??= strtoupper((string) Str::uuid());
         $fechaIso = now()->subDays(2)->toIso8601String();
 
         return '<?xml version="1.0" encoding="UTF-8"?>'
@@ -101,7 +105,7 @@ trait CfdiTestFixtures
      */
     protected function cfdiXmlHospedajeIsh(?string $uuid = null): string
     {
-        $uuid ??= strtoupper((string) \Illuminate\Support\Str::uuid());
+        $uuid ??= strtoupper((string) Str::uuid());
         $fechaIso = now()->subDays(2)->toIso8601String();
 
         return '<?xml version="1.0" encoding="UTF-8"?>'
@@ -147,7 +151,7 @@ trait CfdiTestFixtures
      */
     protected function cfdiXmlResicoRetencionIsr(?string $uuid = null): string
     {
-        $uuid ??= strtoupper((string) \Illuminate\Support\Str::uuid());
+        $uuid ??= strtoupper((string) Str::uuid());
         $fechaIso = now()->subDays(2)->toIso8601String();
 
         return '<?xml version="1.0" encoding="UTF-8"?>'

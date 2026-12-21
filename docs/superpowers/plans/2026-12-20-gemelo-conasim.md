@@ -19,6 +19,8 @@
 - Comandos PHP: `docker compose exec -T -u sail laravel.test <cmd>`. La suite usa SQLite en memoria (base: 421 pass, 2 skipped).
 - `git add` siempre con rutas explícitas: hay `.gitignore` con cambios de permisos que no se commitean.
 - No hacer push (el repo es público).
+- Trabajar en este checkout, rama `feat/gemelo-conasim`, sin worktree: el contenedor monta esta carpeta. `npm` corre en el host.
+- No correr `config:cache` ni `optimize`: las dos instancias comparten `bootstrap/cache`.
 
 ## Review Focus
 
@@ -93,7 +95,7 @@ public function test_every_brand_logo_exists(): void {
 ### Task 2: La interfaz usa la marca
 
 **Files:**
-- Modify: `resources/views/app.blade.php`, `resources/js/app.tsx`, `resources/js/components/{app-logo,app-logo-icon,app-sidebar}.tsx`, `resources/js/pages/dashboard.tsx:76`, `resources/css/app.css`
+- Modify: `resources/views/app.blade.php`, `resources/js/app.tsx`, `resources/js/components/{app-logo,app-logo-icon,app-sidebar}.tsx`, `resources/js/pages/dashboard.tsx:76`, `resources/css/app.css`, `resources/js/ssr.tsx` (mismo cambio de título que `app.tsx`)
 - Delete: `resources/js/pages/welcome.tsx` (sin ruta que la use; confirmar con `grep -rn "'welcome'" app routes tests`)
 - Test: `tests/Feature/BrandTest.php`
 
@@ -123,13 +125,16 @@ public function test_conasim_colors_cover_light_and_dark(): void {
     $css = File::get(resource_path('css/app.css'));
     $this->assertStringContainsString("[data-brand='conasim'] {", $css);
     $this->assertStringContainsString("[data-brand='conasim'].dark {", $css);
+    foreach (['--brand-gold:', '--accent:', '--gold-500:', '--blue-500:'] as $token) {
+        $this->assertStringContainsString($token, Str::after($css, "[data-brand='conasim'] {"));
+    }
 }
 ```
 
 - [ ] **Step 2:** Correr → FAIL (el segundo seguirá fallando por los PDF hasta Task 3; anotarlo).
 - [ ] **Step 3:** Blade: `data-brand`, favicon y apple-touch-icon desde `logo` (quitar los enlaces a `favicon.ico/svg`, que taparían al de la marca).
 - [ ] **Step 4:** Componentes leen `usePage().props.brand`; el título de pestaña en `app.tsx` usa `props.name` de la página inicial en lugar de `VITE_APP_NAME`; subtítulo del dashboard y tooltip del sidebar con `brand.name`.
-- [ ] **Step 5:** CSS: bajo `[data-brand='conasim']` y `[data-brand='conasim'].dark` sobreescribir `--brand-blue`, `--primary`, `--ring`, `--sidebar-ring`, `--chart-1` (claro: `#0076B3`; oscuro: `#2A9BD6`).
+- [ ] **Step 5:** CSS: bajo `[data-brand='conasim']` y `[data-brand='conasim'].dark` sobreescribir `--brand-blue`, `--primary`, `--ring`, `--sidebar-ring`, `--chart-1` (claro: `#0076B3`; oscuro: `#2A9BD6`). El dorado de IDHYAL tampoco aparece en Conasim: sobreescribir además las escalas `--blue-*` (derivada de `#0076B3`) y `--gold-*` (misma escala azul), `--brand-gold`, `--accent`, `--accent-foreground`, `--chart-2`, y `--sidebar`/`--sidebar-accent` (grises fríos en vez de crema).
 - [ ] **Step 6:** `npm run build`, `npm run types:check`, `npm run lint:check` sin errores; tests 1 y 3 PASS.
 - [ ] **Step 7:** Commit `feat: interfaz según la marca activa`.
 
@@ -146,7 +151,7 @@ public function test_conasim_colors_cover_light_and_dark(): void {
 ```php
 public function test_pdf_layout_uses_the_brand(): void {
     config(['brand.key' => 'conasim']);
-    $html = view('pdf.layout')->render();
+    $html = view('pdf.layout', ['generatedAt' => now()])->render();
     $this->assertStringContainsString('CONASIM', $html);
     $this->assertStringContainsString('#0076B3', $html);
     $this->assertStringContainsString('data:image/png;base64,'.base64_encode(File::get(public_path('images/logo-conasim.png'))), $html);
@@ -156,7 +161,7 @@ public function test_pdf_layout_uses_the_brand(): void {
 
 - [ ] **Step 2:** Correr → FAIL.
 - [ ] **Step 3:** Reemplazar colores, nombre y logo por la marca; el seeder usa `Brand::current()['name']` como receptor CFDI.
-- [ ] **Step 4:** `grep -rn "#1a3a73\|#c09940" resources/views` → sin resultados. Suite completa: `php artisan test` → PASS (incluido `test_no_brand_is_hardcoded_in_views_or_ui`).
+- [ ] **Step 4:** `grep -rn "#1a3a73\|#c09940" resources app` → sin resultados. Suite completa: `php artisan test` → PASS (incluido `test_no_brand_is_hardcoded_in_views_or_ui`).
 - [ ] **Step 5:** Commit `feat: PDFs y demo según la marca`.
 
 ### Task 4: Segunda instancia en local
@@ -167,8 +172,8 @@ public function test_pdf_layout_uses_the_brand(): void {
 
 **Interfaces:** Consumes: `APP_BRAND`, `FILESYSTEM_LOCAL_ROOT`. Produces: IDHYAL en `http://localhost:8090`, Conasim en `http://127.0.0.1:8091`.
 
-- [ ] **Step 1:** `compose.conasim.yaml` con un servicio `conasim` (`image: sail-8.5/app`, mismos volumen y red que `laravel.test`, puerto `${CONASIM_PORT:-8091}:80`) y entorno: `APP_BRAND=conasim`, `APP_URL=http://127.0.0.1:8091`, `DB_DATABASE=conasim`, `FILESYSTEM_LOCAL_ROOT=/var/www/html/storage/app/private-conasim`, más las variables `WWWUSER` y `LARAVEL_SAIL` del original, y `SUPERVISOR_PHP_COMMAND="/usr/bin/php -d variables_order=EGPCS /var/www/html/artisan serve --host=0.0.0.0 --port=80 --no-reload"`. Sin `--no-reload`, `artisan serve` descarta estas variables y la instancia saldría como IDHYAL. Ignorar `storage/app/private-conasim` en git.
-- [ ] **Step 2:** Crear la base (`docker compose exec -T pgsql createdb -U postgres conasim`), levantar con `-f compose.yaml -f compose.conasim.yaml up -d --no-deps conasim` y sembrar **solo esa**: antes de `migrate:fresh --seed`, comprobar que `php artisan tinker --execute="echo config('database.connections.pgsql.database');"` en el servicio `conasim` imprime `conasim`. La demo de IDHYAL no se toca.
+- [ ] **Step 1:** `compose.conasim.yaml` con un servicio `conasim` (`image: sail-8.5/app`, mismos volumen y red que `laravel.test`, puerto `${CONASIM_PORT:-8091}:80`) y entorno: `APP_BRAND=conasim`, `APP_NAME=Control de Gastos CONASIM` (prefijos de sesión y caché), `APP_URL=http://127.0.0.1:8091`, `DB_DATABASE=conasim`, `FILESYSTEM_LOCAL_ROOT=/var/www/html/storage/app/private-conasim`, más las variables `WWWUSER` y `LARAVEL_SAIL` del original, y `SUPERVISOR_PHP_COMMAND="/usr/bin/php -d variables_order=EGPCS /var/www/html/artisan serve --host=0.0.0.0 --port=80 --no-reload"`. Sin `--no-reload`, `artisan serve` descarta estas variables y la instancia saldría como IDHYAL. Ignorar `storage/app/private-conasim` en git.
+- [ ] **Step 2:** Crear la base (`docker compose exec -T pgsql createdb -U postgres conasim` (usuario = `DB_USERNAME` del `.env`)), levantar con `-f compose.yaml -f compose.conasim.yaml up -d --no-deps conasim` y sembrar **solo esa**: antes de `migrate:fresh --seed`, comprobar que `php artisan tinker --execute="echo config('database.connections.pgsql.database');"` en el servicio `conasim` imprime `conasim`. La demo de IDHYAL no se toca.
 - [ ] **Step 3: Verificar.** `/login` de cada puerto contiene su `data-brand`; login con `admin@demo.com` funciona en ambas; capturas de login y dashboard de las dos en el navegador, en claro y oscuro.
 - [ ] **Step 4:** `CLAUDE.md`: un código con dos instancias, cómo levantarlas, regla "nada de marca fija en el código", las cuatro partes y que `cuentas` vivirá en `../cuentas`.
 - [ ] **Step 5:** Commit `feat: instancia local de Conasim`.

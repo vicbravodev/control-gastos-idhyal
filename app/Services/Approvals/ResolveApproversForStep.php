@@ -6,7 +6,6 @@ use App\Enums\ApprovalApproverType;
 use App\Models\ApprovalPolicyStep;
 use App\Models\ExpenseRequestApproval;
 use App\Models\User;
-use App\Models\VacationRequestApproval;
 use Illuminate\Support\Collection;
 
 /**
@@ -21,7 +20,7 @@ class ResolveApproversForStep
      *
      * @return Collection<int, User>
      */
-    public function resolveForApproval(ExpenseRequestApproval|VacationRequestApproval $approval): Collection
+    public function resolveForApproval(ExpenseRequestApproval $approval): Collection
     {
         $type = $approval->approver_type;
         $id = (int) $approval->approver_id;
@@ -56,12 +55,8 @@ class ResolveApproversForStep
         };
     }
 
-    private function requesterIdFor(ExpenseRequestApproval|VacationRequestApproval $approval): ?int
+    private function requesterIdFor(ExpenseRequestApproval $approval): ?int
     {
-        if ($approval instanceof ExpenseRequestApproval) {
-            return (int) $approval->expenseRequest?->user_id ?: null;
-        }
-
-        return (int) $approval->vacationRequest?->user_id ?: null;
+        return (int) $approval->expenseRequest?->user_id ?: null;
     }
 }

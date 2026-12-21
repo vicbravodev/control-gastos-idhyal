@@ -12,7 +12,6 @@ use App\Models\Role;
 use App\Models\Settlement;
 use App\Models\State;
 use App\Models\User;
-use App\Models\VacationRequest;
 use App\Support\Brand;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -103,7 +102,6 @@ class AppServiceProvider extends ServiceProvider
             'expense_report' => ExpenseReport::class,
             'payment' => Payment::class,
             'settlement' => Settlement::class,
-            'vacation_request' => VacationRequest::class,
         ]);
     }
 

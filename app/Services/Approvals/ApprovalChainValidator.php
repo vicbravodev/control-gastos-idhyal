@@ -4,14 +4,13 @@ namespace App\Services\Approvals;
 
 use App\Models\ApprovalPolicy;
 use App\Models\ExpenseRequestApproval;
-use App\Models\VacationRequestApproval;
 use App\Services\Approvals\Exceptions\InvalidApprovalStateException;
 use Illuminate\Support\Collection;
 
 final class ApprovalChainValidator
 {
     /**
-     * @param  Collection<int, ExpenseRequestApproval|VacationRequestApproval>  $approvals
+     * @param  Collection<int, ExpenseRequestApproval>  $approvals
      *
      * @throws InvalidApprovalStateException
      */

@@ -38,7 +38,7 @@ type StatusEntry = {
 };
 
 const STATUS_CONFIG: Record<string, StatusEntry> = {
-    // --- Lifecycle (ExpenseRequestStatus / VacationRequestStatus) ---
+    // --- Lifecycle (ExpenseRequestStatus) ---
     draft: { label: 'Borrador', icon: FilePen, variant: 'muted' },
     submitted: { label: 'Enviada', icon: Send, variant: 'info' },
     approval_in_progress: {

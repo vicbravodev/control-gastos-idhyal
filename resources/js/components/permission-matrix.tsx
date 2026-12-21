@@ -15,10 +15,8 @@ const MODULE_LABELS: Record<string, string> = {
     expense_requests: 'Solicitudes de gasto',
     expense_reports: 'Comprobaciones',
     payments: 'Pagos',
-    vacation_requests: 'Vacaciones',
     budgets: 'Presupuestos',
     approval_policies: 'Políticas de aprobación',
-    vacation_rules: 'Reglas de vacaciones',
     admin: 'Administración',
     reports: 'Reportes',
     system: 'Sistema',
@@ -38,32 +36,47 @@ export function PermissionMatrix({
     const selected = new Set(selectedIds);
 
     function toggle(id: number) {
-        if (readOnly) return;
+        if (readOnly) {
+return;
+}
+
         const next = new Set(selected);
+
         if (next.has(id)) {
             next.delete(id);
         } else {
             next.add(id);
         }
+
         onChange(Array.from(next));
     }
 
     function toggleModule(items: PermissionItem[]) {
-        if (readOnly) return;
+        if (readOnly) {
+return;
+}
+
         const ids = items.map((p) => p.id);
         const allSelected = ids.every((id) => selected.has(id));
         const next = new Set(selected);
+
         if (allSelected) {
             ids.forEach((id) => next.delete(id));
         } else {
             ids.forEach((id) => next.add(id));
         }
+
         onChange(Array.from(next));
     }
 
     function toggleAll() {
-        if (readOnly) return;
-        const allIds = Object.values(permissions).flat().map((p) => p.id);
+        if (readOnly) {
+return;
+}
+
+        const allIds = Object.values(permissions)
+            .flat()
+            .map((p) => p.id);
         const allSelected = allIds.every((id) => selected.has(id));
         onChange(allSelected ? [] : allIds);
     }

@@ -56,14 +56,6 @@ class PermissionSeeder extends Seeder
                 'payment.create' => 'Registrar pagos',
                 'payment.update' => 'Editar pagos',
             ],
-            'vacation_requests' => [
-                'vacation_request.view_any' => 'Ver bandeja completa de vacaciones',
-                'vacation_request.create' => 'Crear solicitudes de vacaciones',
-                'vacation_request.approve' => 'Aprobar solicitudes de vacaciones',
-                'vacation_request.reject' => 'Rechazar solicitudes de vacaciones',
-                'vacation_request.update_own' => 'Modificar la propia solicitud de vacaciones',
-                'vacation_request.oversight' => 'Supervisión amplia de vacaciones',
-            ],
             'budgets' => [
                 'budget.view_any' => 'Ver presupuestos',
                 'budget.manage' => 'Crear/editar/eliminar presupuestos',
@@ -75,9 +67,6 @@ class PermissionSeeder extends Seeder
                 'approval_policy.delete' => 'Eliminar políticas de aprobación',
                 'approval.fallback' => 'Aprobar cualquier paso pendiente como respaldo',
             ],
-            'vacation_rules' => [
-                'vacation_rule.manage' => 'Gestionar reglas de vacaciones',
-            ],
             'admin' => [
                 'admin.users.view' => 'Ver directorio de personal',
                 'admin.users.manage' => 'Gestionar directorio de personal',
@@ -85,11 +74,9 @@ class PermissionSeeder extends Seeder
                 'admin.departments.manage' => 'Gestionar departamentos',
                 'admin.regions.manage' => 'Gestionar regiones',
                 'admin.states.manage' => 'Gestionar estados',
-                'admin.holidays.manage' => 'Gestionar días festivos',
             ],
             'reports' => [
                 'report.expenses.view' => 'Ver y descargar reporte de gastos',
-                'report.vacations.view' => 'Ver y descargar reporte de vacaciones',
             ],
             'system' => [
                 'system.bypass_all' => 'Bypass total de autorización (acceso completo)',

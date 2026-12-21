@@ -62,7 +62,6 @@ class NotificationInboxHttpTest extends TestCase
                 ->has('notifications.data', 1)
                 ->where('notifications.data.0.read_at', null)
                 ->where('notifications.data.0.expense_request_id', $expenseRequest->id)
-                ->where('notifications.data.0.vacation_request_id', null)
                 ->has('notifications.data.0.body_lines'));
     }
 
@@ -151,7 +150,6 @@ class NotificationInboxHttpTest extends TestCase
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.read_at', null)
             ->assertJsonPath('data.0.expense_request_id', $expenseRequest->id)
-            ->assertJsonPath('data.0.vacation_request_id', null)
             ->assertJsonStructure([
                 'data' => [
                     '*' => [
@@ -161,7 +159,6 @@ class NotificationInboxHttpTest extends TestCase
                         'title',
                         'body_lines',
                         'expense_request_id',
-                        'vacation_request_id',
                     ],
                 ],
             ]);

@@ -3,7 +3,7 @@
 namespace App\Enums;
 
 /**
- * expense_request_approvals / vacation_request_approvals .status (data-dictionary-stage2).
+ * expense_request_approvals .status (data-dictionary-stage2).
  */
 enum ApprovalInstanceStatus: string
 {

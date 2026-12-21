@@ -26,10 +26,6 @@ class DomainSchemaMigrationTest extends TestCase
             'budgets',
             'expense_concepts',
             'budget_ledger_entries',
-            'vacation_rules',
-            'vacation_entitlements',
-            'vacation_requests',
-            'vacation_request_approvals',
             'attachments',
             'document_events',
         ];
@@ -39,6 +35,13 @@ class DomainSchemaMigrationTest extends TestCase
                 Schema::hasTable($table),
                 "Expected table [{$table}] to exist."
             );
+        }
+    }
+
+    public function test_vacations_module_tables_are_dropped(): void
+    {
+        foreach (['vacation_rules', 'vacation_entitlements', 'vacation_entitlement_adjustments', 'vacation_requests', 'vacation_request_approvals', 'holidays'] as $table) {
+            $this->assertFalse(Schema::hasTable($table), "Table [{$table}] should be gone.");
         }
     }
 

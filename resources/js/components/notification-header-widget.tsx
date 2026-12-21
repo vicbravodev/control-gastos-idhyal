@@ -3,7 +3,6 @@ import { Bell } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import ExpenseRequestController from '@/actions/App/Http/Controllers/ExpenseRequests/ExpenseRequestController';
 import NotificationInboxController from '@/actions/App/Http/Controllers/NotificationInboxController';
-import VacationRequestController from '@/actions/App/Http/Controllers/VacationRequests/VacationRequestController';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -21,7 +20,6 @@ type Row = {
     title: string;
     body_lines: string[];
     expense_request_id: number | null;
-    vacation_request_id: number | null;
 };
 
 function formatWhen(iso: string | null): string {
@@ -71,6 +69,7 @@ export function NotificationHeaderWidget() {
 
     const handleOpenChange = (next: boolean) => {
         setOpen(next);
+
         if (next) {
             loadPreview();
         }
@@ -107,17 +106,17 @@ export function NotificationHeaderWidget() {
             >
                 <div className="border-b px-3 py-2">
                     <p className="text-sm font-semibold">Notificaciones</p>
-                    <p className="text-muted-foreground text-xs">
+                    <p className="text-xs text-muted-foreground">
                         Últimas alertas del sistema
                     </p>
                 </div>
                 <div className="max-h-72 overflow-y-auto">
                     {loading ? (
-                        <p className="text-muted-foreground px-3 py-6 text-center text-sm">
+                        <p className="px-3 py-6 text-center text-sm text-muted-foreground">
                             Cargando…
                         </p>
                     ) : items.length === 0 ? (
-                        <p className="text-muted-foreground px-3 py-6 text-center text-sm">
+                        <p className="px-3 py-6 text-center text-sm text-muted-foreground">
                             No tienes notificaciones.
                         </p>
                     ) : (
@@ -127,8 +126,7 @@ export function NotificationHeaderWidget() {
                                     key={row.id}
                                     className={cn(
                                         'px-3 py-2.5',
-                                        row.read_at === null &&
-                                            'bg-muted/40',
+                                        row.read_at === null && 'bg-muted/40',
                                     )}
                                 >
                                     <div className="flex flex-col gap-1.5">
@@ -145,15 +143,14 @@ export function NotificationHeaderWidget() {
                                                 </Badge>
                                             ) : null}
                                         </div>
-                                        <p className="text-muted-foreground text-[11px]">
+                                        <p className="text-[11px] text-muted-foreground">
                                             {formatWhen(row.created_at)}
                                         </p>
-                                        <div className="text-muted-foreground line-clamp-2 text-xs">
+                                        <div className="line-clamp-2 text-xs text-muted-foreground">
                                             {row.body_lines.join(' · ')}
                                         </div>
                                         <div className="flex flex-wrap gap-1.5 pt-0.5">
-                                            {row.expense_request_id !==
-                                            null ? (
+                                            {row.expense_request_id !== null ? (
                                                 <Button
                                                     variant="outline"
                                                     size="sm"
@@ -169,23 +166,6 @@ export function NotificationHeaderWidget() {
                                                     </Link>
                                                 </Button>
                                             ) : null}
-                                            {row.vacation_request_id !==
-                                            null ? (
-                                                <Button
-                                                    variant="outline"
-                                                    size="sm"
-                                                    className="h-7 text-xs"
-                                                    asChild
-                                                >
-                                                    <Link
-                                                        href={VacationRequestController.show.url(
-                                                            row.vacation_request_id,
-                                                        )}
-                                                    >
-                                                        Ver vacaciones
-                                                    </Link>
-                                                </Button>
-                                            ) : null}
                                             {row.read_at === null ? (
                                                 <Form
                                                     {...NotificationInboxController.markRead.form.post(
@@ -193,8 +173,7 @@ export function NotificationHeaderWidget() {
                                                     )}
                                                     options={{
                                                         preserveScroll: true,
-                                                        onSuccess:
-                                                            reloadShell,
+                                                        onSuccess: reloadShell,
                                                     }}
                                                 >
                                                     {({ processing }) => (
@@ -221,8 +200,13 @@ export function NotificationHeaderWidget() {
                         </ul>
                     )}
                 </div>
-                <div className="bg-muted/30 flex flex-col gap-2 border-t px-2 py-2">
-                    <Button variant="outline" size="sm" className="w-full" asChild>
+                <div className="flex flex-col gap-2 border-t bg-muted/30 px-2 py-2">
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        className="w-full"
+                        asChild
+                    >
                         <Link
                             href={NotificationInboxController.index.url()}
                             onClick={() => setOpen(false)}

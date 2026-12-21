@@ -7,7 +7,6 @@ use App\Enums\ApprovalInstanceStatus;
 use App\Enums\ApprovalStepMode;
 use App\Models\ApprovalPolicyStep;
 use App\Models\ExpenseRequestApproval;
-use App\Models\VacationRequestApproval;
 use App\Services\Approvals\Exceptions\InvalidApprovalStateException;
 use Illuminate\Support\Collection;
 
@@ -96,7 +95,7 @@ final class ApprovalStepGrouper
     }
 
     /**
-     * @param  Collection<int, ExpenseRequestApproval|VacationRequestApproval>  $approvals
+     * @param  Collection<int, ExpenseRequestApproval>  $approvals
      * @param  Collection<int, ApprovalPolicyStep>  $orderedSteps
      * @param  list<list<int>>  $stepOrderGroups
      */
@@ -119,7 +118,7 @@ final class ApprovalStepGrouper
     }
 
     /**
-     * @param  Collection<int, ExpenseRequestApproval|VacationRequestApproval>  $approvals
+     * @param  Collection<int, ExpenseRequestApproval>  $approvals
      * @param  list<int>  $stepOrdersInGroup
      */
     public static function isGroupSatisfied(

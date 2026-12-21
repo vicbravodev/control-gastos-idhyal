@@ -112,7 +112,7 @@ class ApprovalPolicyResolverTest extends TestCase
         $coord = Role::query()->where('slug', 'coord_regional')->firstOrFail();
 
         $older = ApprovalPolicy::query()->create([
-            'document_type' => ApprovalPolicyDocumentType::VacationRequest->value,
+            'document_type' => ApprovalPolicyDocumentType::ExpenseRequest->value,
             'name' => 'V1',
             'version' => 1,
             'applies_to_type' => null, 'applies_to_id' => null,
@@ -127,7 +127,7 @@ class ApprovalPolicyResolverTest extends TestCase
         ]);
 
         $newer = ApprovalPolicy::query()->create([
-            'document_type' => ApprovalPolicyDocumentType::VacationRequest->value,
+            'document_type' => ApprovalPolicyDocumentType::ExpenseRequest->value,
             'name' => 'V2',
             'version' => 2,
             'applies_to_type' => null, 'applies_to_id' => null,
@@ -143,7 +143,7 @@ class ApprovalPolicyResolverTest extends TestCase
 
         $user = User::factory()->create(['role_id' => $coord->id]);
 
-        $resolved = $this->resolver->resolve(ApprovalPolicyDocumentType::VacationRequest, $user);
+        $resolved = $this->resolver->resolve(ApprovalPolicyDocumentType::ExpenseRequest, $user);
 
         $this->assertTrue($resolved->is($newer));
     }

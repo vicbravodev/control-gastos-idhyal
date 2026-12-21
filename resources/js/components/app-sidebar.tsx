@@ -1,19 +1,15 @@
 import { Link, usePage } from '@inertiajs/react';
 import {
     Building2,
-    CalendarDays,
-    CalendarOff,
     ClipboardList,
     FileBarChart,
     FileSearch,
     Inbox,
     KeyRound,
     LayoutGrid,
-    ListChecks,
     Layers3,
     Map,
     MapPinned,
-    Palmtree,
     PiggyBank,
     Scale,
     ShieldCheck,
@@ -21,12 +17,10 @@ import {
     Wallet,
 } from 'lucide-react';
 import DepartmentController from '@/actions/App/Http/Controllers/Admin/DepartmentController';
-import HolidayController from '@/actions/App/Http/Controllers/Admin/HolidayController';
 import RegionController from '@/actions/App/Http/Controllers/Admin/RegionController';
 import RoleController from '@/actions/App/Http/Controllers/Admin/RoleController';
 import StaffUserController from '@/actions/App/Http/Controllers/Admin/StaffUserController';
 import StateController from '@/actions/App/Http/Controllers/Admin/StateController';
-import VacationReportController from '@/actions/App/Http/Controllers/Admin/VacationReportController';
 import ApprovalPolicyController from '@/actions/App/Http/Controllers/ApprovalPolicies/ApprovalPolicyController';
 import BudgetController from '@/actions/App/Http/Controllers/Budgets/BudgetController';
 import ExpenseConceptController from '@/actions/App/Http/Controllers/ExpenseConcepts/ExpenseConceptController';
@@ -36,9 +30,6 @@ import ExpenseRequestController from '@/actions/App/Http/Controllers/ExpenseRequ
 import ExpenseRequestPaymentController from '@/actions/App/Http/Controllers/ExpenseRequests/ExpenseRequestPaymentController';
 import ExpenseRequestSettlementController from '@/actions/App/Http/Controllers/ExpenseRequests/ExpenseRequestSettlementController';
 import ExpenseAnalyticsController from '@/actions/App/Http/Controllers/Reports/ExpenseAnalyticsController';
-import VacationRequestApprovalController from '@/actions/App/Http/Controllers/VacationRequests/VacationRequestApprovalController';
-import VacationRequestController from '@/actions/App/Http/Controllers/VacationRequests/VacationRequestController';
-import VacationRuleController from '@/actions/App/Http/Controllers/VacationRules/VacationRuleController';
 import AppLogo from '@/components/app-logo';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
@@ -108,22 +99,6 @@ export function AppSidebar() {
             });
         }
 
-        const vacaciones: NavItem[] = [
-            {
-                title: 'Vacaciones',
-                href: VacationRequestController.index.url(),
-                icon: CalendarDays,
-            },
-        ];
-
-        if (has('vacation_request.approve') || has('vacation_request.reject')) {
-            vacaciones.push({
-                title: 'Vacaciones por aprobar',
-                href: VacationRequestApprovalController.pending.url(),
-                icon: ListChecks,
-            });
-        }
-
         const reportes: NavItem[] = [];
 
         if (has('report.expenses.view')) {
@@ -131,14 +106,6 @@ export function AppSidebar() {
                 title: 'Reportes de gastos',
                 href: ExpenseAnalyticsController.index.url(),
                 icon: FileBarChart,
-            });
-        }
-
-        if (has('report.vacations.view')) {
-            reportes.push({
-                title: 'Reporte de vacaciones',
-                href: VacationReportController.index.url(),
-                icon: Palmtree,
             });
         }
 
@@ -157,14 +124,6 @@ export function AppSidebar() {
                 title: 'Conceptos de gasto',
                 href: ExpenseConceptController.index.url(),
                 icon: Layers3,
-            });
-        }
-
-        if (has('vacation_rule.manage')) {
-            administracion.push({
-                title: 'Reglas de vacaciones',
-                href: VacationRuleController.index.url(),
-                icon: Palmtree,
             });
         }
 
@@ -216,18 +175,9 @@ export function AppSidebar() {
             });
         }
 
-        if (has('admin.holidays.manage')) {
-            administracion.push({
-                title: 'Días festivos',
-                href: HolidayController.index.url(),
-                icon: CalendarOff,
-            });
-        }
-
         return [
             { label: 'Inicio', items: inicio },
             { label: 'Gastos', items: gastos },
-            { label: 'Vacaciones', items: vacaciones },
             ...(reportes.length > 0
                 ? [{ label: 'Reportes', items: reportes }]
                 : []),

@@ -69,8 +69,7 @@ class NotificationInboxController extends Controller
      *     created_at: string|null,
      *     title: string,
      *     body_lines: list<string>,
-     *     expense_request_id: int|null,
-     *     vacation_request_id: int|null
+     *     expense_request_id: int|null
      * }
      */
     private function presentDatabaseNotification(DatabaseNotification $notification): array
@@ -85,7 +84,6 @@ class NotificationInboxController extends Controller
             'title' => $presented['title'],
             'body_lines' => $presented['body_lines'],
             'expense_request_id' => $presented['expense_request_id'],
-            'vacation_request_id' => $presented['vacation_request_id'],
         ];
     }
 }

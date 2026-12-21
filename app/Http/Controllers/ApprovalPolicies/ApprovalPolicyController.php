@@ -246,7 +246,6 @@ class ApprovalPolicyController extends Controller
     {
         return match ($type) {
             ApprovalPolicyDocumentType::ExpenseRequest => 'Solicitud de gasto',
-            ApprovalPolicyDocumentType::VacationRequest => 'Solicitud de vacaciones',
         };
     }
 }

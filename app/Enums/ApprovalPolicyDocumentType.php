@@ -8,6 +8,4 @@ namespace App\Enums;
 enum ApprovalPolicyDocumentType: string
 {
     case ExpenseRequest = 'expense_request';
-
-    case VacationRequest = 'vacation_request';
 }

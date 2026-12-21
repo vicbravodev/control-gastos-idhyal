@@ -15,7 +15,6 @@ use App\Enums\ExpenseRequestStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\SettlementStatus;
 use App\Enums\UserGender;
-use App\Enums\VacationRequestStatus;
 use App\Models\Budget;
 use App\Models\BudgetLedgerEntry;
 use App\Models\CfdiImpuestoLocal;
@@ -33,10 +32,6 @@ use App\Models\Role;
 use App\Models\Settlement;
 use App\Models\State;
 use App\Models\User;
-use App\Models\VacationEntitlementAdjustment;
-use App\Models\VacationRequest;
-use App\Models\VacationRequestApproval;
-use App\Models\VacationRule;
 use App\Services\Budgets\BudgetAuditor;
 use App\Support\Brand;
 use Illuminate\Database\Seeder;
@@ -46,7 +41,7 @@ use Illuminate\Support\Str;
 /**
  * Populates the database with realistic demo data for manual UI validation.
  * Creates users for every role, expense requests at every lifecycle stage,
- * vacation requests, budgets, and a full audit-event trail.
+ * budgets, and a full audit-event trail.
  *
  * Run: php artisan db:seed --class=DemoDataSeeder
  */
@@ -74,8 +69,6 @@ class DemoDataSeeder extends Seeder
 
     private Role $contabilidadRole;
 
-    private Role $secretarioRole;
-
     /**
      * @var array<string, int>
      */
@@ -92,14 +85,11 @@ class DemoDataSeeder extends Seeder
         $this->seedDepartments();
         $this->loadRoles();
         $this->seedUsers();
-        $this->seedVacationRulesAndEntitlements();
-        $this->seedVacationEntitlementAdjustments();
         $this->seedExpenseConcepts();
         $this->seedBudgets();
         $this->seedExpenseRequests();
         $this->seedReimbursementExpenseRequests();
         $this->seedMultiReceiptExpenseRequests();
-        $this->seedVacationRequests();
     }
 
     private function seedDepartments(): void
@@ -153,7 +143,6 @@ class DemoDataSeeder extends Seeder
         $this->roles = Role::all()->keyBy('slug')->all();
         $this->coordRegionalRole = $this->roles['coord_regional'];
         $this->contabilidadRole = $this->roles['contabilidad'];
-        $this->secretarioRole = $this->roles['secretario_general'];
     }
 
     private function seedUsers(): void
@@ -284,126 +273,6 @@ class DemoDataSeeder extends Seeder
                 'gender' => UserGender::Female,
             ],
         );
-    }
-
-    private function seedVacationRulesAndEntitlements(): void
-    {
-        // Tramos escalonados según Ley Federal del Trabajo (reforma 2023, "Vacaciones Dignas").
-        // Se ordenan de MAYOR a MENOR antigüedad (sort_order 1 = tier más alto).
-        // El resolver toma la primera regla cuyo `min_years_service <= antigüedad`,
-        // por lo que cada tier sólo necesita su mínimo (no max), evitando
-        // problemas de precisión decimal en los bordes.
-        $tiers = [
-            ['code' => 'LFT_2023_T30_PLUS', 'min' => 30.0, 'days' => 30, 'order' => 1, 'label' => '30+ años'],
-            ['code' => 'LFT_2023_T25_29', 'min' => 25.0, 'days' => 28, 'order' => 2, 'label' => '25-29 años'],
-            ['code' => 'LFT_2023_T20_24', 'min' => 20.0, 'days' => 26, 'order' => 3, 'label' => '20-24 años'],
-            ['code' => 'LFT_2023_T15_19', 'min' => 15.0, 'days' => 24, 'order' => 4, 'label' => '15-19 años'],
-            ['code' => 'LFT_2023_T10_14', 'min' => 10.0, 'days' => 22, 'order' => 5, 'label' => '10-14 años'],
-            ['code' => 'LFT_2023_T5_9', 'min' => 5.0, 'days' => 20, 'order' => 6, 'label' => '5-9 años'],
-            ['code' => 'LFT_2023_T4', 'min' => 4.0, 'days' => 18, 'order' => 7, 'label' => '4 años'],
-            ['code' => 'LFT_2023_T3', 'min' => 3.0, 'days' => 16, 'order' => 8, 'label' => '3 años'],
-            ['code' => 'LFT_2023_T2', 'min' => 2.0, 'days' => 14, 'order' => 9, 'label' => '2 años'],
-            ['code' => 'LFT_2023_T1', 'min' => 1.0, 'days' => 12, 'order' => 10, 'label' => '1 año'],
-        ];
-
-        // Eliminar la regla legacy si existe (una sola que daba 12 días para todos los >=1 año).
-        VacationRule::query()->where('code', 'LFT_2023')->delete();
-
-        foreach ($tiers as $tier) {
-            VacationRule::query()->updateOrCreate(
-                ['code' => $tier['code']],
-                [
-                    'name' => sprintf('LFT 2023 — %s (%d días)', $tier['label'], $tier['days']),
-                    'min_years_service' => $tier['min'],
-                    'max_years_service' => null,
-                    'days_granted_per_year' => $tier['days'],
-                    'max_days_per_request' => $tier['days'],
-                    'max_days_per_month' => $tier['days'],
-                    'max_days_per_quarter' => $tier['days'],
-                    'max_days_per_year' => $tier['days'],
-                    'blackout_dates' => [],
-                    'sort_order' => $tier['order'],
-                ],
-            );
-        }
-
-        // Las entitlements se resolverán on-demand por VacationEntitlementBalanceResolver,
-        // tomando el tier correcto según hire_date de cada usuario.
-    }
-
-    /**
-     * Demo del flujo de devolución / corrección de saldo de vacaciones.
-     * Ejemplo de la junta: el asesor solicitó 8 días, sólo tomó 7 → +1 día devuelto.
-     * También un caso negativo (corrección) y un premio para coord_estatal.
-     */
-    private function seedVacationEntitlementAdjustments(): void
-    {
-        $year = (int) now()->year;
-        $admin = $this->users['super_admin'];
-
-        $adjustments = [
-            [
-                'user' => 'asesor',
-                'days' => 1,
-                'reason' => 'Devolución: solicitó 8 días, sólo tomó 7.',
-                'created_at' => now()->subDays(15),
-            ],
-            [
-                'user' => 'asesor2',
-                'days' => 2,
-                'reason' => 'Premio por desempeño anual.',
-                'created_at' => now()->subDays(60),
-            ],
-            [
-                'user' => 'asesor3',
-                'days' => -1,
-                'reason' => 'Corrección por error administrativo.',
-                'created_at' => now()->subDays(7),
-            ],
-            [
-                'user' => 'coord_estatal',
-                'days' => 3,
-                'reason' => 'Compensación por tiempo extra trabajado.',
-                'created_at' => now()->subDays(30),
-            ],
-        ];
-
-        foreach ($adjustments as $a) {
-            $user = $this->users[$a['user']];
-
-            $existing = VacationEntitlementAdjustment::query()
-                ->where('user_id', $user->id)
-                ->where('calendar_year', $year)
-                ->where('reason', $a['reason'])
-                ->first();
-
-            if ($existing !== null) {
-                continue;
-            }
-
-            $adjustment = VacationEntitlementAdjustment::query()->create([
-                'user_id' => $user->id,
-                'calendar_year' => $year,
-                'days' => $a['days'],
-                'reason' => $a['reason'],
-                'granted_by_user_id' => $admin->id,
-                'created_at' => $a['created_at'],
-                'updated_at' => $a['created_at'],
-            ]);
-
-            DocumentEvent::query()->create([
-                'subject_type' => $user->getMorphClass(),
-                'subject_id' => $user->id,
-                'event_type' => DocumentEventType::VacationEntitlementAdjusted,
-                'actor_user_id' => $admin->id,
-                'note' => $a['reason'],
-                'metadata' => [
-                    'adjustment_id' => $adjustment->id,
-                    'calendar_year' => $year,
-                    'days' => $a['days'],
-                ],
-            ]);
-        }
     }
 
     private function seedBudgets(): void
@@ -1632,180 +1501,6 @@ class DemoDataSeeder extends Seeder
         $this->spendBudget($er);
 
         return $er;
-    }
-
-    // ─── Vacation requests ───────────────────────────────────────────
-
-    private function seedVacationRequests(): void
-    {
-        $this->vacationApproved();
-        $this->vacationPendingApproval();
-        $this->vacationRejected();
-        $this->vacationCompleted();
-        $this->vacationStaleAboutToExpire();
-        $this->vacationAlreadyExpired();
-    }
-
-    /**
-     * Solicitud creada hace más de 7 días que aún no se aprueba — el comando
-     * `vacation-requests:expire-stale-pending` la detectará en la próxima corrida.
-     */
-    private function vacationStaleAboutToExpire(): void
-    {
-        $vr = VacationRequest::query()->create([
-            'user_id' => $this->users['asesor3']->id,
-            'status' => VacationRequestStatus::Submitted,
-            'folio' => 'VAC-'.now()->year.'-DEMO-5',
-            'starts_on' => now()->addDays(40)->toDateString(),
-            'ends_on' => now()->addDays(44)->toDateString(),
-            'business_days_count' => 3,
-            'created_at' => now()->subDays(9),
-            'updated_at' => now()->subDays(9),
-        ]);
-
-        VacationRequestApproval::query()->create([
-            'vacation_request_id' => $vr->id,
-            'step_order' => 1,
-            'approver_type' => ApprovalApproverType::Role,
-            'approver_id' => $this->secretarioRole->id,
-            'status' => ApprovalInstanceStatus::Pending,
-            'approver_user_id' => null,
-            'note' => null,
-            'acted_at' => null,
-        ]);
-    }
-
-    /**
-     * Solicitud ya marcada como expirada por el comando programado.
-     * Sus días NO consumen saldo, así que el usuario los recuperó.
-     */
-    private function vacationAlreadyExpired(): void
-    {
-        $vr = VacationRequest::query()->create([
-            'user_id' => $this->users['coord_estatal2']->id,
-            'status' => VacationRequestStatus::Expired,
-            'folio' => 'VAC-'.now()->year.'-DEMO-6',
-            'starts_on' => now()->addDays(60)->toDateString(),
-            'ends_on' => now()->addDays(62)->toDateString(),
-            'business_days_count' => 2,
-            'created_at' => now()->subDays(20),
-            'updated_at' => now()->subDays(11),
-        ]);
-
-        VacationRequestApproval::query()->create([
-            'vacation_request_id' => $vr->id,
-            'step_order' => 1,
-            'approver_type' => ApprovalApproverType::Role,
-            'approver_id' => $this->secretarioRole->id,
-            'status' => ApprovalInstanceStatus::Skipped,
-            'approver_user_id' => null,
-            'note' => null,
-            'acted_at' => null,
-        ]);
-
-        DocumentEvent::query()->create([
-            'subject_type' => $vr->getMorphClass(),
-            'subject_id' => $vr->id,
-            'event_type' => DocumentEventType::VacationRequestExpired,
-            'actor_user_id' => null,
-            'note' => 'Expirada automáticamente tras 7 días sin aprobación.',
-            'metadata' => [
-                'reason' => 'expired_by_inactivity',
-                'expiration_days' => 7,
-            ],
-        ]);
-    }
-
-    private function vacationApproved(): void
-    {
-        $vr = VacationRequest::query()->create([
-            'user_id' => $this->users['asesor']->id,
-            'status' => VacationRequestStatus::Approved,
-            'folio' => 'VAC-'.now()->year.'-DEMO-1',
-            'starts_on' => now()->addDays(10)->toDateString(),
-            'ends_on' => now()->addDays(14)->toDateString(),
-            'business_days_count' => 3,
-        ]);
-
-        VacationRequestApproval::query()->create([
-            'vacation_request_id' => $vr->id,
-            'step_order' => 1,
-            'approver_type' => ApprovalApproverType::Role,
-            'approver_id' => $this->secretarioRole->id,
-            'status' => ApprovalInstanceStatus::Approved,
-            'approver_user_id' => $this->users['secretario_general']->id,
-            'note' => 'Aprobada.',
-            'acted_at' => now()->subDays(2),
-        ]);
-    }
-
-    private function vacationPendingApproval(): void
-    {
-        $vr = VacationRequest::query()->create([
-            'user_id' => $this->users['asesor2']->id,
-            'status' => VacationRequestStatus::ApprovalInProgress,
-            'folio' => 'VAC-'.now()->year.'-DEMO-2',
-            'starts_on' => now()->addDays(20)->toDateString(),
-            'ends_on' => now()->addDays(26)->toDateString(),
-            'business_days_count' => 5,
-        ]);
-
-        VacationRequestApproval::query()->create([
-            'vacation_request_id' => $vr->id,
-            'step_order' => 1,
-            'approver_type' => ApprovalApproverType::Role,
-            'approver_id' => $this->secretarioRole->id,
-            'status' => ApprovalInstanceStatus::Pending,
-            'approver_user_id' => null,
-            'note' => null,
-            'acted_at' => null,
-        ]);
-    }
-
-    private function vacationRejected(): void
-    {
-        $vr = VacationRequest::query()->create([
-            'user_id' => $this->users['coord_estatal']->id,
-            'status' => VacationRequestStatus::Rejected,
-            'folio' => 'VAC-'.now()->year.'-DEMO-3',
-            'starts_on' => now()->addDays(5)->toDateString(),
-            'ends_on' => now()->addDays(19)->toDateString(),
-            'business_days_count' => 11,
-        ]);
-
-        VacationRequestApproval::query()->create([
-            'vacation_request_id' => $vr->id,
-            'step_order' => 1,
-            'approver_type' => ApprovalApproverType::Role,
-            'approver_id' => $this->secretarioRole->id,
-            'status' => ApprovalInstanceStatus::Rejected,
-            'approver_user_id' => $this->users['secretario_general']->id,
-            'note' => 'Excede el máximo de días por solicitud.',
-            'acted_at' => now()->subDay(),
-        ]);
-    }
-
-    private function vacationCompleted(): void
-    {
-        $vr = VacationRequest::query()->create([
-            'user_id' => $this->users['asesor']->id,
-            'status' => VacationRequestStatus::Completed,
-            'folio' => 'VAC-'.now()->year.'-DEMO-4',
-            'starts_on' => now()->subDays(20)->toDateString(),
-            'ends_on' => now()->subDays(16)->toDateString(),
-            'business_days_count' => 3,
-        ]);
-
-        VacationRequestApproval::query()->create([
-            'vacation_request_id' => $vr->id,
-            'step_order' => 1,
-            'approver_type' => ApprovalApproverType::Role,
-            'approver_id' => $this->secretarioRole->id,
-            'status' => ApprovalInstanceStatus::Approved,
-            'approver_user_id' => $this->users['secretario_general']->id,
-            'note' => 'Aprobada.',
-            'acted_at' => now()->subDays(25),
-        ]);
     }
 
     // ─── Helpers ─────────────────────────────────────────────────────

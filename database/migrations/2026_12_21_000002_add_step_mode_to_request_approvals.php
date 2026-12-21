@@ -23,6 +23,9 @@ return new class extends Migration
     public function down(): void
     {
         foreach (['expense_request_approvals', 'vacation_request_approvals'] as $table) {
+            if (! Schema::hasTable($table)) {
+                continue; // vacaciones ya se borró (2026_12_21_000005)
+            }
             Schema::table($table, function (Blueprint $table): void {
                 $table->dropColumn('step_mode');
             });

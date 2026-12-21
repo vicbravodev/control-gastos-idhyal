@@ -7,8 +7,6 @@ use App\Models\ExpenseRequest;
 use App\Models\ExpenseRequestApproval;
 use App\Models\State;
 use App\Models\User;
-use App\Models\VacationRequest;
-use App\Models\VacationRequestApproval;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -19,7 +17,7 @@ use Illuminate\Database\Eloquent\Builder;
  */
 final class ApprovalTerritory
 {
-    public static function covers(User $approver, ExpenseRequestApproval|VacationRequestApproval $approval): bool
+    public static function covers(User $approver, ExpenseRequestApproval $approval): bool
     {
         if ($approval->approver_type !== ApprovalApproverType::Role) {
             return true;
@@ -29,7 +27,7 @@ final class ApprovalTerritory
             return true;
         }
 
-        $document = $approval instanceof ExpenseRequestApproval ? $approval->expenseRequest : $approval->vacationRequest;
+        $document = $approval->expenseRequest;
 
         return $document !== null && self::coversDocument($approver, $document);
     }
@@ -37,7 +35,7 @@ final class ApprovalTerritory
     /**
      * Si el documento cae en el territorio del usuario (sin territorio: todo el país).
      */
-    public static function coversDocument(User $user, ExpenseRequest|VacationRequest $document): bool
+    public static function coversDocument(User $user, ExpenseRequest $document): bool
     {
         if ($user->state_id === null && $user->region_id === null) {
             return true;
@@ -49,7 +47,7 @@ final class ApprovalTerritory
         }
 
         // En gastos cuenta el estado al que se carga; si no hay, el del solicitante.
-        $state = $document instanceof ExpenseRequest && $document->state_id !== null ? $document->state : $requester->state;
+        $state = $document->state_id !== null ? $document->state : $requester->state;
         $stateId = $state?->id;
         $regionId = $state?->region_id ?? $requester->region_id;
 

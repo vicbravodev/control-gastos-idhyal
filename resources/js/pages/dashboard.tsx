@@ -1,7 +1,6 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import {
     ArrowRight,
-    CalendarDays,
     ChevronRight,
     ClipboardList,
     FileCheck2,
@@ -10,7 +9,6 @@ import {
 } from 'lucide-react';
 
 import ExpenseRequestController from '@/actions/App/Http/Controllers/ExpenseRequests/ExpenseRequestController';
-import VacationRequestController from '@/actions/App/Http/Controllers/VacationRequests/VacationRequestController';
 import AppLogoIcon from '@/components/app-logo-icon';
 import { HeroCard, QuickCard, StatCard } from '@/components/idhyal';
 import { StatusBadge } from '@/components/status-badge';
@@ -84,7 +82,7 @@ export default function Dashboard() {
                     }
                 />
 
-                <div className="grid gap-4 lg:grid-cols-3">
+                <div className="grid gap-4 lg:grid-cols-2">
                     <QuickCard
                         tone="blue"
                         icon={<ClipboardList className="size-5" aria-hidden />}
@@ -120,32 +118,6 @@ export default function Dashboard() {
                     />
 
                     <QuickCard
-                        tone="gold"
-                        icon={<CalendarDays className="size-5" aria-hidden />}
-                        title="Vacaciones"
-                        description="Registra y consulta tus periodos vacacionales."
-                        actions={
-                            <>
-                                <Button asChild size="sm">
-                                    <Link
-                                        href={VacationRequestController.create.url()}
-                                    >
-                                        <Plus />
-                                        Nueva solicitud
-                                    </Link>
-                                </Button>
-                                <Button asChild size="sm" variant="outline">
-                                    <Link
-                                        href={VacationRequestController.index.url()}
-                                    >
-                                        Ver listado
-                                    </Link>
-                                </Button>
-                            </>
-                        }
-                    />
-
-                    <QuickCard
                         tone="muted"
                         icon={<Zap className="size-5" aria-hidden />}
                         title="Acceso rápido"
@@ -157,13 +129,6 @@ export default function Dashboard() {
                                         href={ExpenseRequestController.index.url()}
                                     >
                                         Mis gastos
-                                    </Link>
-                                </Button>
-                                <Button asChild size="sm" variant="outline">
-                                    <Link
-                                        href={VacationRequestController.index.url()}
-                                    >
-                                        Mis vacaciones
                                     </Link>
                                 </Button>
                             </>

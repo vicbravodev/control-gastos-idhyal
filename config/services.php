@@ -45,6 +45,13 @@ return [
         'webhook_secret' => env('CUENTAS_WEBHOOK_SECRET'),
     ],
 
+    // Modo cuentas: ritmo de las invitaciones en bloque. Resend permite 10 correos por segundo en toda la cuenta y,
+    // en el plan gratuito, 100 al día: el resto queda para los demás correos. por_dia en 0 = sin tope diario.
+    'invitaciones' => [
+        'por_segundo' => (int) env('INVITACIONES_POR_SEGUNDO', 2),
+        'por_dia' => (int) env('INVITACIONES_POR_DIA', 80),
+    ],
+
     // Gastos CONASIM: las empresas de los recibos vienen de informes. Sin INFORMES_URL, se registran aquí.
     'informes' => [
         'url' => env('INFORMES_URL'),

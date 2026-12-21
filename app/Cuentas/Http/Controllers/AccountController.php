@@ -3,6 +3,7 @@
 namespace App\Cuentas\Http\Controllers;
 
 use App\Cuentas\Jobs\NotifySystem;
+use App\Cuentas\Jobs\SendInvitations;
 use App\Cuentas\Models\Account;
 use App\Cuentas\Models\Client;
 use App\Cuentas\Notifications\EmailChanged;
@@ -35,8 +36,9 @@ class AccountController
             'por_sistema' => collect($this->systems())->map(fn (array $s) => [...$s, 'sin_invitar' => $this->uninvited($s['id'])->count()])->all(),
             // Los que entran a más de un sistema cuentan en cada uno: el total del aviso es de personas.
             'en_varios' => $this->uninvited('')->has('systems', '>', 1)->count(),
+            'cola' => $this->queueStatus(),
             // Cuántos hay en cada estado con la búsqueda y el sistema de ahora, para las fichas del filtro.
-            'conteos' => collect(['', 'sin_invitar', 'sin_sistema', 'invitado', 'activo', 'baja'])
+            'conteos' => collect(['', 'sin_invitar', 'en_cola', 'sin_sistema', 'invitado', 'activo', 'baja'])
                 ->mapWithKeys(fn (string $e) => [$e === '' ? 'todos' : $e => $this->filtered($search, $sistema, $e)->count()]),
             'usuarios' => $this->filtered($search, $sistema, $estado)
                 ->with('systems:id,name')
@@ -185,7 +187,7 @@ class AccountController
             return back()->withErrors(['baja' => 'No puedes darte de baja a ti mismo.']);
         }
 
-        $account->forceFill(['deactivated_at' => now()])->save();
+        $account->forceFill(['deactivated_at' => now(), 'invitation_queued_at' => null])->save();
         $account->tokens()->update(['revoked' => true]);
         DB::table('sessions')->where('user_id', $account->id)->delete();
         $this->log($request, $account, 'baja');
@@ -214,7 +216,7 @@ class AccountController
     }
 
     /**
-     * Invitaciones en bloque: a los seleccionados (aunque ya se les haya mandado, para reenviar) o, con
+     * Invitaciones en bloque: pone en cola a los seleccionados (aunque ya se les haya mandado, para reenviar) o, con
      * «todos», a quienes aún no reciben ninguna, de un sistema o de todos. Nunca a quien ya tiene contraseña,
      * está dado de baja o no entra a ningún sistema.
      */
@@ -229,16 +231,48 @@ class AccountController
 
         $accounts = $request->boolean('todos')
             ? $this->uninvited((string) ($data['sistema'] ?? ''))->get()
-            : $this->invitable()->whereKey($data['ids'])->get();
+            : Account::query()->invitable()->whereNull('invitation_queued_at')->whereKey($data['ids'])->get();
 
-        foreach ($accounts as $account) {
-            $account->invite();
-            $this->log($request, $account, 'invitacion');
+        DB::transaction(function () use ($accounts, $request) {
+            foreach ($accounts as $account) {
+                $account->forceFill(['invitation_queued_at' => now(), 'invitation_attempts' => 0, 'invitation_error' => null])->saveQuietly();
+                $this->log($request, $account, 'invitacion');
+            }
+        });
+
+        if ($accounts->isNotEmpty()) {
+            SendInvitations::dispatch();
         }
 
         return back()->with('status', $accounts->count() === 1
-            ? 'Se mandó 1 invitación.'
-            : "Se mandaron {$accounts->count()} invitaciones.");
+            ? '1 invitación en cola: sale en un momento.'
+            : "{$accounts->count()} invitaciones en cola: salen poco a poco.");
+    }
+
+    /** Saca de la cola a quienes faltan. Las que ya salieron, ya salieron. */
+    public function stopInvitations(Request $request): RedirectResponse
+    {
+        $accounts = Account::query()->invitationQueue()->get();
+
+        DB::transaction(function () use ($accounts, $request) {
+            foreach ($accounts as $account) {
+                $account->forceFill(['invitation_queued_at' => null, 'invitation_attempts' => 0, 'invitation_error' => null])->saveQuietly();
+                $this->log($request, $account, 'invitacion_detenida');
+            }
+        });
+
+        return back()->with('status', "Se detuvo el envío: {$accounts->count()} ".($accounts->count() === 1 ? 'invitación no salió.' : 'invitaciones no salieron.'));
+    }
+
+    /** @return array{pendientes: int, por_dia: int, caben_hoy: ?int, pausa_hasta: ?string} */
+    private function queueStatus(): array
+    {
+        return [
+            'pendientes' => Account::query()->invitationQueue()->count(),
+            'por_dia' => (int) config('services.invitaciones.por_dia'),
+            'caben_hoy' => SendInvitations::remainingToday(),
+            'pausa_hasta' => SendInvitations::pausedUntil()?->toIso8601String(),
+        ];
     }
 
     private function filtered(string $search, string $sistema, string $estado): Builder
@@ -249,17 +283,12 @@ class AccountController
                 ->orWhereLike('email', "%{$search}%")))
             ->when($sistema !== '', fn ($q) => $q->whereRelation('systems', 'oauth_clients.id', $sistema))
             // Igual que el aviso: solo a quien ya se puede invitar. Quien no tiene sistema va en "sin_sistema".
-            ->when($estado === 'sin_invitar', fn ($q) => $q->whereNull('deactivated_at')->whereNull('password')->whereNull('invited_at')->has('systems'))
+            ->when($estado === 'sin_invitar', fn ($q) => $q->invitable()->whereNull('invited_at')->whereNull('invitation_queued_at'))
+            ->when($estado === 'en_cola', fn ($q) => $q->invitable()->whereNotNull('invitation_queued_at'))
             ->when($estado === 'sin_sistema', fn ($q) => $q->whereNull('deactivated_at')->whereNull('password')->doesntHave('systems'))
-            ->when($estado === 'invitado', fn ($q) => $q->whereNull('deactivated_at')->whereNull('password')->whereNotNull('invited_at'))
+            ->when($estado === 'invitado', fn ($q) => $q->whereNull('deactivated_at')->whereNull('password')->whereNotNull('invited_at')->whereNull('invitation_queued_at'))
             ->when($estado === 'activo', fn ($q) => $q->whereNull('deactivated_at')->whereNotNull('password'))
             ->when($estado === 'baja', fn ($q) => $q->whereNotNull('deactivated_at'));
-    }
-
-    /** Puede recibir invitación: activo, sin contraseña y con al menos un sistema. */
-    private function invitable(): Builder
-    {
-        return Account::query()->whereNull('deactivated_at')->whereNull('password')->has('systems');
     }
 
     private function withoutSystem(): Builder
@@ -269,8 +298,9 @@ class AccountController
 
     private function uninvited(string $sistema): Builder
     {
-        return $this->invitable()
+        return Account::query()->invitable()
             ->whereNull('invited_at')
+            ->whereNull('invitation_queued_at')
             ->when($sistema !== '', fn ($q) => $q->whereRelation('systems', 'oauth_clients.id', $sistema));
     }
 
@@ -325,6 +355,8 @@ class AccountController
             'activo' => $account->isActive(),
             'tiene_contrasena' => $account->password !== null,
             'invitado' => $account->invited_at !== null,
+            'en_cola' => $account->invitation_queued_at !== null,
+            'invitacion_error' => $account->invitation_error,
             'invitado_el' => $account->invited_at?->toIso8601String(),
             'sistemas' => $account->systems->pluck('id'),
             'sistemas_nombres' => $account->systems->pluck('name'),

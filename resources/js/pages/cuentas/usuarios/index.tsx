@@ -1,4 +1,4 @@
-import { router } from '@inertiajs/react';
+import { router, usePoll } from '@inertiajs/react';
 import {
     MailCheck,
     MoreHorizontal,
@@ -6,6 +6,7 @@ import {
     Plus,
     Search,
     Send,
+    UserCog,
     UserX,
     Users,
     X,
@@ -51,6 +52,8 @@ export type Usuario = {
     activo: boolean;
     tiene_contrasena: boolean;
     invitado: boolean;
+    en_cola?: boolean;
+    invitacion_error?: string | null;
     invitado_el?: string | null;
     sistemas: string[];
     sistemas_nombres: string[];
@@ -68,6 +71,7 @@ type Sistema = { id: string; nombre: string };
 type Estado =
     | ''
     | 'sin_invitar'
+    | 'en_cola'
     | 'sin_sistema'
     | 'invitado'
     | 'activo'
@@ -76,6 +80,7 @@ type Estado =
 const ESTADOS: [Estado, string, keyof Conteos][] = [
     ['', 'Todos', 'todos'],
     ['sin_invitar', 'Sin invitación', 'sin_invitar'],
+    ['en_cola', 'En cola', 'en_cola'],
     ['sin_sistema', 'Sin sistema', 'sin_sistema'],
     ['invitado', 'Invitados', 'invitado'],
     ['activo', 'Activos', 'activo'],
@@ -85,11 +90,30 @@ const ESTADOS: [Estado, string, keyof Conteos][] = [
 type Conteos = {
     todos: number;
     sin_invitar: number;
+    en_cola: number;
     sin_sistema: number;
     invitado: number;
     activo: number;
     baja: number;
 };
+
+/** Las invitaciones en bloque salen poco a poco, sin pasar del límite diario del correo. */
+type Cola = {
+    pendientes: number;
+    /** 0: sin tope diario. */
+    por_dia: number;
+    /** Cuántas caben todavía hoy; null si no hay tope. */
+    caben_hoy: number | null;
+    pausa_hasta: string | null;
+};
+
+const personas = (n: number) => (n === 1 ? '1 persona' : `${n} personas`);
+
+/** En cuántos días salen n invitaciones, contando lo que ya está en cola y lo que cabe hoy. */
+const dias = (cola: Cola, n: number) =>
+    cola.caben_hoy === null || cola.por_dia === 0
+        ? 1
+        : 1 + Math.ceil(Math.max(0, n - cola.caben_hoy) / cola.por_dia);
 
 const ALL = '__all';
 const DAY = 24 * 60 * 60 * 1000;
@@ -99,7 +123,7 @@ const vencida = (u: Usuario) =>
     !!u.invitado_el && Date.now() - new Date(u.invitado_el).getTime() > DAY;
 
 const invitable = (u: Usuario) =>
-    u.activo && !u.tiene_contrasena && u.sistemas.length > 0;
+    u.activo && !u.tiene_contrasena && !u.en_cola && u.sistemas.length > 0;
 
 function Sello({ u }: { u: Usuario }) {
     const [texto, clase] = !u.activo
@@ -108,11 +132,13 @@ function Sello({ u }: { u: Usuario }) {
           ? ['Activo', 'bg-done-soft text-done-ink']
           : u.sistemas.length === 0
             ? ['Sin sistema', 'bg-neutral-soft text-neutral-ink']
-            : !u.invitado
-              ? ['Sin invitación', 'bg-pending-soft text-pending-ink']
-              : vencida(u)
-                ? ['Invitación vencida', 'bg-danger-soft text-danger-ink']
-                : ['Invitado', 'bg-review-soft text-review-ink'];
+            : u.en_cola
+              ? ['En cola', 'bg-review-soft text-review-ink']
+              : !u.invitado
+                ? ['Sin invitación', 'bg-pending-soft text-pending-ink']
+                : vencida(u)
+                  ? ['Invitación vencida', 'bg-danger-soft text-danger-ink']
+                  : ['Invitado', 'bg-review-soft text-review-ink'];
 
     return (
         <span
@@ -129,7 +155,8 @@ function Sello({ u }: { u: Usuario }) {
 type Pendiente =
     | { tipo: 'baja'; u: Usuario }
     | { tipo: 'invitar'; u: Usuario }
-    | { tipo: 'seleccion' };
+    | { tipo: 'seleccion' }
+    | { tipo: 'detener' };
 
 export default function UsuariosIndex({
     usuarios,
@@ -142,6 +169,7 @@ export default function UsuariosIndex({
     por_sistema = [],
     en_varios = 0,
     conteos,
+    cola,
 }: {
     usuarios: Page;
     q: string;
@@ -153,8 +181,20 @@ export default function UsuariosIndex({
     por_sistema?: (Sistema & { sin_invitar: number })[];
     en_varios?: number;
     conteos?: Conteos;
+    cola: Cola;
 }) {
     const initials = useInitials();
+    const { start, stop } = usePoll(5000, {}, { autoStart: false });
+    const enviando = cola.pendientes > 0;
+    useEffect(() => {
+        if (enviando) {
+            start();
+        } else {
+            stop();
+        }
+
+        return stop;
+    }, [enviando]); // eslint-disable-line react-hooks/exhaustive-deps
     const [seleccion, setSeleccion] = useState<number[]>([]);
     const [pendiente, setPendiente] = useState<Pendiente | null>(null);
     const [lote, setLote] = useState<string | null>(null);
@@ -263,7 +303,15 @@ export default function UsuariosIndex({
         ));
 
     const enviada = (u: Usuario) =>
-        u.invitado_el && !u.tiene_contrasena && u.activo ? (
+        u.tiene_contrasena || !u.activo ? null : u.invitacion_error ? (
+            <span
+                className="mt-0.5 block max-w-64 truncate text-[12px] text-danger-ink"
+                title={u.invitacion_error}
+            >
+                {u.en_cola ? 'Falló, se reintenta: ' : 'No salió: '}
+                {u.invitacion_error}
+            </span>
+        ) : u.invitado_el ? (
             <span className="mt-0.5 block text-[12px] text-ink-3">
                 Enviada el {formatDate(u.invitado_el)}
             </span>
@@ -339,15 +387,55 @@ export default function UsuariosIndex({
         <CuentasLayout
             title="Usuarios"
             overline="Administración · Personas"
-            description="Quién existe y a qué sistema entra. El rol, la región y los sindicatos se asignan en la ficha de cada persona."
+            description="Quién existe y a qué sistema entra. El rol, la región y los sindicatos se asignan en la ficha de cada persona o, a muchas a la vez, en «Asignar roles»."
             actions={
-                <Button asChild>
-                    <a href="/usuarios/nuevo">
-                        <Plus /> Nueva persona
-                    </a>
-                </Button>
+                <>
+                    <Button variant="outline" asChild>
+                        <a href="/usuarios/accesos">
+                            <UserCog /> Asignar roles
+                        </a>
+                    </Button>
+                    <Button asChild>
+                        <a href="/usuarios/nuevo">
+                            <Plus /> Nueva persona
+                        </a>
+                    </Button>
+                </>
             }
         >
+            {enviando ? (
+                <section
+                    aria-live="polite"
+                    className="flex flex-col gap-4 rounded-md border border-line bg-sheet p-5 sm:flex-row sm:items-center"
+                >
+                    <span className="grid size-10 shrink-0 place-items-center rounded-full bg-review-soft text-review-ink">
+                        <Send className="size-5" aria-hidden />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                        <h2 className="t-h4">
+                            {cola.pendientes === 1
+                                ? 'Falta 1 invitación por salir'
+                                : `Faltan ${cola.pendientes} invitaciones por salir`}
+                        </h2>
+                        <p className="text-sm text-ink-3">
+                            {cola.pausa_hasta
+                                ? `El correo está fallando. Se vuelve a intentar a las ${new Date(cola.pausa_hasta).toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' })}; nadie pierde su lugar.`
+                                : cola.caben_hoy === 0
+                                  ? `Ya salieron las ${cola.por_dia} que caben en 24 horas. Las demás siguen solas.`
+                                  : dias(cola, cola.pendientes) > 1
+                                    ? `Salen solas, hasta ${cola.por_dia} cada 24 horas: terminan en unos ${dias(cola, cola.pendientes)} días.`
+                                    : 'Salen solas, poco a poco. Puedes cerrar esta página.'}
+                        </p>
+                    </div>
+                    <Button
+                        variant="outline"
+                        onClick={() => setPendiente({ tipo: 'detener' })}
+                    >
+                        Detener envío
+                    </Button>
+                </section>
+            ) : null}
+
             {sin_invitar > 0 && !sistema ? (
                 <section className="flex flex-col gap-4 rounded-md border border-line bg-sheet p-5 sm:flex-row sm:items-center">
                     <span className="grid size-10 shrink-0 place-items-center rounded-full bg-pending-soft text-pending-ink">
@@ -398,7 +486,8 @@ export default function UsuariosIndex({
                     >
                         {ESTADOS.filter(
                             ([valor, , clave]) =>
-                                valor !== 'sin_sistema' ||
+                                (valor !== 'sin_sistema' &&
+                                    valor !== 'en_cola') ||
                                 estado === valor ||
                                 (conteos?.[clave] ?? 0) > 0,
                         ).map(([valor, texto, clave]) => (
@@ -693,6 +782,18 @@ export default function UsuariosIndex({
                 onConfirm={() => invitar({ ids: seleccion })}
             />
 
+            <ConfirmationDialog
+                open={pendiente?.tipo === 'detener'}
+                onOpenChange={(o) => !o && setPendiente(null)}
+                title="¿Detener el envío?"
+                description={`${personas(cola.pendientes)} en cola no recibirán la invitación por ahora. Las que ya salieron siguen sirviendo.`}
+                confirmLabel="Detener envío"
+                processing={procesando}
+                onConfirm={() =>
+                    router.post('/usuarios/invitaciones/detener', {}, opts)
+                }
+            />
+
             <Dialog
                 open={lote !== null}
                 onOpenChange={(o) => !o && setLote(null)}
@@ -707,6 +808,9 @@ export default function UsuariosIndex({
                         Cada persona recibe un correo para crear su contraseña.
                         El enlace vence en 24 horas, así que conviene enviarlas
                         cuando ya se les haya avisado que les llegará.
+                        {dias(cola, cola.pendientes + loteTotal) > 1
+                            ? ` Salen hasta ${cola.por_dia} cada 24 horas: terminan en unos ${dias(cola, cola.pendientes + loteTotal)} días.`
+                            : null}
                     </DialogDescription>
                     {opcionesLote.length > 1 && !sistema ? (
                         <div className="grid gap-2">

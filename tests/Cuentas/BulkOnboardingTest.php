@@ -3,12 +3,14 @@
 namespace Tests\Cuentas;
 
 use App\Cuentas\Jobs\NotifySystem;
+use App\Cuentas\Jobs\SendInvitations;
 use App\Cuentas\Models\Account;
 use App\Cuentas\Models\Client;
 use App\Cuentas\Notifications\Invitation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Sleep;
 use Laravel\Passport\ClientRepository;
 use Tests\TestCase;
 
@@ -108,19 +110,24 @@ class BulkOnboardingTest extends TestCase
         $eva = Account::where('email', 'eva@otro.test')->first();
 
         $this->actingAs($admin)->post('/usuarios/invitaciones', ['todos' => true, 'sistema' => $this->conasim->id])
-            ->assertSessionHas('status', 'Se mandó 1 invitación.');
+            ->assertSessionHas('status', '1 invitación en cola: sale en un momento.');
+        Queue::assertPushed(SendInvitations::class, 1);
+        Notification::assertNothingSent();
+        $this->sendQueue();
         Notification::assertSentTo($ana, Invitation::class);
         Notification::assertNotSentTo($luis, Invitation::class);
         $this->assertNotNull($ana->fresh()->invited_at);
 
         // «Todos» no repite a quien ya se invitó, ni a quien no entra a ningún sistema, ni al admin con contraseña.
         $this->actingAs($admin)->post('/usuarios/invitaciones', ['todos' => true]);
+        $this->sendQueue();
         Notification::assertSentToTimes($ana, Invitation::class, 1);
         Notification::assertSentTo($luis, Invitation::class);
         Notification::assertNotSentTo([$eva, $admin], Invitation::class);
 
         // Por selección sí se reenvía.
         $this->actingAs($admin)->post('/usuarios/invitaciones', ['ids' => [$ana->id, $eva->id]]);
+        $this->sendQueue();
         Notification::assertSentToTimes($ana, Invitation::class, 2);
         Notification::assertNotSentTo($eva, Invitation::class);
 
@@ -146,6 +153,12 @@ class BulkOnboardingTest extends TestCase
         $this->withoutVite()->actingAs($admin)->get('/usuarios?estado=sin_sistema')
             ->assertInertia(fn ($page) => $page
                 ->where('usuarios.data', fn ($rows) => collect($rows)->pluck('correo')->all() === ['eva@otro.test']));
+    }
+
+    private function sendQueue(): void
+    {
+        Sleep::fake();
+        (new SendInvitations)->handle();
     }
 
     private function admin(): Account

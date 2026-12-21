@@ -1,6 +1,7 @@
 <?php
 
 use App\Cuentas\Http\Controllers\AccountController;
+use App\Cuentas\Http\Controllers\BulkAccessController;
 use App\Cuentas\Http\Controllers\HomeController;
 use App\Cuentas\Http\Controllers\MeController;
 use App\Cuentas\Http\Controllers\SecurityController;
@@ -46,6 +47,10 @@ Route::middleware(['auth', EnsureAdmin::class])->whereNumber('account')->prefix(
     Route::get('nuevo', [AccountController::class, 'create'])->name('create');
     Route::post('/', [AccountController::class, 'store'])->name('store');
     Route::post('invitaciones', [AccountController::class, 'inviteMany'])->name('invite-many');
+    Route::post('invitaciones/detener', [AccountController::class, 'stopInvitations'])->name('stop-invitations');
+    // Rol, región, área y sindicatos de muchas personas a la vez en un gastos.
+    Route::get('accesos', [BulkAccessController::class, 'index'])->name('bulk-access');
+    Route::put('accesos/{client}', [BulkAccessController::class, 'update'])->whereUuid('client')->name('bulk-access.update');
     Route::get('{account}', [AccountController::class, 'edit'])->name('edit');
     Route::put('{account}', [AccountController::class, 'update'])->name('update');
     Route::post('{account}/baja', [AccountController::class, 'deactivate'])->name('deactivate');

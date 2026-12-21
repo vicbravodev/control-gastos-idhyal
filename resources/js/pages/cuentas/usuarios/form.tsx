@@ -45,7 +45,7 @@ type Acceso = {
     } | null;
 };
 
-function Campo({
+export function Campo({
     id,
     title,
     hint,
@@ -400,7 +400,7 @@ const NONE = '__none__';
 const str = (v: number | null) => (v === null ? NONE : String(v));
 const num = (v: string) => (v === NONE ? null : Number(v));
 
-function Opciones({
+export function Opciones({
     id,
     value,
     opciones,

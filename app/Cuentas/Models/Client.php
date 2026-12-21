@@ -31,11 +31,22 @@ class Client extends PassportClient
      */
     public function access(Account $actor, Account $person, string $method = 'GET', array $data = []): Response
     {
-        $url = rtrim($this->webhook_url ?? $this->homeUrl(), '/').'/cuentas/acceso/'.$person->uuid;
+        return $this->signed($actor, $method, '/cuentas/acceso/'.$person->uuid, $data);
+    }
+
+    /** Lo mismo para muchas: GET trae a todas las personas del gastos con su acceso; PUT aplica un cambio a varias. */
+    public function accessMany(Account $actor, string $method = 'GET', array $data = []): Response
+    {
+        return $this->signed($actor, $method, '/cuentas/accesos', $data, timeout: 30);
+    }
+
+    private function signed(Account $actor, string $method, string $path, array $data, int $timeout = 5): Response
+    {
+        $url = rtrim($this->webhook_url ?? $this->homeUrl(), '/').$path;
         $body = $method === 'GET' ? '' : json_encode($data, JSON_THROW_ON_ERROR);
         $http = Http::withHeaders(CuentasSignature::headers((string) $this->webhook_secret, $method, $url, $actor->uuid, $body))
             ->acceptJson()
-            ->timeout(5);
+            ->timeout($timeout);
 
         return $method === 'GET' ? $http->get($url) : $http->withBody($body, 'application/json')->send($method, $url);
     }

@@ -6,6 +6,7 @@ use App\Enums\DocumentEventType;
 use App\Enums\ExpenseReportStatus;
 use App\Enums\ExpenseRequestStatus;
 use App\Enums\SettlementStatus;
+use App\Models\AppSetting;
 use App\Models\DocumentEvent;
 use App\Models\ExpenseReport;
 use App\Models\ExpenseRequest;
@@ -250,6 +251,8 @@ class ExpenseReportHttpTest extends TestCase
         $accounting = User::factory()->forRole('contabilidad')->create();
         $expenseRequest->update(['status' => ExpenseRequestStatus::PendingPayment]);
         $this->recordPaymentForRequest($expenseRequest, $accounting, 100_000);
+        // El exceso cabe en la tolerancia: no hace falta otra aprobación.
+        AppSetting::put(AppSetting::OVER_CAP_TOLERANCE_PERCENT, '20');
 
         $pdf = UploadedFile::fake()->create('c.pdf', 100, 'application/pdf');
         $xml = UploadedFile::fake()->createWithContent('c.xml', $this->cfdiXmlForReportedCents(120_000));

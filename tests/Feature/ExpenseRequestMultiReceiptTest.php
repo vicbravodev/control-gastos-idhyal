@@ -69,10 +69,10 @@ class ExpenseRequestMultiReceiptTest extends TestCase
         return [$requester, $accounting, $expenseRequest];
     }
 
-    private function submitReceipt(User $requester, ExpenseRequest $expenseRequest, int $cents, ?string $label = null): ExpenseReport
+    private function submitReceipt(User $requester, ExpenseRequest $expenseRequest, int $cents, ?string $label = null, ?string $uuid = null): ExpenseReport
     {
         $pdf = UploadedFile::fake()->create('c.pdf', 100, 'application/pdf');
-        $xml = UploadedFile::fake()->createWithContent('c.xml', $this->cfdiXmlForReportedCents($cents));
+        $xml = UploadedFile::fake()->createWithContent('c.xml', $this->cfdiXmlForReportedCents($cents, $uuid));
 
         $payload = [
             'reported_amount_cents' => $cents,
@@ -437,6 +437,99 @@ class ExpenseRequestMultiReceiptTest extends TestCase
         $settlement = $expenseRequest->fresh()->settlement;
         $this->assertSame(10_000_000, $settlement->reported_amount_cents);
         $this->assertSame(0, $settlement->difference_cents);
+    }
+
+    public function test_excess_beyond_the_one_extension_is_not_settled(): void
+    {
+        Storage::fake('local');
+        Notification::fake();
+        $this->createOneStepPolicy('contabilidad');
+        [$requester, $accounting, $expenseRequest] = $this->awaitingReportSetup(10_000_000);
+
+        $hotel = $this->submitReceipt($requester, $expenseRequest, 12_000_000, 'Hotel');
+        $this->finishReporting($requester, $expenseRequest);
+        $extension = $expenseRequest->approvals()->where('reason', ExpenseRequestApprovalReason::OverCapExtension)->firstOrFail();
+        app(ExpenseRequestApprovalService::class)->approve($extension, User::factory()->forRole('contabilidad')->create());
+        $this->assertSame(2_000_000, (int) $expenseRequest->fresh()->over_cap_approved_cents);
+
+        app(RejectExpenseReport::class)->reject($expenseRequest->fresh(), $hotel->fresh(), $accounting, 'Ilegible');
+        $this->actingAs($requester)->delete(route('expense-requests.expense-reports.destroy', [$expenseRequest, $hotel]));
+        $this->submitReceipt($requester, $expenseRequest, 13_000_000, 'Hotel');
+
+        $this->actingAs($requester)
+            ->post(route('expense-requests.expense-reports.finish', $expenseRequest))
+            ->assertSessionHasErrors('expense_report');
+        $this->assertSame(ExpenseRequestStatus::ExpenseReportRejected, $expenseRequest->fresh()->status);
+        $this->assertNull($expenseRequest->fresh()->settlement);
+    }
+
+    public function test_excess_without_active_policy_cannot_be_sent(): void
+    {
+        Storage::fake('local');
+        Notification::fake();
+        [$requester, , $expenseRequest] = $this->awaitingReportSetup(10_000_000);
+
+        $this->submitReceipt($requester, $expenseRequest, 12_000_000, 'Hotel');
+
+        $this->actingAs($requester)
+            ->post(route('expense-requests.expense-reports.finish', $expenseRequest))
+            ->assertSessionHasErrors('expense_report');
+        $this->assertSame(ExpenseRequestStatus::AwaitingExpenseReport, $expenseRequest->fresh()->status);
+    }
+
+    public function test_pending_extension_is_dropped_when_the_excess_goes_away(): void
+    {
+        Storage::fake('local');
+        Notification::fake();
+        $this->createOneStepPolicy('contabilidad');
+        [$requester, $accounting, $expenseRequest] = $this->awaitingReportSetup(10_000_000);
+
+        $hotel = $this->submitReceipt($requester, $expenseRequest, 6_000_000, 'Hotel');
+        $vuelo = $this->submitReceipt($requester, $expenseRequest, 6_000_000, 'Vuelo');
+        $this->finishReporting($requester, $expenseRequest);
+        app(ApproveExpenseReport::class)->approve($expenseRequest->fresh(), $hotel->fresh(), $accounting, null);
+        app(RejectExpenseReport::class)->reject($expenseRequest->fresh(), $vuelo->fresh(), $accounting, 'No va');
+
+        $this->actingAs($requester)->delete(route('expense-requests.expense-reports.destroy', [$expenseRequest, $vuelo]));
+        $this->finishReporting($requester, $expenseRequest);
+
+        $this->assertSame(ApprovalInstanceStatus::Skipped, $expenseRequest->approvals()->where('reason', ExpenseRequestApprovalReason::OverCapExtension)->firstOrFail()->status);
+        $this->assertSame(6_000_000, $expenseRequest->fresh()->settlement->reported_amount_cents);
+    }
+
+    public function test_a_removed_factura_can_be_uploaded_again(): void
+    {
+        Storage::fake('local');
+        Notification::fake();
+        [$requester, , $expenseRequest] = $this->awaitingReportSetup(30_000_000);
+
+        $uuid = '11111111-2222-3333-4444-555555555555';
+        $first = $this->submitReceipt($requester, $expenseRequest, 10_000_000, 'Hotel', $uuid);
+        $this->actingAs($requester)->delete(route('expense-requests.expense-reports.destroy', [$expenseRequest, $first]));
+        $this->submitReceipt($requester, $expenseRequest, 10_000_000, 'Hotel', $uuid);
+
+        $this->assertSame(ExpenseReportStatus::Submitted, $expenseRequest->expenseReports()->latest('id')->first()->status);
+    }
+
+    public function test_only_the_owner_removes_receipts_and_only_before_review(): void
+    {
+        Storage::fake('local');
+        Notification::fake();
+        [$requester, $accounting, $expenseRequest] = $this->awaitingReportSetup(30_000_000);
+        $hotel = $this->submitReceipt($requester, $expenseRequest, 10_000_000, 'Hotel');
+
+        $this->actingAs($accounting)
+            ->delete(route('expense-requests.expense-reports.destroy', [$expenseRequest, $hotel]))
+            ->assertForbidden();
+
+        $this->finishReporting($requester, $expenseRequest);
+        $this->actingAs($requester)
+            ->delete(route('expense-requests.expense-reports.destroy', [$expenseRequest, $hotel]))
+            ->assertForbidden();
+
+        $this->actingAs(User::factory()->forRole('coord_regional')->create())
+            ->put(route('expense-requests.expense-reports.tolerance.update'), ['over_cap_tolerance_percent' => 50])
+            ->assertForbidden();
     }
 
     private function createOneStepPolicy(string $approverRoleSlug): void

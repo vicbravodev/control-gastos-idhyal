@@ -2,10 +2,11 @@
 
 namespace App\Services\ExpenseReports;
 
+use App\Enums\ApprovalInstanceStatus;
 use App\Enums\DocumentEventType;
 use App\Enums\ExpenseReportStatus;
+use App\Enums\ExpenseRequestApprovalReason;
 use App\Enums\ExpenseRequestStatus;
-use App\Models\AppSetting;
 use App\Models\DocumentEvent;
 use App\Models\ExpenseRequest;
 use App\Models\User;
@@ -32,7 +33,7 @@ final class FinishExpenseReporting
      */
     public function finish(ExpenseRequest $expenseRequest, User $actor): void
     {
-        [$sentNew, $overCap] = DB::transaction(function () use ($expenseRequest, $actor): array {
+        $sentNew = DB::transaction(function () use ($expenseRequest, $actor): bool {
             $expenseRequest = ExpenseRequest::query()->whereKey($expenseRequest->id)->lockForUpdate()->firstOrFail();
 
             if (! in_array($expenseRequest->status, [
@@ -68,21 +69,10 @@ final class FinishExpenseReporting
                 'metadata' => ['expense_report_ids' => $drafts->pluck('id')->values()->all()],
             ]);
 
-            $approved = (int) ($expenseRequest->approved_amount_cents ?? 0);
-            $excess = $expenseRequest->recognizedReportedCents() - $approved;
+            $this->resolveExcess($expenseRequest);
 
-            return [
-                $drafts->isNotEmpty(),
-                ! $expenseRequest->is_reimbursement
-                    && $approved > 0
-                    && $excess > AppSetting::overCapToleranceCents($approved),
-            ];
+            return $drafts->isNotEmpty();
         });
-
-        // ponytail: una sola ampliación por solicitud; si un segundo envío rebasa otra vez, contabilidad lo ve al revisar.
-        if ($overCap) {
-            $this->approvalService->requestOverCapExtension($expenseRequest);
-        }
 
         // Si no mandó nada nuevo y todo está aprobado, se liquida ya.
         DB::transaction(fn () => $this->settler->settleIfReady($expenseRequest, $actor));
@@ -97,5 +87,44 @@ final class FinishExpenseReporting
                 $this->notifications->notifyAccountingOnExpenseReportSubmitted($fresh);
             }
         });
+    }
+
+    /**
+     * Lo que rebase lo cubierto pide ampliación. Solo hay una por solicitud: si ya se
+     * pidió o no hay política activa, no se deja enviar (no se liquida un excedente sin aprobar).
+     *
+     * @throws InvalidExpenseReportException
+     */
+    private function resolveExcess(ExpenseRequest $expenseRequest): void
+    {
+        $expenseRequest->load('approvals');
+        $extension = $expenseRequest->approvals
+            ->filter(fn ($a) => $a->reason === ExpenseRequestApprovalReason::OverCapExtension);
+        $pendingExtension = $extension->where('status', ApprovalInstanceStatus::Pending);
+
+        $overCap = ! $expenseRequest->is_reimbursement
+            && (int) $expenseRequest->approved_amount_cents > 0
+            && $expenseRequest->recognizedReportedCents() > $expenseRequest->coveredReportedCents();
+
+        if (! $overCap) {
+            // Ya no rebasa (p. ej. quitó facturas): la ampliación pendiente sobra.
+            foreach ($pendingExtension as $row) {
+                $row->update(['status' => ApprovalInstanceStatus::Skipped]);
+            }
+
+            return;
+        }
+
+        // Pendiente: se espera. Negada: al liquidar solo se reconoce lo aprobado.
+        if ($pendingExtension->isNotEmpty() || $extension->contains('status', ApprovalInstanceStatus::Rejected)) {
+            return;
+        }
+
+        if ($extension->isNotEmpty() || ! $this->approvalService->requestOverCapExtension($expenseRequest)) {
+            throw new InvalidExpenseReportException(__(
+                'Lo comprobado rebasa lo autorizado y ya no se puede pedir otra ampliación. Quita facturas hasta :monto o habla con contabilidad.',
+                ['monto' => '$'.number_format($expenseRequest->coveredReportedCents() / 100, 2)],
+            ));
+        }
     }
 }

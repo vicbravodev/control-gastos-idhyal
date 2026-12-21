@@ -28,6 +28,7 @@ class ExpenseRequest extends Model
         'folio',
         'requested_amount_cents',
         'approved_amount_cents',
+        'over_cap_approved_cents',
         'expense_concept_id',
         'concept_description',
         'delivery_method',
@@ -120,6 +121,17 @@ class ExpenseRequest extends Model
     public function getReportedAmountCentsAttribute(): int
     {
         return $this->recognizedReportedCents();
+    }
+
+    /**
+     * Hasta cuánto se puede comprobar sin otra aprobación: lo aprobado, la ampliación
+     * autorizada y la tolerancia de contabilidad.
+     */
+    public function coveredReportedCents(): int
+    {
+        $approved = (int) ($this->approved_amount_cents ?? 0);
+
+        return $approved + (int) ($this->over_cap_approved_cents ?? 0) + AppSetting::overCapToleranceCents($approved);
     }
 
     /**

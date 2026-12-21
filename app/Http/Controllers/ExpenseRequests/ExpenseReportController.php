@@ -137,7 +137,8 @@ class ExpenseReportController extends Controller
             return redirect()->back()->withErrors(['expense_report' => __('Esta factura ya no se puede quitar.')]);
         }
 
-        $expenseReport->update(['status' => ExpenseReportStatus::Cancelled]);
+        // Se libera el UUID para poder volver a cargar la misma factura.
+        $expenseReport->update(['status' => ExpenseReportStatus::Cancelled, 'cfdi_uuid' => null]);
 
         return redirect()
             ->route('expense-requests.show', $expenseRequest)

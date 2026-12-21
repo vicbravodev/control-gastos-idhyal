@@ -75,8 +75,8 @@ export default function ExpenseReportSubmitCard({
                 <CardTitle>Cargar factura</CardTitle>
                 <CardDescription>
                     Carga cada factura o recibo con su PDF (y el XML si es
-                    factura). Contabilidad no las ve hasta que pulses “Terminé
-                    de comprobar”.
+                    factura). Contabilidad no las revisa hasta que pulses
+                    “Terminé de comprobar”.
                 </CardDescription>
             </CardHeader>
             <CardContent>

@@ -31,6 +31,8 @@ final class ExpenseRequestSettler
      */
     public function settleIfReady(ExpenseRequest $expenseRequest, User $actor): ?Settlement
     {
+        // Bloquea la solicitud: dos revisores decidiendo a la vez no deben dejarla sin liquidar.
+        ExpenseRequest::query()->whereKey($expenseRequest->id)->lockForUpdate()->first();
         $expenseRequest->refresh();
         $expenseRequest->load(['expenseReports', 'approvals', 'payments', 'settlement']);
 
@@ -74,6 +76,9 @@ final class ExpenseRequestSettler
         if ($overCapRejected && $approved > 0) {
             // Se negó la ampliación: solo se reconoce hasta lo aprobado.
             $reportedCents = min($reportedCents, $approved);
+        } elseif (! $expenseRequest->is_reimbursement && $approved > 0 && $reportedCents > $expenseRequest->coveredReportedCents()) {
+            // Excedente sin aprobar: no se liquida.
+            return null;
         } else {
             // Excedente aprobado o dentro de la tolerancia: se aparta en el presupuesto.
             $this->budgetLedger->recordCommitForApprovalReasonIfApplicable(

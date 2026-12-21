@@ -155,6 +155,9 @@ class ExpenseRequestApprovalService
 
                 $this->budgetLedger->recordCommitIfApplicable($expenseRequest);
             } elseif ($allDone && $reason === ExpenseRequestApprovalReason::OverCapExtension) {
+                $expenseRequest->update([
+                    'over_cap_approved_cents' => max(0, $expenseRequest->recognizedReportedCents() - (int) $expenseRequest->approved_amount_cents),
+                ]);
                 $this->budgetLedger->recordCommitForApprovalReasonIfApplicable($expenseRequest, $reason);
                 $this->settler->settleIfReady($expenseRequest, $actor);
             }
@@ -227,7 +230,10 @@ class ExpenseRequestApprovalService
         });
     }
 
-    public function requestOverCapExtension(ExpenseRequest $expenseRequest): void
+    /**
+     * @return bool si se creó la ampliación
+     */
+    public function requestOverCapExtension(ExpenseRequest $expenseRequest): bool
     {
         $created = DB::transaction(function () use ($expenseRequest): bool {
             $expenseRequest->refresh();
@@ -264,7 +270,7 @@ class ExpenseRequestApprovalService
         });
 
         if (! $created) {
-            return;
+            return false;
         }
 
         $notifications = $this->notifications;
@@ -274,6 +280,8 @@ class ExpenseRequestApprovalService
                 $notifications->notifyApproversOnOverCapRequested($fresh);
             }
         });
+
+        return true;
     }
 
     /**

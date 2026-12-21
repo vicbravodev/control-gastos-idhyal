@@ -15,15 +15,9 @@ type QuickCardProps = {
 };
 
 const TILE_CLASSES: Record<QuickCardTone, string> = {
-    blue: 'bg-[var(--brand-blue-50)] text-[var(--brand-blue-700)]',
-    gold: 'bg-[var(--brand-gold-100)] text-[var(--brand-gold-700)]',
+    blue: 'bg-brand-soft text-brand-text',
+    gold: 'bg-pending-soft text-pending-ink',
     muted: 'bg-muted text-foreground',
-};
-
-const BLOB_CLASSES: Record<QuickCardTone, string> = {
-    blue: 'idh-blob',
-    gold: 'idh-blob idh-blob-gold',
-    muted: 'idh-blob idh-blob-muted',
 };
 
 export function QuickCard({
@@ -38,15 +32,14 @@ export function QuickCard({
     return (
         <div
             className={cn(
-                'relative flex min-h-[12.25rem] flex-col gap-3.5 overflow-hidden rounded-[var(--radius-xl)] border border-border bg-card p-6',
+                'relative flex min-h-[12.25rem] flex-col gap-3.5 overflow-hidden rounded-md border border-border bg-card p-6',
                 className,
             )}
         >
-            <span aria-hidden className={BLOB_CLASSES[tone]} />
             <div className="relative flex items-center gap-3.5">
                 <div
                     className={cn(
-                        'grid size-11 place-items-center rounded-xl',
+                        'grid size-11 place-items-center rounded-md',
                         TILE_CLASSES[tone],
                     )}
                 >

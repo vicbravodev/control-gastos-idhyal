@@ -8,6 +8,7 @@ import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { CurrencyInput } from '@/components/ui/currency-input';
+import { DatePicker } from '@/components/ui/date-picker';
 import {
     Dialog,
     DialogContent,
@@ -267,11 +268,11 @@ export default function BudgetsEdit({
                         </CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <fieldset
-                            disabled={isCancelled}
-                            className="contents"
-                        >
-                            <form onSubmit={submit} className="flex flex-col gap-5">
+                        <fieldset disabled={isCancelled} className="contents">
+                            <form
+                                onSubmit={submit}
+                                className="flex flex-col gap-5"
+                            >
                                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                                     <div className="grid gap-2">
                                         <Label htmlFor="budgetable_type">
@@ -348,17 +349,12 @@ export default function BudgetsEdit({
                                         <Label htmlFor="period_starts_on">
                                             Inicio del periodo
                                         </Label>
-                                        <Input
+                                        <DatePicker
                                             id="period_starts_on"
-                                            type="date"
                                             value={data.period_starts_on}
-                                            onChange={(e) =>
-                                                setData(
-                                                    'period_starts_on',
-                                                    e.target.value,
-                                                )
+                                            onChange={(v) =>
+                                                setData('period_starts_on', v)
                                             }
-                                            required
                                             disabled={isCancelled}
                                         />
                                         <InputError
@@ -369,17 +365,12 @@ export default function BudgetsEdit({
                                         <Label htmlFor="period_ends_on">
                                             Fin del periodo
                                         </Label>
-                                        <Input
+                                        <DatePicker
                                             id="period_ends_on"
-                                            type="date"
                                             value={data.period_ends_on}
-                                            onChange={(e) =>
-                                                setData(
-                                                    'period_ends_on',
-                                                    e.target.value,
-                                                )
+                                            onChange={(v) =>
+                                                setData('period_ends_on', v)
                                             }
-                                            required
                                             disabled={isCancelled}
                                         />
                                         <InputError
@@ -395,10 +386,7 @@ export default function BudgetsEdit({
                                         id="amount_limit_cents"
                                         value={data.amount_limit_cents}
                                         onChange={(cents) =>
-                                            setData(
-                                                'amount_limit_cents',
-                                                cents,
-                                            )
+                                            setData('amount_limit_cents', cents)
                                         }
                                         required
                                         disabled={isCancelled}
@@ -480,10 +468,7 @@ export default function BudgetsEdit({
                         ) : (
                             <ol className="relative space-y-4 border-s border-border ps-4">
                                 {audits.map((audit) => (
-                                    <li
-                                        key={audit.id}
-                                        className="relative"
-                                    >
+                                    <li key={audit.id} className="relative">
                                         <span className="absolute -start-[21px] top-1 inline-flex size-3 items-center justify-center rounded-full border border-border bg-card">
                                             <span className="size-1.5 rounded-full bg-foreground/70" />
                                         </span>
@@ -520,10 +505,7 @@ export default function BudgetsEdit({
                 </Card>
             </div>
 
-            <Dialog
-                open={cancelDialogOpen}
-                onOpenChange={setCancelDialogOpen}
-            >
+            <Dialog open={cancelDialogOpen} onOpenChange={setCancelDialogOpen}>
                 <DialogContent>
                     <DialogHeader>
                         <DialogTitle>Cancelar presupuesto</DialogTitle>

@@ -2,6 +2,7 @@
 
 namespace App\Services\Approvals;
 
+use App\Enums\ApprovalApproverType;
 use App\Enums\ApprovalGroupCombinator;
 use App\Enums\ApprovalInstanceStatus;
 use App\Enums\ApprovalPolicyDocumentType;
@@ -282,6 +283,47 @@ class ExpenseRequestApprovalService
         });
 
         return true;
+    }
+
+    /**
+     * Pasos de aprobación que le tocan a esta persona ahora: paso activo y con permiso para decidir.
+     *
+     * @return Collection<int, ExpenseRequestApproval>
+     */
+    public function pendingFor(User $user): Collection
+    {
+        $candidates = ExpenseRequestApproval::query()
+            ->where('status', ApprovalInstanceStatus::Pending)
+            ->where(function ($query) use ($user): void {
+                if ($user->role_id !== null) {
+                    $query->orWhere(function ($q) use ($user): void {
+                        $q->where('approver_type', ApprovalApproverType::Role->value)
+                            ->where('approver_id', $user->role_id);
+                    });
+                }
+                if ($user->department_id !== null) {
+                    $query->orWhere(function ($q) use ($user): void {
+                        $q->where('approver_type', ApprovalApproverType::Department->value)
+                            ->where('approver_id', $user->department_id);
+                    });
+                }
+                $query->orWhere(function ($q) use ($user): void {
+                    $q->where('approver_type', ApprovalApproverType::User->value)
+                        ->where('approver_id', $user->id);
+                });
+            })
+            ->whereHas('expenseRequest', fn ($q) => $q->whereIn('status', [
+                ExpenseRequestStatus::ApprovalInProgress,
+                ExpenseRequestStatus::AwaitingExpenseReport,
+                ExpenseRequestStatus::ExpenseReportInReview,
+            ]))
+            ->with(['expenseRequest.user', 'expenseRequest.expenseConcept', 'expenseRequest.state.region', 'expenseRequest.user.state.region', 'approver'])
+            ->orderByDesc('id')
+            ->get();
+
+        return $candidates
+            ->filter(fn (ExpenseRequestApproval $approval) => $this->isPendingStepActive($approval) && $user->can('approve', $approval))
+            ->values();
     }
 
     /**

@@ -34,7 +34,7 @@ export default function ActionRequiredCard({
 
     if (activeApproval) {
         return (
-            <Section label="Tu aprobación es requerida">
+            <Section label="Te toca aprobar">
                 <ActiveApprovalCard
                     approval={activeApproval}
                     approveAction={ExpenseRequestApprovalController.approve.form.post(
@@ -56,7 +56,7 @@ export default function ActionRequiredCard({
 
     if (canRecordPayment) {
         return (
-            <Section label="Acción requerida: registrar pago">
+            <Section label="Te toca pagar">
                 <RecordPaymentCard
                     expenseRequestId={expenseRequest.id}
                     defaultAmountCents={
@@ -69,7 +69,7 @@ export default function ActionRequiredCard({
 
     if (canSubmitExpenseReport) {
         return (
-            <Section label="Acción requerida: comprobar gastos">
+            <Section label="Te toca comprobar">
                 <ExpenseReportSubmitCard
                     expenseRequestId={expenseRequest.id}
                     defaultReportedCents={defaultReportedCents}
@@ -85,7 +85,7 @@ export default function ActionRequiredCard({
         (canRecordSettlementLiquidation || canCloseSettlement)
     ) {
         return (
-            <Section label="Acción requerida: liquidar balance">
+            <Section label="Te toca cuadrar el saldo">
                 <SettlementCard
                     expenseRequestId={expenseRequest.id}
                     settlement={expenseRequest.settlement as SettlementSummary}
@@ -110,11 +110,16 @@ function Section({
     children: React.ReactNode;
 }) {
     return (
-        <div className="space-y-3">
-            <p className="text-xs font-semibold tracking-wider text-warning-fg uppercase">
-                {label}
-            </p>
-            {children}
-        </div>
+        <section
+            aria-label={label}
+            className="overflow-hidden rounded-md border border-pending-solid/60 bg-sheet"
+        >
+            <div className="flex items-center gap-3 border-b border-line bg-pending-soft px-5 py-2.5">
+                <span className="relative inline-flex items-center gap-1.5 text-[13px] font-semibold text-pending-ink before:size-1.5 before:rounded-full before:bg-current">
+                    {label}
+                </span>
+            </div>
+            <div className="p-5">{children}</div>
+        </section>
     );
 }

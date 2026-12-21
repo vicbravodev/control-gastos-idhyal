@@ -69,7 +69,6 @@ export function NotificationHeaderWidget() {
 
     const handleOpenChange = (next: boolean) => {
         setOpen(next);
-
         if (next) {
             loadPreview();
         }
@@ -81,23 +80,16 @@ export function NotificationHeaderWidget() {
 
     return (
         <DropdownMenu open={open} onOpenChange={handleOpenChange}>
-            <DropdownMenuTrigger asChild>
-                <Button
-                    variant="ghost"
-                    size="icon"
-                    className="relative h-9 w-9 shrink-0"
-                    aria-label="Notificaciones"
-                >
-                    <Bell className="size-5" />
-                    {unread > 0 ? (
-                        <Badge
-                            variant="destructive"
-                            className="absolute -top-0.5 -right-0.5 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[10px] tabular-nums"
-                        >
-                            {unread > 99 ? '99+' : unread}
-                        </Badge>
-                    ) : null}
-                </Button>
+            <DropdownMenuTrigger
+                className="relative grid size-9 shrink-0 place-items-center rounded-sm text-white hover:bg-white/10"
+                aria-label={
+                    unread > 0 ? `Avisos, ${unread} sin leer` : 'Avisos'
+                }
+            >
+                <Bell className="size-5" aria-hidden />
+                {unread > 0 ? (
+                    <span className="absolute top-[7px] right-2 size-2 rounded-full border-2 border-brand-deep bg-brand-accent" />
+                ) : null}
             </DropdownMenuTrigger>
             <DropdownMenuContent
                 align="end"
@@ -105,7 +97,7 @@ export function NotificationHeaderWidget() {
                 sideOffset={8}
             >
                 <div className="border-b px-3 py-2">
-                    <p className="text-sm font-semibold">Notificaciones</p>
+                    <p className="text-sm font-semibold">Avisos</p>
                     <p className="text-xs text-muted-foreground">
                         Últimas alertas del sistema
                     </p>

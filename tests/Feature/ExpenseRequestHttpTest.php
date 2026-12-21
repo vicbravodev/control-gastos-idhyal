@@ -168,34 +168,108 @@ class ExpenseRequestHttpTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('expense-requests/index')
                 ->has('filters')
-                ->has('available_statuses'));
+                ->has('groups', 8)
+                ->where('regions', []));
     }
 
-    public function test_expense_request_index_search_and_status_filter_query(): void
+    public function test_expense_request_index_search_and_group_filter_query(): void
     {
         $user = User::factory()->create();
         ExpenseRequest::factory()->create([
             'user_id' => $user->id,
             'folio' => 'EXP-FILTER-AAA',
             'status' => ExpenseRequestStatus::Submitted,
+            'requested_amount_cents' => 50_000,
         ]);
         ExpenseRequest::factory()->create([
             'user_id' => $user->id,
-            'folio' => 'EXP-OTHER-BBB',
-            'status' => ExpenseRequestStatus::Approved,
+            'folio' => 'EXP-FILTER-BBB',
+            'status' => ExpenseRequestStatus::Closed,
         ]);
 
         $this->actingAs($user)
-            ->get(route('expense-requests.index', [
-                'search' => 'FILTER-AAA',
-                'status' => ExpenseRequestStatus::Submitted->value,
-            ]))
+            ->get(route('expense-requests.index', ['search' => 'filter-aaa', 'group' => 'aprob']))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->has('expenseRequests.data', 1)
                 ->where('expenseRequests.data.0.folio', 'EXP-FILTER-AAA')
-                ->where('filters.search', 'FILTER-AAA')
-                ->where('filters.status', ExpenseRequestStatus::Submitted->value));
+                ->where('totalCents', 50_000)
+                ->where('filters.search', 'filter-aaa')
+                ->where('filters.group', 'aprob')
+                ->where('groups.0.count', 1)
+                ->where('groups.1.count', 1));
+
+        $this->actingAs($user)
+            ->get(route('expense-requests.index', ['search' => 'FILTER', 'group' => 'cerradas']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('expenseRequests.data', 1)
+                ->where('expenseRequests.data.0.folio', 'EXP-FILTER-BBB')
+                ->where('groups.0.count', 2));
+    }
+
+    public function test_expense_request_index_shows_only_own_requests_without_oversight(): void
+    {
+        $this->seed(RoleSeeder::class);
+        $other = User::factory()->create();
+        ExpenseRequest::factory()->create(['user_id' => $other->id]);
+
+        $this->actingAs(User::factory()->create())
+            ->get(route('expense-requests.index'))
+            ->assertInertia(fn (Assert $page) => $page->has('expenseRequests.data', 0));
+
+        $this->actingAs(User::factory()->forRole('coord_regional')->create())
+            ->get(route('expense-requests.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('expenseRequests.data', 1)
+                ->where('expenseRequests.data.0.requester_name', $other->name));
+    }
+
+    public function test_expense_request_index_limits_coordinators_to_their_territory(): void
+    {
+        $this->seed(RoleSeeder::class);
+        $norte = Region::query()->create(['code' => 'N', 'name' => 'Norte']);
+        $sur = Region::query()->create(['code' => 'S', 'name' => 'Sur']);
+        $inNorte = ExpenseRequest::factory()->create([
+            'user_id' => User::factory()->create()->id,
+            'state_id' => State::query()->create(['code' => 'NA', 'name' => 'Norte A', 'region_id' => $norte->id])->id,
+            'folio' => 'EXP-NORTE',
+        ]);
+        ExpenseRequest::factory()->create([
+            'user_id' => User::factory()->create()->id,
+            'state_id' => State::query()->create(['code' => 'SA', 'name' => 'Sur A', 'region_id' => $sur->id])->id,
+        ]);
+        $coord = User::factory()->forRole('coord_regional')->create(['region_id' => $norte->id, 'state_id' => null]);
+
+        $this->actingAs($coord)
+            ->get(route('expense-requests.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('expenseRequests.data', 1)
+                ->where('expenseRequests.data.0.folio', $inNorte->folio)
+                ->where('regions', [])
+                ->where('supervises', true));
+    }
+
+    public function test_expense_request_export_downloads_only_visible_requests(): void
+    {
+        $user = User::factory()->create();
+        ExpenseRequest::factory()->create(['user_id' => $user->id, 'folio' => 'EXP-MIA', 'status' => ExpenseRequestStatus::SettlementPending]);
+        ExpenseRequest::factory()->create(['folio' => 'EXP-AJENA']);
+
+        $response = $this->actingAs($user)->get(route('expense-requests.export'));
+
+        $response->assertOk();
+        $this->assertStringContainsString('spreadsheetml', $response->headers->get('Content-Type'));
+        $path = tempnam(sys_get_temp_dir(), 'xlsx');
+        file_put_contents($path, $response->streamedContent());
+        $zip = new \ZipArchive;
+        $zip->open($path);
+        $sheet = $zip->getFromName('xl/worksheets/sheet1.xml').$zip->getFromName('xl/sharedStrings.xml');
+        $zip->close();
+        unlink($path);
+
+        $this->assertStringContainsString('EXP-MIA', $sheet);
+        $this->assertStringContainsString('Por cuadrar', $sheet);
+        $this->assertStringNotContainsString('EXP-AJENA', $sheet);
     }
 
     public function test_store_creates_request_starts_workflow_and_assigns_folio(): void

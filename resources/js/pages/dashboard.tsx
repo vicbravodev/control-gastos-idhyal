@@ -1,265 +1,500 @@
 import { Head, Link, usePage } from '@inertiajs/react';
-import {
-    ArrowRight,
-    ChevronRight,
-    ClipboardList,
-    FileCheck2,
-    Plus,
-    Zap,
-} from 'lucide-react';
+import { Check, ChevronRight, Plus, Search } from 'lucide-react';
+import { useMemo, useState } from 'react';
 
 import ExpenseRequestController from '@/actions/App/Http/Controllers/ExpenseRequests/ExpenseRequestController';
-import AppLogoIcon from '@/components/app-logo-icon';
-import { HeroCard, QuickCard, StatCard } from '@/components/idhyal';
+import { Monto } from '@/components/monto';
 import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
-import { formatCentsMx } from '@/lib/money';
+import { cn } from '@/lib/utils';
 import { dashboard } from '@/routes';
-import type { BreadcrumbItem } from '@/types';
 
-const breadcrumbs: BreadcrumbItem[] = [
-    {
-        title: 'Dashboard',
-        href: dashboard(),
-    },
-];
+type Kind = 'approve' | 'pay' | 'review' | 'settle' | 'report' | 'fix';
 
-type ExpenseStats = {
-    active: number;
-    pending_approval: number;
-    in_flight_amount_cents: number;
+type Item = {
+    kind: Kind;
+    expense_request_id: number;
+    folio: string;
+    concept_label: string;
+    requester_name: string | null;
+    is_reimbursement: boolean;
+    region: string;
+    amount_cents: number;
+    waiting_since: string | null;
 };
 
-type RecentExpense = {
-    id: number;
+type InFlight = {
+    expense_request_id: number;
     folio: string;
     concept_label: string;
     status: string;
-    requested_amount_cents: number;
+    amount_cents: number;
 };
 
-type DashboardPageProps = {
-    expenseStats?: ExpenseStats;
-    recentExpenses?: RecentExpense[];
-    auth?: { user?: { name?: string; greeting?: string } };
+type KindDef = { id: Kind; label: string; missing: string; action: string };
+
+type Props = {
+    items: Item[];
+    inFlight: InFlight[];
+    kinds: KindDef[];
 };
 
-const DEFAULT_STATS: ExpenseStats = {
-    active: 0,
-    pending_approval: 0,
-    in_flight_amount_cents: 0,
+const LATE_DAYS = 4;
+const DAY = 86_400_000;
+
+/** El color dice quién actúa: revisar va en azul (revisión); lo demás espera a esta persona. */
+const SELLO: Record<Kind, string> = {
+    approve: 'bg-pending-soft text-pending-ink',
+    pay: 'bg-pending-soft text-pending-ink',
+    settle: 'bg-pending-soft text-pending-ink',
+    report: 'bg-pending-soft text-pending-ink',
+    fix: 'bg-danger-soft text-danger-ink',
+    review: 'bg-review-soft text-review-ink',
 };
+
+function daysWaiting(iso: string | null): number {
+    return iso
+        ? Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / DAY))
+        : 0;
+}
+
+function waitLabel(days: number): string {
+    return days === 0 ? 'Hoy' : days === 1 ? '1 día' : `${days} días`;
+}
+
+function Sello({ kind, children }: { kind: Kind; children: string }) {
+    return (
+        <span
+            className={cn(
+                'inline-flex h-[22px] items-center gap-1.5 rounded-xs px-2 text-xs font-medium whitespace-nowrap before:size-1.5 before:rounded-full before:bg-current',
+                SELLO[kind],
+            )}
+        >
+            {children}
+        </span>
+    );
+}
+
+const plural = (n: number, one: string, many: string) =>
+    `${n} ${n === 1 ? one : many}`;
 
 export default function Dashboard() {
-    const { brand, auth, expenseStats, recentExpenses } =
-        usePage<DashboardPageProps>().props;
-    const userName = auth?.user?.name ?? 'Usuario';
-    const firstName = userName.split(' ')[0];
-    const greeting = auth?.user?.greeting ?? 'Bienvenido(a)';
-    const stats = expenseStats ?? DEFAULT_STATS;
-    const recents = recentExpenses ?? [];
-    const hasPending = stats.pending_approval > 0;
-    const hasRecents = recents.length > 0;
+    const { items, inFlight, kinds } = usePage<Props>().props;
+    const [filter, setFilter] = useState<Kind | 'all'>('all');
+    const [query, setQuery] = useState('');
+    const byId = Object.fromEntries(kinds.map((k) => [k.id, k])) as Record<
+        Kind,
+        KindDef
+    >;
+    const present = kinds.filter((k) => items.some((i) => i.kind === k.id));
+
+    const visible = useMemo(() => {
+        const q = query.trim().toLowerCase();
+
+        return items.filter(
+            (i) =>
+                (filter === 'all' || i.kind === filter) &&
+                (!q ||
+                    [i.folio, i.concept_label, i.requester_name ?? '']
+                        .join(' ')
+                        .toLowerCase()
+                        .includes(q)),
+        );
+    }, [items, filter, query]);
+
+    const total = visible.reduce((sum, i) => sum + i.amount_cents, 0);
+    const today = new Intl.DateTimeFormat('es-MX', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+    }).format(new Date());
 
     return (
-        <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title="Dashboard" />
-            <div className="flex animate-fade-in flex-col gap-5 p-4 sm:p-6">
-                <HeroCard
-                    emblem={
-                        <AppLogoIcon className="h-full w-auto object-contain" />
-                    }
-                    title={`${greeting}, ${firstName}`}
-                    subtitle={`Panel de control de gastos y solicitudes de ${brand.name}.`}
-                    actions={
-                        <Button asChild>
-                            <Link href={ExpenseRequestController.create.url()}>
-                                <Plus />
-                                Nueva solicitud
-                            </Link>
-                        </Button>
-                    }
-                />
-
-                <div className="grid gap-4 lg:grid-cols-2">
-                    <QuickCard
-                        tone="blue"
-                        icon={<ClipboardList className="size-5" aria-hidden />}
-                        title="Solicitudes de gasto"
-                        description="Crea, comprueba y da seguimiento a tus solicitudes de gasto."
-                        actions={
-                            <>
-                                <Button asChild size="sm">
-                                    <Link
-                                        href={ExpenseRequestController.create.url()}
-                                    >
-                                        <Plus />
-                                        Nueva solicitud
-                                    </Link>
-                                </Button>
-                                <Button asChild size="sm" variant="outline">
-                                    <Link
-                                        href={ExpenseRequestController.createReimbursement.url()}
-                                    >
-                                        <FileCheck2 />
-                                        Comprobar directo
-                                    </Link>
-                                </Button>
-                                <Button asChild size="sm" variant="outline">
-                                    <Link
-                                        href={ExpenseRequestController.index.url()}
-                                    >
-                                        Ver listado
-                                    </Link>
-                                </Button>
-                            </>
-                        }
-                    />
-
-                    <QuickCard
-                        tone="muted"
-                        icon={<Zap className="size-5" aria-hidden />}
-                        title="Acceso rápido"
-                        description="Navega directamente a las secciones del sistema."
-                        actions={
-                            <>
-                                <Button asChild size="sm" variant="outline">
-                                    <Link
-                                        href={ExpenseRequestController.index.url()}
-                                    >
-                                        Mis gastos
-                                    </Link>
-                                </Button>
-                            </>
-                        }
-                    />
+        <AppLayout breadcrumbs={[{ title: 'Pendientes', href: dashboard() }]}>
+            <Head title="Pendientes" />
+            <div className="flex flex-col gap-6 p-4 sm:p-6">
+                <div className="flex flex-wrap items-end justify-between gap-4">
+                    <div className="flex min-w-0 flex-col gap-1">
+                        <span className="t-overline first-letter:uppercase">
+                            {today}
+                        </span>
+                        <h1 className="t-h1">
+                            {items.length === 0
+                                ? 'No te toca nada por ahora'
+                                : `Te ${items.length === 1 ? 'toca 1 pendiente' : `tocan ${items.length} pendientes`}`}
+                        </h1>
+                        <p className="text-ink-3">
+                            Ordenados por tiempo de espera. Lo que pasa de{' '}
+                            {LATE_DAYS} días se marca.
+                        </p>
+                    </div>
+                    <Button asChild className="hidden sm:inline-flex">
+                        <Link href={ExpenseRequestController.create.url()}>
+                            <Plus aria-hidden />
+                            Nueva solicitud
+                        </Link>
+                    </Button>
                 </div>
 
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    <StatCard
-                        label="Solicitudes activas"
-                        value={stats.active}
-                        hint="En curso ahora mismo"
-                        footer={
-                            <Button
-                                asChild
-                                variant="link"
-                                size="sm"
-                                className="h-auto p-0 text-[var(--brand-blue-700)]"
-                            >
-                                <Link
-                                    href={ExpenseRequestController.index.url()}
+                {present.length > 0 ? (
+                    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                        {present.slice(0, 4).map((k) => {
+                            const rows = items.filter((i) => i.kind === k.id);
+                            const oldest = Math.max(
+                                ...rows.map((r) =>
+                                    daysWaiting(r.waiting_since),
+                                ),
+                            );
+
+                            return (
+                                <div
+                                    key={k.id}
+                                    className="flex flex-col gap-1 rounded-md border border-line bg-sheet px-4 py-3.5"
                                 >
-                                    Ver listado <ArrowRight />
-                                </Link>
-                            </Button>
-                        }
-                    />
-                    <StatCard
-                        label="Pendientes de tu aprobación"
-                        value={stats.pending_approval}
-                        delta={hasPending ? 'Requieren atención' : undefined}
-                        deltaTone={hasPending ? 'negative' : 'neutral'}
-                    />
-                    <StatCard
-                        label="Monto en curso"
-                        value={formatCentsMx(stats.in_flight_amount_cents)}
-                        hint="Solicitudes en proceso"
-                    />
-                </div>
+                                    <span className="t-overline">
+                                        {k.label}
+                                    </span>
+                                    <Monto
+                                        cents={rows.reduce(
+                                            (s, r) => s + r.amount_cents,
+                                            0,
+                                        )}
+                                        className="text-xl leading-7 font-semibold"
+                                    />
+                                    <span className="text-[13px] text-ink-3">
+                                        {plural(
+                                            rows.length,
+                                            'solicitud',
+                                            'solicitudes',
+                                        )}
+                                        {oldest > 0
+                                            ? ` · la más vieja, ${waitLabel(oldest)}`
+                                            : ''}
+                                    </span>
+                                </div>
+                            );
+                        })}
+                    </div>
+                ) : null}
 
-                <section className="overflow-hidden rounded-xl border border-border bg-card">
-                    <header className="flex items-center gap-3 border-b border-border px-5 py-3.5">
-                        <ClipboardList
-                            className="size-4 text-[var(--brand-blue-600)]"
-                            aria-hidden
-                        />
-                        <h2 className="text-sm font-semibold">
-                            Actividad reciente
-                        </h2>
-                        <Button
-                            asChild
-                            variant="ghost"
-                            size="sm"
-                            className="ml-auto"
+                <section
+                    aria-labelledby="t-bandeja"
+                    className="rounded-md border border-line bg-sheet"
+                >
+                    <h2 id="t-bandeja" className="sr-only">
+                        Bandeja
+                    </h2>
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
+                        <div
+                            role="group"
+                            aria-label="Filtrar por qué falta"
+                            className="flex flex-wrap gap-1.5"
                         >
-                            <Link href={ExpenseRequestController.index.url()}>
-                                Ver todo
-                            </Link>
-                        </Button>
-                    </header>
-                    {hasRecents ? (
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-sm">
-                                <thead className="bg-[var(--card-soft)] text-[11px] tracking-wider text-muted-foreground uppercase">
-                                    <tr>
-                                        <th className="px-4 py-2.5 text-left font-semibold">
-                                            Folio
-                                        </th>
-                                        <th className="px-4 py-2.5 text-left font-semibold">
-                                            Concepto
-                                        </th>
-                                        <th className="px-4 py-2.5 text-right font-semibold">
+                            {[
+                                {
+                                    id: 'all' as const,
+                                    label: 'Todo',
+                                    n: items.length,
+                                },
+                                ...present.map((k) => ({
+                                    id: k.id,
+                                    label: k.label,
+                                    n: items.filter((i) => i.kind === k.id)
+                                        .length,
+                                })),
+                            ].map((f) => (
+                                <button
+                                    key={f.id}
+                                    type="button"
+                                    aria-pressed={filter === f.id}
+                                    onClick={() => setFilter(f.id)}
+                                    className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line-strong px-3 text-[13px] font-medium text-ink-2 hover:bg-sunken aria-pressed:border-brand aria-pressed:bg-brand-soft aria-pressed:text-brand-text"
+                                >
+                                    {f.label}
+                                    <span className="text-ink-3 tabular-nums">
+                                        {f.n}
+                                    </span>
+                                </button>
+                            ))}
+                        </div>
+                        <label className="flex h-9 w-full items-center gap-2 rounded-sm border border-line-strong bg-sheet px-2.5 sm:w-64">
+                            <Search className="size-4 text-ink-3" aria-hidden />
+                            <input
+                                value={query}
+                                onChange={(e) => setQuery(e.target.value)}
+                                aria-label="Buscar en pendientes"
+                                placeholder="Folio, persona o concepto"
+                                className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-ink-3"
+                            />
+                        </label>
+                    </div>
+
+                    {visible.length === 0 ? (
+                        <div className="flex flex-col items-center gap-2 px-6 py-16 text-center">
+                            <span className="grid size-10 place-items-center rounded-full bg-done-soft text-done-ink">
+                                <Check className="size-5" aria-hidden />
+                            </span>
+                            <h3 className="t-h3">
+                                {items.length === 0
+                                    ? 'Estás al día'
+                                    : 'Nada de este tipo por ahora'}
+                            </h3>
+                            <p className="text-ink-3">
+                                Cuando llegue algo, aparece aquí y te avisamos
+                                por correo.
+                            </p>
+                        </div>
+                    ) : (
+                        <>
+                            <table className="hidden w-full border-collapse md:table">
+                                <thead>
+                                    <tr className="bg-sunken text-left">
+                                        {[
+                                            'Folio',
+                                            'Concepto',
+                                            'Qué falta',
+                                            'Región',
+                                        ].map((h) => (
+                                            <th
+                                                key={h}
+                                                scope="col"
+                                                className="t-overline px-5 py-2.5"
+                                            >
+                                                {h}
+                                            </th>
+                                        ))}
+                                        <th
+                                            scope="col"
+                                            className="t-overline px-5 py-2.5 text-right"
+                                        >
                                             Monto
                                         </th>
-                                        <th className="px-4 py-2.5 text-left font-semibold">
-                                            Estado
+                                        <th
+                                            scope="col"
+                                            className="t-overline px-5 py-2.5 text-right"
+                                        >
+                                            Espera
                                         </th>
-                                        <th className="px-4 py-2.5" />
+                                        <th scope="col" className="px-5 py-2.5">
+                                            <span className="sr-only">
+                                                Acción
+                                            </span>
+                                        </th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {recents.map((row) => (
-                                        <tr
-                                            key={row.id}
-                                            className="border-t border-border transition-colors hover:bg-[var(--card-soft)]"
-                                        >
-                                            <td className="px-4 py-3">
-                                                <Link
-                                                    href={ExpenseRequestController.show.url(
-                                                        row.id,
+                                    {visible.map((i) => {
+                                        const days = daysWaiting(
+                                            i.waiting_since,
+                                        );
+                                        const href =
+                                            ExpenseRequestController.show.url(
+                                                i.expense_request_id,
+                                            );
+
+                                        return (
+                                            <tr
+                                                key={`${i.kind}-${i.expense_request_id}`}
+                                                className="h-12 border-t border-line hover:bg-paper"
+                                            >
+                                                <td className="px-5 py-2">
+                                                    <Link
+                                                        href={href}
+                                                        className="t-folio text-brand-text hover:underline"
+                                                    >
+                                                        {i.folio}
+                                                    </Link>
+                                                </td>
+                                                <td className="px-5 py-2">
+                                                    <span className="block font-medium">
+                                                        {i.concept_label}
+                                                    </span>
+                                                    <span className="block text-[13px] text-ink-3">
+                                                        {i.requester_name}
+                                                        {i.is_reimbursement
+                                                            ? ' · reembolso'
+                                                            : ''}
+                                                    </span>
+                                                </td>
+                                                <td className="px-5 py-2">
+                                                    <Sello kind={i.kind}>
+                                                        {byId[i.kind].missing}
+                                                    </Sello>
+                                                </td>
+                                                <td className="px-5 py-2 text-ink-2">
+                                                    {i.region || '—'}
+                                                </td>
+                                                <td className="px-5 py-2 text-right">
+                                                    <Monto
+                                                        cents={i.amount_cents}
+                                                    />
+                                                </td>
+                                                <td
+                                                    className={cn(
+                                                        'px-5 py-2 text-right tabular-nums',
+                                                        days > LATE_DAYS
+                                                            ? 'font-semibold text-pending-ink'
+                                                            : 'text-ink-3',
                                                     )}
-                                                    className="t-folio text-[var(--brand-blue-700)]"
                                                 >
-                                                    {row.folio}
-                                                </Link>
-                                            </td>
-                                            <td className="px-4 py-3 text-muted-foreground">
-                                                {row.concept_label}
-                                            </td>
-                                            <td className="t-num px-4 py-3 text-right font-semibold">
-                                                {formatCentsMx(
-                                                    row.requested_amount_cents,
+                                                    {waitLabel(days)}
+                                                </td>
+                                                <td className="px-5 py-2 text-right">
+                                                    <Button
+                                                        asChild
+                                                        variant="outline"
+                                                        size="sm"
+                                                    >
+                                                        <Link href={href}>
+                                                            {
+                                                                byId[i.kind]
+                                                                    .action
+                                                            }
+                                                        </Link>
+                                                    </Button>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                                <tfoot>
+                                    <tr className="border-t-[3px] border-double border-line-strong font-medium">
+                                        <td colSpan={4} className="px-5 py-3">
+                                            Total pendiente ·{' '}
+                                            {plural(
+                                                visible.length,
+                                                'solicitud',
+                                                'solicitudes',
+                                            )}
+                                        </td>
+                                        <td className="px-5 py-3 text-right">
+                                            <Monto cents={total} />
+                                        </td>
+                                        <td colSpan={2} />
+                                    </tr>
+                                </tfoot>
+                            </table>
+
+                            <ul className="divide-y divide-line md:hidden">
+                                {visible.map((i) => {
+                                    const days = daysWaiting(i.waiting_since);
+
+                                    return (
+                                        <li
+                                            key={`${i.kind}-${i.expense_request_id}`}
+                                        >
+                                            <Link
+                                                href={ExpenseRequestController.show.url(
+                                                    i.expense_request_id,
                                                 )}
-                                            </td>
-                                            <td className="px-4 py-3">
-                                                <StatusBadge
-                                                    status={row.status}
-                                                />
-                                            </td>
-                                            <td className="px-4 py-3 text-right text-muted-foreground">
+                                                className="flex min-h-16 items-center gap-3 px-4 py-3 hover:bg-paper"
+                                            >
+                                                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                                                    <div className="flex items-baseline justify-between gap-2">
+                                                        <span className="truncate font-medium">
+                                                            {i.concept_label}
+                                                        </span>
+                                                        <Monto
+                                                            cents={
+                                                                i.amount_cents
+                                                            }
+                                                        />
+                                                    </div>
+                                                    <div className="flex items-center justify-between gap-2 text-[13px]">
+                                                        <Sello kind={i.kind}>
+                                                            {
+                                                                byId[i.kind]
+                                                                    .missing
+                                                            }
+                                                        </Sello>
+                                                        <span
+                                                            className={
+                                                                days > LATE_DAYS
+                                                                    ? 'font-semibold text-pending-ink'
+                                                                    : 'text-ink-3'
+                                                            }
+                                                        >
+                                                            <span className="t-folio text-ink-3">
+                                                                {i.folio}
+                                                            </span>{' '}
+                                                            · {waitLabel(days)}
+                                                        </span>
+                                                    </div>
+                                                </div>
                                                 <ChevronRight
-                                                    className="size-4"
+                                                    className="size-4 shrink-0 text-ink-3"
                                                     aria-hidden
                                                 />
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    ) : (
-                        <div className="px-5 py-10 text-center text-sm text-muted-foreground">
-                            <p className="font-medium text-foreground">
-                                Aún no has creado solicitudes
-                            </p>
-                            <p className="mt-1">
-                                Cuando registres tu primera, aparecerá aquí.
-                            </p>
-                        </div>
+                                            </Link>
+                                        </li>
+                                    );
+                                })}
+                                <li className="flex justify-between border-t-[3px] border-double border-line-strong px-4 py-3 font-medium">
+                                    <span>
+                                        Total ·{' '}
+                                        {plural(
+                                            visible.length,
+                                            'solicitud',
+                                            'solicitudes',
+                                        )}
+                                    </span>
+                                    <Monto cents={total} />
+                                </li>
+                            </ul>
+                        </>
                     )}
                 </section>
+
+                {inFlight.length > 0 ? (
+                    <section
+                        aria-labelledby="t-curso"
+                        className="rounded-md border border-line bg-sheet"
+                    >
+                        <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
+                            <h2
+                                id="t-curso"
+                                className="text-[15px] leading-[22px] font-semibold"
+                            >
+                                Tus solicitudes en curso
+                            </h2>
+                            <Link
+                                href={ExpenseRequestController.index.url()}
+                                className="text-sm font-medium text-brand-text hover:underline"
+                            >
+                                Ver todas
+                            </Link>
+                        </div>
+                        <ul className="divide-y divide-line">
+                            {inFlight.map((r) => (
+                                <li key={r.expense_request_id}>
+                                    <Link
+                                        href={ExpenseRequestController.show.url(
+                                            r.expense_request_id,
+                                        )}
+                                        className="flex min-h-12 flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 hover:bg-paper sm:px-5"
+                                    >
+                                        <span className="t-folio w-full text-brand-text sm:w-40">
+                                            {r.folio}
+                                        </span>
+                                        <span className="min-w-0 flex-1 truncate">
+                                            {r.concept_label}
+                                        </span>
+                                        <StatusBadge
+                                            status={r.status}
+                                            size="sm"
+                                        />
+                                        <Monto
+                                            cents={r.amount_cents}
+                                            className="w-28 text-right"
+                                        />
+                                    </Link>
+                                </li>
+                            ))}
+                        </ul>
+                    </section>
+                ) : null}
             </div>
         </AppLayout>
     );

@@ -48,6 +48,18 @@ function SelectTrigger({
   )
 }
 
+const SEARCH_FROM = 7
+
+const normalize = (t: string) =>
+  t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+
+function textOf(node: React.ReactNode): string {
+  if (typeof node === "string" || typeof node === "number") return String(node)
+  if (Array.isArray(node)) return node.map(textOf).join(" ")
+  if (React.isValidElement<{ children?: React.ReactNode }>(node)) return textOf(node.props.children)
+  return ""
+}
+
 function SelectContent({
   className,
   children,
@@ -57,6 +69,43 @@ function SelectContent({
   align = "center",
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Content>) {
+  const [query, setQuery] = React.useState("")
+  const inputRef = React.useRef<HTMLInputElement>(null)
+  const items = React.Children.toArray(children).flat()
+  // Con más de SEARCH_FROM opciones, la lista lleva buscador.
+  const searchable = items.length > SEARCH_FROM
+  // Las que no coinciden se ocultan sin desmontarlas, para que el valor elegido siga a la vista.
+  const matches = (child: React.ReactNode) =>
+    !React.isValidElement(child) ||
+    normalize(textOf(child)).includes(normalize(query))
+  const visible =
+    searchable && query
+      ? items.map((child) =>
+          React.isValidElement<{ className?: string }>(child) && !matches(child)
+            ? React.cloneElement(child, {
+                className: cn(child.props.className, "hidden"),
+              })
+            : child
+        )
+      : children
+  const noneMatch = searchable && query && !items.some(matches)
+
+  // Radix enfoca la opción elegida al abrir: lo que se teclee va al buscador.
+  const typeIntoSearch = (e: React.KeyboardEvent) => {
+    if (!searchable || e.target === inputRef.current) return
+    if (e.metaKey || e.ctrlKey || e.altKey) return
+    if (e.key.length === 1 && e.key !== " ") {
+      e.preventDefault()
+      e.stopPropagation()
+      setQuery((q) => q + e.key)
+      inputRef.current?.focus()
+    } else if (e.key === "Backspace") {
+      e.preventDefault()
+      setQuery((q) => q.slice(0, -1))
+      inputRef.current?.focus()
+    }
+  }
+
   return (
     <SelectPrimitive.Portal>
       <SelectPrimitive.Content
@@ -72,8 +121,27 @@ function SelectContent({
         sideOffset={sideOffset}
         avoidCollisions={false}
         align={align}
+        onKeyDownCapture={typeIntoSearch}
         {...props}
       >
+        {searchable && (
+          <div className="border-b border-line p-1">
+            <input
+              ref={inputRef}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              // Que Radix no use las teclas para saltar entre opciones.
+              onKeyDown={(e) => {
+                // Flechas y Escape siguen yendo a la lista.
+                if (!["Escape", "ArrowDown", "ArrowUp"].includes(e.key))
+                  e.stopPropagation()
+              }}
+              placeholder="Buscar…"
+              aria-label="Buscar opción"
+              className="h-8 w-full rounded-sm bg-transparent px-2 text-sm outline-none placeholder:text-ink-3"
+            />
+          </div>
+        )}
         <SelectScrollUpButton />
         <SelectPrimitive.Viewport
           className={cn(
@@ -82,7 +150,10 @@ function SelectContent({
               "h-[var(--radix-select-trigger-height)] w-full min-w-[var(--radix-select-trigger-width)] scroll-my-1"
           )}
         >
-          {children}
+          {visible}
+          {noneMatch && (
+            <div className="px-2 py-1.5 text-sm text-ink-3">Sin resultados</div>
+          )}
         </SelectPrimitive.Viewport>
         <SelectScrollDownButton />
       </SelectPrimitive.Content>

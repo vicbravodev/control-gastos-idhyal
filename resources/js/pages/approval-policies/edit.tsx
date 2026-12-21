@@ -10,6 +10,7 @@ import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -401,32 +402,26 @@ export default function ApprovalPoliciesEdit({
                                     <Label htmlFor="effective_from">
                                         Vigencia desde
                                     </Label>
-                                    <Input
+                                    <DatePicker
                                         id="effective_from"
-                                        type="date"
                                         value={data.effective_from}
-                                        onChange={(e) =>
-                                            setData(
-                                                'effective_from',
-                                                e.target.value,
-                                            )
+                                        onChange={(v) =>
+                                            setData('effective_from', v)
                                         }
+                                        clearable
                                     />
                                 </div>
                                 <div className="grid gap-2">
                                     <Label htmlFor="effective_to">
                                         Vigencia hasta
                                     </Label>
-                                    <Input
+                                    <DatePicker
                                         id="effective_to"
-                                        type="date"
                                         value={data.effective_to}
-                                        onChange={(e) =>
-                                            setData(
-                                                'effective_to',
-                                                e.target.value,
-                                            )
+                                        onChange={(v) =>
+                                            setData('effective_to', v)
                                         }
+                                        clearable
                                     />
                                 </div>
                             </div>

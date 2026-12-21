@@ -26,17 +26,11 @@ export function PageHeader({
         >
             <div className="min-w-0">
                 {eyebrow ? (
-                    <div className="t-eyebrow mb-1.5 text-[var(--brand-blue-700)]">
-                        {eyebrow}
-                    </div>
+                    <div className="t-overline mb-1">{eyebrow}</div>
                 ) : null}
-                <h1 className="text-[1.625rem] leading-tight font-bold tracking-[-0.02em]">
-                    {title}
-                </h1>
+                <h1 className="t-h1">{title}</h1>
                 {subtitle ? (
-                    <p className="mt-1 text-sm text-muted-foreground">
-                        {subtitle}
-                    </p>
+                    <p className="mt-1 text-ink-3">{subtitle}</p>
                 ) : null}
             </div>
             {actions ? (

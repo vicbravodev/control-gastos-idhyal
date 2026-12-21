@@ -269,7 +269,8 @@ export function UserFormBody({
                         <Campo
                             id="hire_date"
                             title="Fecha de ingreso"
-                            optional
+                            // Al crear es obligatoria; después se puede dejar vacía.
+                            optional={!withPassword}
                             error={errors.hire_date}
                             hint="No admite fechas futuras."
                         >

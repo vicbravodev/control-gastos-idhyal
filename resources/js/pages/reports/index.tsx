@@ -173,28 +173,6 @@ export default function ReportsIndex({
         );
     }, [filter_options, filters.region_id]);
 
-    useEffect(() => {
-        if (isFirstRender.current) {
-            isFirstRender.current = false;
-
-            return;
-        }
-
-        if (debounceRef.current) {
-            clearTimeout(debounceRef.current);
-        }
-
-        debounceRef.current = setTimeout(() => {
-            applyFilter('search', search || undefined);
-        }, DEBOUNCE_MS);
-
-        return () => {
-            if (debounceRef.current) {
-                clearTimeout(debounceRef.current);
-            }
-        };
-    }, [search]); // eslint-disable-line react-hooks/exhaustive-deps
-
     function applyFilter(key: string, value: string | undefined) {
         const params: Record<string, string> = {};
         const allKeys: (keyof Filters)[] = [
@@ -230,6 +208,28 @@ export default function ReportsIndex({
             only: ['expenseRequests', 'summary', 'filters'],
         });
     }
+
+    useEffect(() => {
+        if (isFirstRender.current) {
+            isFirstRender.current = false;
+
+            return;
+        }
+
+        if (debounceRef.current) {
+            clearTimeout(debounceRef.current);
+        }
+
+        debounceRef.current = setTimeout(() => {
+            applyFilter('search', search || undefined);
+        }, DEBOUNCE_MS);
+
+        return () => {
+            if (debounceRef.current) {
+                clearTimeout(debounceRef.current);
+            }
+        };
+    }, [search]); // eslint-disable-line react-hooks/exhaustive-deps
 
     function clearAllFilters() {
         setSearch('');

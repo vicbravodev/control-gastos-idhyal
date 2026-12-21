@@ -148,6 +148,7 @@ function readReportHash(): number | null {
     }
 
     const match = window.location.hash.match(/^#report-(\d+)$/);
+
     return match ? Number(match[1]) : null;
 }
 
@@ -156,12 +157,14 @@ function computeInitialOpen(
     canReview: boolean,
 ): Set<number> {
     const hashId = readReportHash();
+
     if (hashId != null && reports.some((r) => r.id === hashId)) {
         return new Set([hashId]);
     }
 
     if (canReview) {
         const firstInReview = reports.find((r) => r.status === REVIEW_STATUS);
+
         if (firstInReview) {
             return new Set([firstInReview.id]);
         }
@@ -193,22 +196,18 @@ export default function ExpenseReportsSection({
 
     useEffect(() => {
         const hashId = readReportHash();
+
         if (hashId == null) {
             return;
         }
 
         const exists = reports.some((r) => r.id === hashId);
+
         if (!exists) {
             return;
         }
 
-        setOpenIds((prev) => {
-            if (prev.has(hashId)) return prev;
-            const next = new Set(prev);
-            next.add(hashId);
-            return next;
-        });
-
+        // El estado inicial ya abre la comprobación del enlace; aquí solo se desplaza.
         const element = document.getElementById(reportAnchorId(hashId));
         element?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, [reports]);
@@ -224,11 +223,13 @@ export default function ExpenseReportsSection({
     const toggleOpen = (reportId: number, next: boolean) => {
         setOpenIds((prev) => {
             const out = new Set(prev);
+
             if (next) {
                 out.add(reportId);
             } else {
                 out.delete(reportId);
             }
+
             return out;
         });
     };

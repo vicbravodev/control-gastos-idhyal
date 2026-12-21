@@ -234,7 +234,10 @@ GASTOS_SECRET=...              # el mismo que INFORMES_SECRET de gastos CONASIM:
 ```
 
 Quien ya está en Informes sin contraseña (importado del legacy o dado de alta por un admin) se enlaza por correo
-al llegar de cuentas y conserva rol y empresas. Quien llega nuevo entra como asesor sin empresas.
+al llegar de cuentas y conserva rol y empresas. Quien ya entraba con su contraseña no se enlaza solo:
+`php artisan informes:enlazar <correo> <cuentas_id>` desde el contenedor de Informes. Quien llega nuevo entra
+como asesor sin empresas. Las bajas se hacen en cuentas: Informes da de baja aunque tenga empresas activas
+(hay que reasignarlas allá).
 
 Environment de gastos CONASIM, además de lo de cuentas:
 

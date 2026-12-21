@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['auth', 'verified', 'module:syndicates'])->group(function (): void {
     Route::middleware('permission:syndicate.manage')->prefix('admin')->name('admin.')->group(function (): void {
         Route::resource('syndicates', SyndicateController::class)->only(['index', 'store', 'update']);
+        Route::put('informes-branches/{informesId}', [SyndicateController::class, 'pairBranch'])->whereNumber('informesId')->name('informes-branches.update');
     });
     Route::get('syndicates/{syndicate}/logo', [SyndicateController::class, 'logo'])->name('syndicates.logo');
 

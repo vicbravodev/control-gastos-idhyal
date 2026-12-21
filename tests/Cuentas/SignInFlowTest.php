@@ -69,6 +69,19 @@ class SignInFlowTest extends TestCase
         $this->assertGuest('web');
 
         $this->get('/salir?client_id=https://malo.test')->assertRedirect(route('login'));
+        $this->get('/salir?client_id=00000000-0000-0000-0000-000000000000')->assertRedirect(route('login'));
+    }
+
+    public function test_signing_in_from_the_form_goes_back_to_the_system_as_a_full_page_visit(): void
+    {
+        $account = Account::create(['name' => 'Ana', 'email' => 'ana@idhyal.test']);
+        $account->forceFill(['password' => 'contrasena-larga-1'])->save();
+
+        $this->withSession(['url.intended' => 'http://localhost/oauth/authorize?client_id=x'])
+            ->withHeader('X-Inertia', 'true')
+            ->post('/login', ['email' => 'ana@idhyal.test', 'password' => 'contrasena-larga-1'])
+            ->assertStatus(409)
+            ->assertHeader('X-Inertia-Location', 'http://localhost/oauth/authorize?client_id=x');
     }
 
     /** @return array{Client, string} */

@@ -2,12 +2,15 @@
 
 namespace App\Providers;
 
+use App\Cuentas\Http\FullPageLoginResponse;
 use App\Cuentas\Models\Account;
 use App\Cuentas\Models\Client;
 use App\Support\AppMode;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Fortify\Contracts\LoginResponse;
+use Laravel\Fortify\Contracts\TwoFactorLoginResponse;
 use Laravel\Fortify\Fortify;
 use Laravel\Passport\Passport;
 
@@ -28,6 +31,9 @@ class CuentasServiceProvider extends ServiceProvider
 
         // Migraciones propias (database/cuentas/migrations): cuentas no lleva las tablas de gastos.
         $this->app->useDatabasePath(base_path('database/cuentas'));
+
+        $this->app->singleton(LoginResponse::class, FullPageLoginResponse::class);
+        $this->app->singleton(TwoFactorLoginResponse::class, FullPageLoginResponse::class);
 
         config([
             'auth.providers.users.model' => Account::class,

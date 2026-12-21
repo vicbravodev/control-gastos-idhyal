@@ -89,17 +89,15 @@ APP_URL=https://cuentas.idhyal.com
 DB_DATABASE=cuentas
 QUEUE_CONNECTION=redis                 # los avisos a cada gastos salen por Horizon, con reintentos
 MAIL_FROM_ADDRESS=notificaciones@idhyal.com
-PASSPORT_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----
-...
------END PRIVATE KEY-----"
-PASSPORT_PUBLIC_KEY="-----BEGIN PUBLIC KEY-----
-...
------END PUBLIC KEY-----"
+PASSPORT_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----"
+PASSPORT_PUBLIC_KEY="-----BEGIN PUBLIC KEY-----\n...\n-----END PUBLIC KEY-----"
 ```
 
 Sin `APP_BRAND` ni `EXPENSE_REPORT_*`: cuentas no tiene marca, muestra los logos de todas.
-Las llaves de Passport se generan una vez (`php artisan passport:keys` en cualquier lugar, copiar
-`storage/oauth-*.key`) y van en el Environment: el contenedor no las guarda entre despliegues.
+Las llaves de Passport se generan una vez (`php artisan passport:keys` en cualquier lugar) y van en el
+Environment en una sola línea, con `\n` en lugar de cada salto:
+`php -r 'echo str_replace("\n", "\\n", trim(file_get_contents("storage/oauth-private.key")));'` (igual con la pública).
+El contenedor no las guarda entre despliegues.
 Si cambian, todos tienen que volver a entrar.
 
 En Domains, `cuentas.idhyal.com` al servicio `web` puerto `8080`, y `cuentas.conasim.com` como redirección

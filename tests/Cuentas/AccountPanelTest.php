@@ -132,6 +132,26 @@ class AccountPanelTest extends TestCase
         $this->assertAuthenticatedAs($ana);
     }
 
+    public function test_unticking_only_a_system_still_sends_a_newer_version(): void
+    {
+        Http::fake();
+        $ana = Account::create(['name' => 'Ana', 'email' => 'ana@idhyal.test']);
+        $ana->systems()->attach([$this->idhyal->id, $this->conasim->id]);
+
+        $this->actingAs($this->admin)->put("/usuarios/{$ana->id}", [
+            'name' => 'Ana', 'email' => 'ana@idhyal.test', 'sistemas' => [$this->idhyal->id],
+        ])->assertSessionHasNoErrors();
+
+        Http::assertSent(fn (HttpRequest $r) => str_starts_with($r->url(), 'https://gastos.conasim.test') && $r['activo'] === false && $r['version'] === 2);
+    }
+
+    public function test_bad_ids_are_rejected_not_crashing(): void
+    {
+        $this->actingAs($this->admin)->get('/usuarios/abc')->assertNotFound();
+        $this->actingAs($this->admin)->post('/usuarios', ['name' => 'B', 'email' => 'b@idhyal.test', 'sistemas' => ['nope']])
+            ->assertSessionHasErrors('sistemas.0');
+    }
+
     private function makeSystem(string $name, string $url): Client
     {
         $client = app(ClientRepository::class)->createAuthorizationCodeGrantClient($name, [$url.'/auth/cuentas/callback'], true);

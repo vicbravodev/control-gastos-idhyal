@@ -79,7 +79,11 @@ class AccountController
 
         DB::transaction(function () use ($account, $data, $request, $before, $oldEmail) {
             $account->update(['name' => $data['name'], 'email' => $data['email'], 'is_admin' => $data['is_admin']]);
-            $account->systems()->sync($data['sistemas']);
+            $changes = $account->systems()->sync($data['sistemas']);
+            if (array_filter($changes) !== [] && ! $account->wasChanged()) {
+                // Cambiar solo los sistemas no toca la fila: sin esto, el aviso llevaría la versión vieja y se ignoraría.
+                $account->forceFill(['version' => $account->version + 1])->saveQuietly();
+            }
             $this->log($request, $account, 'cambio', [
                 'correo' => $oldEmail !== $account->email ? [$oldEmail, $account->email] : null,
                 'sistemas' => [$before, $data['sistemas']],
@@ -147,7 +151,7 @@ class AccountController
             'email' => ['required', 'email', 'max:255', Rule::unique('accounts', 'email')->ignore($account)],
             'is_admin' => ['boolean'],
             'sistemas' => ['array'],
-            'sistemas.*' => ['string', Rule::exists('oauth_clients', 'id')->where(fn ($q) => $q->where('revoked', false))],
+            'sistemas.*' => ['bail', 'uuid', Rule::exists('oauth_clients', 'id')->where(fn ($q) => $q->where('revoked', false))],
         ]);
 
         return [

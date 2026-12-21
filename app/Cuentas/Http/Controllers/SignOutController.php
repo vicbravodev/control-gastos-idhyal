@@ -6,6 +6,7 @@ use App\Cuentas\Models\Client;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 
 class SignOutController
 {
@@ -16,7 +17,8 @@ class SignOutController
         $request->session()->regenerateToken();
 
         // Solo se vuelve a un sistema registrado, nunca a una URL que venga en la petición.
-        $client = Client::find($request->query('client_id'));
+        $id = (string) $request->query('client_id');
+        $client = Str::isUuid($id) ? Client::find($id) : null;
 
         return $client ? redirect()->away($client->homeUrl()) : redirect()->route('login');
     }

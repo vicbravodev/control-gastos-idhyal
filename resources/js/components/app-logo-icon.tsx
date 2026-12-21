@@ -3,34 +3,44 @@ import type { ImgHTMLAttributes } from 'react';
 
 import { cn } from '@/lib/utils';
 
-export default function AppLogoIcon({
+type Props = Omit<ImgHTMLAttributes<HTMLImageElement>, 'src' | 'alt'>;
+
+function Logo({
+    src,
+    alt,
     className,
     ...props
-}: Omit<ImgHTMLAttributes<HTMLImageElement>, 'src' | 'alt'>) {
-    const { brand } = usePage().props;
-    // En cuentas la pantalla es neutra: van los logos de todas las empresas.
-    const logos = brand.logos ?? [
-        { logo: brand.logo, logo_alt: brand.logo_alt },
-    ];
-
+}: Props & { src: string; alt: string }) {
     return (
-        <span className="inline-flex items-center gap-4">
-            {logos.map(({ logo, logo_alt }) => (
-                <img
-                    key={logo}
-                    src={`/${logo}`}
-                    alt={logo_alt}
-                    width={180}
-                    height={180}
-                    decoding="async"
-                    draggable={false}
-                    className={cn(
-                        'object-contain [image-rendering:-webkit-optimize-contrast]',
-                        className,
-                    )}
-                    {...props}
-                />
-            ))}
-        </span>
+        <img
+            src={`/${src}`}
+            alt={alt}
+            width={180}
+            height={180}
+            decoding="async"
+            draggable={false}
+            className={cn(
+                'object-contain [image-rendering:-webkit-optimize-contrast]',
+                className,
+            )}
+            {...props}
+        />
     );
+}
+
+export default function AppLogoIcon(props: Props) {
+    const { brand } = usePage().props;
+
+    // En cuentas la pantalla es neutra: van los logos de todas las empresas.
+    if (brand.logos) {
+        return (
+            <span className="inline-flex items-center gap-4">
+                {brand.logos.map(({ logo, logo_alt }) => (
+                    <Logo key={logo} src={logo} alt={logo_alt} {...props} />
+                ))}
+            </span>
+        );
+    }
+
+    return <Logo src={brand.logo} alt={brand.logo_alt} {...props} />;
 }

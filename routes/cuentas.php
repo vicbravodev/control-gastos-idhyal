@@ -26,7 +26,7 @@ Route::middleware('auth')->group(function () {
     Route::put('settings/password', [PasswordController::class, 'update'])->middleware('throttle:6,1')->name('user-password.update');
 });
 
-Route::middleware(['auth', EnsureAdmin::class])->prefix('usuarios')->name('cuentas.usuarios.')->group(function () {
+Route::middleware(['auth', EnsureAdmin::class])->whereNumber('account')->prefix('usuarios')->name('cuentas.usuarios.')->group(function () {
     Route::get('/', [AccountController::class, 'index'])->name('index');
     Route::get('nuevo', [AccountController::class, 'create'])->name('create');
     Route::post('/', [AccountController::class, 'store'])->name('store');

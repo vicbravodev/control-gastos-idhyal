@@ -246,6 +246,8 @@ INFORMES_URL=https://informe.conasim.com
 INFORMES_SECRET=...            # el mismo que GASTOS_SECRET de Informes
 ```
 
-Y una vez, desde su contenedor `web`: `php artisan gastos:emparejar-sindicatos --prueba`, revisar la tabla, y
-correrlo sin `--prueba` (los que no coinciden por nombre: `--par=<id aquí>:<id en informes>`). Desde entonces,
-al hacer un recibo las empresas son las activas que la persona ve en Informes, y ya no se registran a mano.
+Y una vez, desde su contenedor `web`: `php artisan gastos:emparejar-sindicatos --prueba`. En informes los sindicatos
+son ramas («Alimentos FESIL», «Comercio FENASIP»); cada rama cae en el sindicato de aquí que emite el recibo, por
+sus siglas en el nombre (FESIL, FENASIP) o por nombre igual. Revisar la tabla y correrlo sin `--prueba`; las que
+no coinciden van a mano con `--par=<id aquí>:<id en informes>` (una por rama). Desde entonces, al hacer un recibo
+las empresas son las activas que la persona ve en Informes, y ya no se registran a mano.

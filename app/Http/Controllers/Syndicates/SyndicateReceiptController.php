@@ -14,6 +14,7 @@ use App\Support\PdfDocument;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -187,22 +188,23 @@ class SyndicateReceiptController extends Controller
     }
 
     /**
-     * Las empresas de informes agrupadas por el sindicato de aquí que les corresponde (emparejado por informes_id).
-     * Una empresa cuyo sindicato no está emparejado o está inactivo aquí no sale.
+     * Las empresas de informes agrupadas por el sindicato de aquí que les corresponde (tabla informes_syndicates:
+     * varias ramas de informes caen en un mismo sindicato de aquí). Una empresa cuya rama no está emparejada, o
+     * cuyo sindicato está inactivo aquí, no sale.
      *
      * @param  list<array{id: int, name: string, branch: ?string, syndicate_id: int}>  $companies
      * @return list<array{id: int, name: string, companies: list<array{id: int, name: string}>}>
      */
     private function informesSyndicates(array $companies): array
     {
-        $local = Syndicate::query()->where('is_active', true)->whereIn('informes_id', array_column($companies, 'syndicate_id'))->get()->keyBy('informes_id');
+        $local = self::localSyndicates(array_column($companies, 'syndicate_id'));
 
         return collect($companies)
             ->filter(fn (array $c) => $local->has($c['syndicate_id']))
-            ->groupBy('syndicate_id')
-            ->map(fn ($group, $informesId) => [
-                'id' => $local[$informesId]->id,
-                'name' => $local[$informesId]->label(),
+            ->groupBy(fn (array $c) => $local[$c['syndicate_id']]->id)
+            ->map(fn ($group) => [
+                'id' => $local[$group->first()['syndicate_id']]->id,
+                'name' => $local[$group->first()['syndicate_id']]->label(),
                 'companies' => $group->map(fn (array $c) => ['id' => $c['id'], 'name' => self::companyLabel($c)])->values()->all(),
             ])
             ->sortBy('name')->values()->all();
@@ -222,7 +224,7 @@ class SyndicateReceiptController extends Controller
         }
 
         $chosen = collect($companies)->firstWhere('id', $informesId);
-        $syndicate = $chosen ? Syndicate::query()->where('is_active', true)->where('informes_id', $chosen['syndicate_id'])->first() : null;
+        $syndicate = $chosen ? self::localSyndicates([$chosen['syndicate_id']])->first() : null;
 
         if ($syndicate === null) {
             throw ValidationException::withMessages(['company_id' => __('Esa empresa ya no está entre las tuyas en Informes.')]);
@@ -235,6 +237,20 @@ class SyndicateReceiptController extends Controller
         }
 
         return $company;
+    }
+
+    /**
+     * Los sindicatos activos de aquí, por id de la rama en informes.
+     *
+     * @param  array<int>  $informesIds
+     * @return Collection<int, Syndicate>
+     */
+    private static function localSyndicates(array $informesIds): Collection
+    {
+        $pairs = DB::table('informes_syndicates')->whereIn('informes_id', $informesIds)->pluck('syndicate_id', 'informes_id');
+        $syndicates = Syndicate::query()->where('is_active', true)->whereIn('id', $pairs->unique())->get()->keyBy('id');
+
+        return $pairs->filter(fn ($id) => $syndicates->has($id))->map(fn ($id) => $syndicates[$id]);
     }
 
     /** @param  array{name: string, branch: ?string}  $company */

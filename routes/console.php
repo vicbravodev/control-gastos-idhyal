@@ -247,7 +247,7 @@ Artisan::command('gastos:enlazar {correo} {uuid : el cuentas_id de la persona}',
     $this->info("{$user->email} quedó enlazado; conserva su rol y su historial.");
 })->purpose('Enlaza un usuario que ya existía aquí con su persona en cuentas');
 
-Artisan::command('gastos:emparejar-sindicatos {--par=* : Pareja manual id_aqui:id_informes, para los que no coinciden por nombre} {--prueba : Solo muestra lo que haría}', function () {
+Artisan::command('gastos:emparejar-sindicatos {--par=* : Pareja manual id_aqui:id_informes, para las ramas que no coinciden solas} {--prueba : Solo muestra lo que haría}', function () {
     if (! Informes::enabled()) {
         $this->error('Solo con informes conectado (INFORMES_URL e INFORMES_SECRET, en una marca con recibos).');
 
@@ -262,27 +262,30 @@ Artisan::command('gastos:emparejar-sindicatos {--par=* : Pareja manual id_aqui:i
         return 1;
     }
 
+    // Cada rama de informes («Alimentos FESIL») cae en un sindicato de aquí (FESIL): a mano con --par, si ya
+    // tenía pareja la conserva, si no por nombre igual o por las siglas de aquí como palabra en el nombre de allá.
     $key = fn (string $name) => Str::of($name)->ascii()->lower()->squish()->value();
-    $remoteByName = $remote->keyBy(fn (array $s) => $key($s['name']));
-    $pairs = collect($this->option('par'))->mapWithKeys(function (string $pair) {
+    $local = Syndicate::query()->orderBy('name')->get();
+    $current = DB::table('informes_syndicates')->pluck('syndicate_id', 'informes_id');
+    $manual = collect($this->option('par'))->mapWithKeys(function (string $pair) {
         [$here, $there] = array_map('intval', explode(':', $pair) + [1 => 0]);
 
-        return [$here => $there];
+        return [$there => $here];
     });
+    $guess = fn (array $r) => $local->first(fn (Syndicate $s) => $key($s->name) === $key($r['name']))
+        ?? $local->first(fn (Syndicate $s) => filled($s->short_name)
+            && preg_match('/\b'.preg_quote($key($s->short_name), '/').'\b/', $key($r['name'])));
 
-    $rows = Syndicate::query()->orderBy('name')->get()->map(function (Syndicate $s) use ($pairs, $remote, $remoteByName, $key) {
-        $match = $pairs->has($s->id)
-            ? $remote->firstWhere('id', $pairs[$s->id])
-            : ($s->informes_id ? $remote->firstWhere('id', $s->informes_id) : $remoteByName->get($key($s->name)));
+    $rows = $remote->sortBy('name')->map(fn (array $r) => ['remote' => $r, 'local' => match (true) {
+        $manual->has($r['id']) => $local->firstWhere('id', $manual[$r['id']]),
+        $current->has($r['id']) => $local->firstWhere('id', $current[$r['id']]),
+        default => $guess($r),
+    }]);
 
-        return ['local' => $s, 'remote' => $match];
-    });
-
-    $this->table(['Aquí', 'En informes'], $rows->map(fn ($r) => ["{$r['local']->id} {$r['local']->name}", $r['remote'] ? "{$r['remote']['id']} {$r['remote']['name']}" : '— sin pareja —'])->all());
-    $missing = $remote->whereNotIn('id', $rows->pluck('remote.id')->filter())->pluck('name');
-    if ($missing->isNotEmpty()) {
-        $this->line('<comment>En informes sin pareja aquí:</comment> '.$missing->join(', '));
-    }
+    $this->table(['En informes', 'Aquí'], $rows->map(fn ($r) => [
+        "{$r['remote']['id']} {$r['remote']['name']}",
+        $r['local'] ? "{$r['local']->id} {$r['local']->name}" : '— sin pareja —',
+    ])->all());
 
     if ($this->option('prueba')) {
         $this->info('Modo prueba: no se guardó nada.');
@@ -290,12 +293,14 @@ Artisan::command('gastos:emparejar-sindicatos {--par=* : Pareja manual id_aqui:i
         return 0;
     }
 
-    DB::transaction(function () use ($rows) {
-        // Primero se sueltan los que cambian, para que el índice único no choque al intercambiar parejas.
-        Syndicate::query()->whereIn('id', $rows->pluck('local.id'))->update(['informes_id' => null]);
-        $rows->filter(fn ($r) => $r['remote'] !== null)
-            ->each(fn ($r) => Syndicate::query()->whereKey($r['local']->id)->update(['informes_id' => $r['remote']['id']]));
+    $paired = $rows->filter(fn ($r) => $r['local'] !== null);
+    DB::transaction(function () use ($paired) {
+        DB::table('informes_syndicates')->delete();
+        DB::table('informes_syndicates')->insert($paired->map(fn ($r) => [
+            'informes_id' => $r['remote']['id'], 'name' => $r['remote']['name'], 'syndicate_id' => $r['local']->id,
+            'created_at' => now(), 'updated_at' => now(),
+        ])->values()->all());
     });
 
-    $this->info('Emparejados: '.$rows->filter(fn ($r) => $r['remote'] !== null)->count().' de '.$rows->count().'. Las empresas de un sindicato sin pareja no salen al hacer recibos.');
-})->purpose('Empareja los sindicatos de aquí con los de informes (por nombre o a mano)');
+    $this->info("Emparejadas: {$paired->count()} de {$rows->count()} ramas. Las empresas de una rama sin pareja no salen al hacer recibos.");
+})->purpose('Empareja las ramas de informes con los sindicatos de aquí (por siglas, nombre o a mano)');

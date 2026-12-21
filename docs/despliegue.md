@@ -144,6 +144,24 @@ invitaciones se mandan desde **Usuarios** (todos los sin invitar, por sistema o 
 la cola: Horizon de cuentas debe estar arriba. El enlace abre en el dominio
 de la empresa y vence en 24 horas; quien no alcance pide otro en «¿Olvidaste tu contraseña?» o se le reenvía.
 
+Las invitaciones en bloque salen de una en una para no pasar los límites de Resend (10 por segundo en toda la
+cuenta; 100 al día en el plan gratuito, y lo que pasa de ahí se rechaza). Por omisión, 2 por segundo y 80 cada
+24 horas, que deja lugar a los demás correos. Con un plan de pago, en el Environment de cuentas:
+
+```
+INVITACIONES_POR_DIA=0        # sin tope diario; 249 invitaciones salen en unos 4 minutos
+INVITACIONES_POR_SEGUNDO=2
+```
+
+La cola vive en la tabla `accounts` y la atienden Horizon y el scheduler de cuentas (cada minuto): los dos deben
+estar arriba. El panel dice cuántas faltan y permite detener el envío. Una dirección que falla se reintenta hasta
+5 veces y luego queda con el motivo a la vista; si falla el correo completo, espera 15 minutos. En local, con la cola
+`sync`, lo que no salga al momento sale con `php artisan schedule:work` en el servicio `cuentas`.
+
+**Usuarios → Asignar roles** da rol, región, estado, área y sindicatos a muchas personas a la vez en un gastos
+(`/cuentas/accesos`, una sola llamada firmada). Solo toca lo que se elige. Necesita la misma versión en cuentas y en
+los gastos.
+
 En la ficha de cada persona, cuentas muestra y guarda su rol, región, estado, área y sindicatos en cada
 gastos (`/cuentas/acceso`, firmado con `CUENTAS_WEBHOOK_SECRET`). El gastos aplica los permisos que el admin
 de cuentas tiene ahí, así que ese admin necesita su propio rol en cada gastos (`gastos:asignar-rol`).

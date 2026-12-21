@@ -3,6 +3,7 @@
 namespace App\Cuentas\Models;
 
 use App\Cuentas\Notifications\Invitation;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -33,6 +34,7 @@ class Account extends Authenticatable implements OAuthenticatable
             'is_admin' => 'boolean',
             'deactivated_at' => 'datetime',
             'invited_at' => 'datetime',
+            'invitation_queued_at' => 'datetime',
             'two_factor_confirmed_at' => 'datetime',
         ];
     }
@@ -60,11 +62,34 @@ class Account extends Authenticatable implements OAuthenticatable
         return $this->deactivated_at === null;
     }
 
-    /** Manda el correo para crear contraseña y deja anotado cuándo, sin avisar a los sistemas. */
+    /** Manda ya, a una sola persona, el correo para crear contraseña. Para muchas, la cola (SendInvitations). */
     public function invite(): void
     {
-        $this->forceFill(['invited_at' => now()])->saveQuietly();
+        $this->markInvited();
         $this->notify(new Invitation);
+    }
+
+    /** Anota cuándo se le invitó y la saca de la cola, sin avisar a los sistemas. */
+    public function markInvited(): void
+    {
+        $this->forceFill([
+            'invited_at' => now(),
+            'invitation_queued_at' => null,
+            'invitation_attempts' => 0,
+            'invitation_error' => null,
+        ])->saveQuietly();
+    }
+
+    /** Puede recibir invitación: activo, sin contraseña y con al menos un sistema. */
+    public function scopeInvitable(Builder $query): void
+    {
+        $query->whereNull('deactivated_at')->whereNull('password')->has('systems');
+    }
+
+    /** En cola para recibir su invitación, en el orden en que salen. */
+    public function scopeInvitationQueue(Builder $query): void
+    {
+        $query->invitable()->whereNotNull('invitation_queued_at')->orderBy('invitation_queued_at')->orderBy('id');
     }
 
     /**

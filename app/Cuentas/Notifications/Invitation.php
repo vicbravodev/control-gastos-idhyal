@@ -16,6 +16,14 @@ class Invitation extends Notification implements ShouldQueue
 {
     use Queueable;
 
+    public int $tries = 5;
+
+    /** @return list<int> */
+    public function backoff(): array
+    {
+        return [30, 120, 600, 1800];
+    }
+
     /** @return list<string> */
     public function via(Account $account): array
     {

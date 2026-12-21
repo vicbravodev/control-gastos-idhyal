@@ -47,6 +47,14 @@ if (Cuentas::enabled()) {
             Route::get('{user:cuentas_id}', [AccessController::class, 'show'])->name('show');
             Route::put('{user:cuentas_id}', [AccessController::class, 'update'])->name('update');
         });
+    // Lo mismo para muchas personas en una sola llamada. Con contador propio: sin él lo agotan los avisos de una importación.
+    Route::middleware([VerifyCuentasSignature::class, 'throttle:30,1,cuentas-accesos'])
+        ->withoutMiddleware(PreventRequestForgery::class)
+        ->prefix('cuentas/accesos')->name('cuentas.accesos.')
+        ->group(function () {
+            Route::get('/', [AccessController::class, 'index'])->name('index');
+            Route::put('/', [AccessController::class, 'updateMany'])->name('update');
+        });
 }
 
 // Entrada de emergencia (si cuentas está caído): enlace firmado de un solo uso, de `php artisan gastos:login-link`.

@@ -1,5 +1,7 @@
 <?php
 
+use App\Cuentas\Jobs\SendInvitations;
+use App\Cuentas\Models\Account;
 use App\Http\Middleware\EnsureBrandModule;
 use App\Http\Middleware\EnsureCuentasSession;
 use App\Http\Middleware\EnsurePermission;
@@ -44,6 +46,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withSchedule(function (Schedule $schedule): void {
         if (AppMode::cuentas()) {
             $schedule->command('passport:purge')->daily();
+            $schedule->job(new SendInvitations)->everyMinute()->when(fn () => Account::query()->invitationQueue()->exists());
 
             return;
         }

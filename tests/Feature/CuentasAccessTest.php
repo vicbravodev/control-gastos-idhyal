@@ -117,6 +117,69 @@ class CuentasAccessTest extends TestCase
         $this->assertNull($this->person->fresh()->role_id);
     }
 
+    public function test_bulk_sets_only_what_was_sent_and_keeps_the_rest(): void
+    {
+        $north = Region::create(['name' => 'Norte', 'code' => 'N']);
+        $south = Region::create(['name' => 'Sur', 'code' => 'S']);
+        $state = State::create(['name' => 'Sonora', 'code' => 'SON', 'region_id' => $north->id]);
+        $other = $this->userWithRole('asesor');
+        $other->forceFill(['region_id' => $north->id, 'state_id' => $state->id])->save();
+        $ids = [$this->person->cuentas_id, $other->cuentas_id];
+
+        $this->signedMany('PUT', ['personas' => $ids, 'role_id' => $this->role('contabilidad')])
+            ->assertOk()->assertJsonPath('cambiadas', $ids);
+        $this->assertSame([$this->role('contabilidad'), $north->id, $state->id], [$other->refresh()->role_id, $other->region_id, $other->state_id]);
+        $this->assertSame($this->role('contabilidad'), $this->person->refresh()->role_id);
+
+        // Cambiar de región suelta el estado, que era de la otra.
+        $this->signedMany('PUT', ['personas' => $ids, 'region_id' => $south->id])->assertOk();
+        $this->assertSame([$south->id, null], [$other->refresh()->region_id, $other->state_id]);
+
+        $this->signedMany('PUT', ['personas' => $ids, 'region_id' => $south->id, 'state_id' => $state->id])->assertJsonValidationErrors('state_id');
+        $this->signedMany('PUT', ['personas' => $ids])->assertJsonValidationErrors('role_id');
+        $this->signedMany('PUT', ['personas' => $ids, 'role_id' => null])->assertJsonValidationErrors('role_id');
+
+        $this->signedMany('GET')->assertOk()
+            ->assertJsonFragment(['cuentas_id' => $other->cuentas_id, 'role_id' => $this->role('contabilidad'), 'region_id' => $south->id, 'state_id' => null, 'department_id' => null, 'syndicate_ids' => null]);
+    }
+
+    public function test_bulk_adds_or_replaces_syndicates(): void
+    {
+        config(['brand.key' => 'conasim']);
+        [$a, $b] = [Syndicate::create(['name' => 'A', 'is_active' => true]), Syndicate::create(['name' => 'B', 'is_active' => true])];
+        $this->person->syndicates()->attach($a);
+        $ids = [$this->person->cuentas_id];
+
+        $this->signedMany('PUT', ['personas' => $ids, 'syndicate_ids' => [$b->id]])->assertOk();
+        $this->assertEqualsCanonicalizing([$a->id, $b->id], $this->person->syndicates()->pluck('syndicates.id')->all());
+
+        $this->signedMany('PUT', ['personas' => $ids, 'syndicate_ids' => [$b->id], 'reemplazar_sindicatos' => true])->assertOk();
+        $this->assertSame([$b->id], $this->person->syndicates()->pluck('syndicates.id')->all());
+    }
+
+    public function test_bulk_applies_the_actors_permissions_person_by_person(): void
+    {
+        $secretary = $this->userWithRole('secretario_general');
+        $missing = (string) Str::uuid();
+
+        $response = $this->signedMany('PUT', ['personas' => [$this->person->cuentas_id, $this->admin->cuentas_id, $secretary->cuentas_id, $missing], 'role_id' => $this->role('asesor')], $secretary)
+            ->assertOk()->assertJsonPath('cambiadas', [$this->person->cuentas_id]);
+        $this->assertEqualsCanonicalizing([$this->admin->cuentas_id, $secretary->cuentas_id, $missing], array_keys($response->json('errores')));
+        $this->assertSame($this->role('super_admin'), $this->admin->refresh()->role_id);
+
+        $this->signedMany('PUT', ['personas' => [$this->person->cuentas_id], 'role_id' => $this->role('super_admin')], $secretary)->assertJsonPath('cambiadas', []);
+        $this->signedMany('GET', actor: $this->person)->assertForbidden();
+        $this->signedMany('PUT', ['personas' => [$secretary->cuentas_id], 'role_id' => $this->role('asesor')], $this->person)->assertForbidden();
+    }
+
+    private function signedMany(string $method, array $data = [], ?User $actor = null): TestResponse
+    {
+        $body = $method === 'GET' ? '' : json_encode($data);
+        $headers = CuentasSignature::headers('secreto-aviso', $method, '/cuentas/accesos', ($actor ?? $this->admin)->cuentas_id, $body);
+
+        return $this->call($method, '/cuentas/accesos', [], [], [], $this->server($headers), $body);
+    }
+
     private function signed(string $method, User $target, array $data = [], ?User $actor = null): TestResponse
     {
         $url = '/cuentas/acceso/'.$target->cuentas_id;

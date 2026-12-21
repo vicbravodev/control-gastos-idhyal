@@ -258,7 +258,7 @@ export default function VacationRulesCreate() {
                             </div>
                             <div className="grid gap-2">
                                 <Label htmlFor="blackout_dates">
-                                    Fechas bloqueadas (JSON array, opcional)
+                                    Fechas bloqueadas (opcional, AAAA-MM-DD)
                                 </Label>
                                 <Textarea
                                     id="blackout_dates"
@@ -270,7 +270,7 @@ export default function VacationRulesCreate() {
                                         )
                                     }
                                     rows={3}
-                                    placeholder="[]"
+                                    placeholder='["2026-12-24"]'
                                     className="font-mono text-sm"
                                 />
                                 <InputError message={errors.blackout_dates} />

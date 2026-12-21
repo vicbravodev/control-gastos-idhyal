@@ -153,7 +153,10 @@ class ExpenseRequestController extends Controller
             $expenseRequest = DB::transaction(function () use ($request, $folioGenerator, $approvalService, $submissionAttachments): ExpenseRequest {
                 $expenseRequest = ExpenseRequest::query()->create([
                     'user_id' => $request->user()->id,
-                    'state_id' => $request->filled('state_id') ? $request->integer('state_id') : null,
+                    // Solo quien cubre varios estados elige; los demás cargan a su propio estado.
+                    'state_id' => StoreExpenseRequestRequest::requiresStatePick($request->user())
+                        ? $request->integer('state_id')
+                        : null,
                     'status' => ExpenseRequestStatus::Submitted,
                     'folio' => null,
                     'requested_amount_cents' => $request->integer('requested_amount_cents'),

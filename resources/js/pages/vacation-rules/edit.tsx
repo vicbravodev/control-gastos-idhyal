@@ -275,7 +275,7 @@ export default function VacationRulesEdit({ rule }: { rule: RuleForm }) {
                             </div>
                             <div className="grid gap-2">
                                 <Label htmlFor="blackout_dates">
-                                    Fechas bloqueadas (JSON array, opcional)
+                                    Fechas bloqueadas (opcional, AAAA-MM-DD)
                                 </Label>
                                 <Textarea
                                     id="blackout_dates"

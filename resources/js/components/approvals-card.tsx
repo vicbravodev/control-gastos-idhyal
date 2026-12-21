@@ -57,10 +57,10 @@ export default function ApprovalsCard({
                                 className={cn(
                                     'mt-0.5 size-2 shrink-0 rounded-full',
                                     a.status === 'approved'
-                                        ? 'bg-emerald-500'
+                                        ? 'bg-success'
                                         : a.status === 'rejected'
-                                          ? 'bg-red-500'
-                                          : 'bg-amber-400',
+                                          ? 'bg-destructive'
+                                          : 'bg-warning',
                                 )}
                             />
                             <div className="min-w-0 flex-1">

@@ -27,6 +27,7 @@ import {
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import AppLayout from '@/layouts/app-layout';
+import { formatDate } from '@/lib/dates';
 import { formatCentsMx } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { dashboard } from '@/routes';
@@ -81,7 +82,7 @@ function formatPeriod(starts: string | null, ends: string | null): string {
         return 'Periodo abierto';
     }
 
-    return `${starts ?? '—'} → ${ends ?? '—'}`;
+    return `${formatDate(starts)} – ${formatDate(ends)}`;
 }
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -251,12 +252,9 @@ export default function BudgetsIndex({
                                       100
                                     : 0;
                             const isCancelled = row.status === 'cancelled';
-                            const lowAlert =
-                                !isCancelled && pctRemaining < 10;
+                            const lowAlert = !isCancelled && pctRemaining < 10;
                             const warnAlert =
-                                !isCancelled &&
-                                !lowAlert &&
-                                pctRemaining < 30;
+                                !isCancelled && !lowAlert && pctRemaining < 30;
 
                             return (
                                 <article
@@ -283,8 +281,8 @@ export default function BudgetsIndex({
                                                     variant="secondary"
                                                     className={cn(
                                                         isCancelled
-                                                            ? 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'
-                                                            : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200',
+                                                            ? 'bg-muted text-muted-foreground'
+                                                            : 'bg-success-bg text-success-fg',
                                                     )}
                                                 >
                                                     {row.status_label}
@@ -408,8 +406,8 @@ function CancelBudgetDialog({
             open={target !== null}
             onOpenChange={(open) => {
                 if (!open) {
-onClose();
-}
+                    onClose();
+                }
             }}
         >
             <DialogContent>
@@ -439,7 +437,10 @@ onClose();
                                             target.period_starts_on,
                                             target.period_ends_on,
                                         )}{' '}
-                                        · {formatCentsMx(target.amount_limit_cents)}
+                                        ·{' '}
+                                        {formatCentsMx(
+                                            target.amount_limit_cents,
+                                        )}
                                     </p>
                                 </div>
                                 <div className="grid gap-2">

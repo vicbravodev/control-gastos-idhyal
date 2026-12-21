@@ -35,6 +35,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Textarea } from '@/components/ui/textarea';
 import AppLayout from '@/layouts/app-layout';
+import { formatDate, formatDateTime } from '@/lib/dates';
 import { formatCentsMx } from '@/lib/money';
 import { dashboard } from '@/routes';
 import type { ApprovalRow, BreadcrumbItem } from '@/types';
@@ -57,44 +58,6 @@ const breadcrumbs = (id: number): BreadcrumbItem[] => [
     },
 ];
 
-const longDateFormatter = new Intl.DateTimeFormat('es-MX', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-});
-
-const longDateTimeFormatter = new Intl.DateTimeFormat('es-MX', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-});
-
-function formatLongDate(iso: string | null): string {
-    if (!iso) {
-        return '—';
-    }
-
-    try {
-        return longDateFormatter.format(new Date(iso));
-    } catch {
-        return '—';
-    }
-}
-
-function formatLongDateTime(iso: string | null): string {
-    if (!iso) {
-        return '—';
-    }
-
-    try {
-        return longDateTimeFormatter.format(new Date(iso));
-    } catch {
-        return '—';
-    }
-}
-
 function buildApprovalSteps(
     detail: Detail,
     activeApprovalId: number | null,
@@ -105,7 +68,7 @@ function buildApprovalSteps(
             role: 'Envió la solicitud',
             status: 'done',
             timestamp: detail.created_at
-                ? formatLongDateTime(detail.created_at)
+                ? formatDateTime(detail.created_at)
                 : undefined,
         },
     ];
@@ -133,7 +96,7 @@ function buildApprovalSteps(
 
         if (status === 'done' || status === 'rejected') {
             timestamp = approval.acted_at
-                ? formatLongDateTime(approval.acted_at)
+                ? formatDateTime(approval.acted_at)
                 : undefined;
         } else if (status === 'current') {
             timestamp = 'Pendiente · esperando decisión';
@@ -320,7 +283,7 @@ export default function ExpenseRequestsShow({
                                         <span aria-hidden>·</span>
                                         <span>
                                             Creada{' '}
-                                            {formatLongDate(
+                                            {formatDate(
                                                 expenseRequest.created_at,
                                             )}
                                         </span>
@@ -401,7 +364,7 @@ export default function ExpenseRequestsShow({
                                     {deliveryLabel}
                                 </DetailRow>
                                 <DetailRow label="Fecha de creación">
-                                    {formatLongDate(expenseRequest.created_at)}
+                                    {formatDate(expenseRequest.created_at)}
                                 </DetailRow>
                                 <DetailRow label="Monto solicitado">
                                     <span className="t-num font-semibold">
@@ -495,12 +458,8 @@ export default function ExpenseRequestsShow({
                     <ExpenseReportsSection
                         reports={expenseRequest.expense_reports}
                         expenseRequestId={expenseRequest.id}
-                        canDownloadPdf={
-                            canDownloadExpenseReportVerificationPdf
-                        }
-                        canDownloadXml={
-                            canDownloadExpenseReportVerificationXml
-                        }
+                        canDownloadPdf={canDownloadExpenseReportVerificationPdf}
+                        canDownloadXml={canDownloadExpenseReportVerificationXml}
                         canReview={canReviewExpenseReport}
                     />
                 )}
@@ -549,23 +508,21 @@ function BalanceCard({ balance }: { balance: BalanceSummary }) {
                         Restante
                     </span>
                     <span
-                        className={`t-num text-sm font-semibold ${remainingNegative ? 'text-red-600 dark:text-red-400' : ''}`}
+                        className={`t-num text-sm font-semibold ${remainingNegative ? 'text-destructive' : ''}`}
                     >
                         {formatCentsMx(balance.remaining_cents)}
                     </span>
                 </div>
                 {balance.over_cap ? (
-                    <Alert className="mt-3 border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
-                        <AlertTitle>
-                            Excediste el monto aprobado
-                        </AlertTitle>
+                    <Alert className="mt-3 border-warning/50 bg-warning-bg text-warning-fg">
+                        <AlertTitle>Excediste el monto aprobado</AlertTitle>
                         <AlertDescription>
                             Se requiere una aprobación adicional por el exceso.
                         </AlertDescription>
                     </Alert>
                 ) : null}
                 {balance.over_cap_pending_extra_approval ? (
-                    <Alert className="mt-3 border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
+                    <Alert className="mt-3 border-warning/50 bg-warning-bg text-warning-fg">
                         <AlertTitle>Aprobación extra requerida</AlertTitle>
                         <AlertDescription>
                             Hay pasos de aprobación pendientes por el exceso de
@@ -684,14 +641,12 @@ function RebuildWorkflowAction({
 
             <Dialog open={open} onOpenChange={setOpen}>
                 <DialogContent>
-                    <DialogTitle>
-                        ¿Rearmar la cadena de aprobación?
-                    </DialogTitle>
+                    <DialogTitle>¿Rearmar la cadena de aprobación?</DialogTitle>
                     <DialogDescription>
                         Se eliminarán los pasos pendientes y aprobados de la
-                        cadena inicial, y se generará una nueva cadena usando
-                        la política activa actual. Esta acción se registra en
-                        el historial de la solicitud.
+                        cadena inicial, y se generará una nueva cadena usando la
+                        política activa actual. Esta acción se registra en el
+                        historial de la solicitud.
                     </DialogDescription>
                     <DialogFooter className="gap-2">
                         <DialogClose asChild>

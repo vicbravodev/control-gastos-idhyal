@@ -3,6 +3,7 @@ import ExpenseRequestController from '@/actions/App/Http/Controllers/ExpenseRequ
 import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { formatDateTime } from '@/lib/dates';
 import { formatCentsMx } from '@/lib/money';
 import { DataRow } from './types';
 import type { ExpenseReportSummary } from './types';
@@ -46,7 +47,9 @@ export default function ExpenseReportSummaryCard({
                         </span>
                     </DataRow>
                     {report.submitted_at && (
-                        <DataRow label="Enviada">{report.submitted_at}</DataRow>
+                        <DataRow label="Enviada">
+                            {formatDateTime(report.submitted_at)}
+                        </DataRow>
                     )}
                     <DataRow label="Documentos">
                         {report.document_type === 'factura'

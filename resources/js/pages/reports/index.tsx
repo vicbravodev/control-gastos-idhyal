@@ -124,23 +124,23 @@ const STATUS_CARD_CONFIG: Record<
     string,
     { icon: typeof TrendingUp; color: string }
 > = {
-    submitted: { icon: Clock, color: 'text-blue-600 dark:text-blue-400' },
+    submitted: { icon: Clock, color: 'text-info' },
     approval_in_progress: {
         icon: Clock,
-        color: 'text-amber-600 dark:text-amber-400',
+        color: 'text-warning',
     },
     approved: {
         icon: CheckCircle2,
-        color: 'text-emerald-600 dark:text-emerald-400',
+        color: 'text-success',
     },
-    rejected: { icon: XCircle, color: 'text-red-600 dark:text-red-400' },
-    cancelled: { icon: XCircle, color: 'text-gray-500 dark:text-gray-400' },
+    rejected: { icon: XCircle, color: 'text-destructive' },
+    cancelled: { icon: XCircle, color: 'text-muted-foreground' },
     pending_payment: {
         icon: Clock,
-        color: 'text-orange-600 dark:text-orange-400',
+        color: 'text-chart-5',
     },
-    paid: { icon: Banknote, color: 'text-emerald-600 dark:text-emerald-400' },
-    closed: { icon: CheckCircle2, color: 'text-gray-600 dark:text-gray-400' },
+    paid: { icon: Banknote, color: 'text-success' },
+    closed: { icon: CheckCircle2, color: 'text-muted-foreground' },
 };
 
 const DEBOUNCE_MS = 400;

@@ -37,14 +37,16 @@ export default function ExpenseReportReviewCard({
         : `#${expenseReportId}`;
 
     return (
-        <Card className="border-amber-300 bg-amber-50/40 dark:border-amber-700 dark:bg-amber-950/30">
+        <Card className="border-warning/50 bg-warning-bg/40">
             <CardHeader>
                 <CardTitle>Revisar comprobación {subjectLabel}</CardTitle>
                 <CardDescription>
                     {reportedAmountCents != null ? (
                         <>
                             Estás decidiendo sobre la comprobación{' '}
-                            <span className="font-semibold">{subjectLabel}</span>{' '}
+                            <span className="font-semibold">
+                                {subjectLabel}
+                            </span>{' '}
                             por un monto de{' '}
                             <span className="font-semibold tabular-nums">
                                 {formatCentsMx(reportedAmountCents)}
@@ -52,7 +54,10 @@ export default function ExpenseReportReviewCard({
                             . Aprueba o rechaza con nota obligatoria.
                         </>
                     ) : (
-                        <>Aprueba o rechaza esta comprobación con nota obligatoria.</>
+                        <>
+                            Aprueba o rechaza esta comprobación con nota
+                            obligatoria.
+                        </>
                     )}
                 </CardDescription>
             </CardHeader>
@@ -73,7 +78,9 @@ export default function ExpenseReportReviewCard({
                     }}
                 >
                     <div className="grid gap-2">
-                        <Label htmlFor={`approve-report-note-${expenseReportId}`}>
+                        <Label
+                            htmlFor={`approve-report-note-${expenseReportId}`}
+                        >
                             Nota (opcional)
                         </Label>
                         <Textarea
@@ -101,7 +108,9 @@ export default function ExpenseReportReviewCard({
                     }}
                 >
                     <div className="grid gap-2">
-                        <Label htmlFor={`reject-report-note-${expenseReportId}`}>
+                        <Label
+                            htmlFor={`reject-report-note-${expenseReportId}`}
+                        >
                             Rechazar (nota obligatoria)
                         </Label>
                         <Textarea

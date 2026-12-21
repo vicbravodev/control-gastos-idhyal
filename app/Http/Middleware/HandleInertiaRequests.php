@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Enums\UserGender;
 use App\Models\ApprovalPolicy;
 use App\Models\VacationRule;
+use App\Services\Inbox\PendingInbox;
 use App\Support\Brand;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -69,6 +70,8 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $authUser,
             ],
+            // ponytail: arma la bandeja completa en cada página; cachear por persona si se vuelve lenta.
+            'inboxCount' => fn (): int => $user === null ? 0 : count(app(PendingInbox::class)->for($user)),
             'flash' => [
                 'status' => fn (): mixed => $request->session()->get('status'),
             ],

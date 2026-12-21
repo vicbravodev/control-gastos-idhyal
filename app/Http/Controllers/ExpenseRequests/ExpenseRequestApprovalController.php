@@ -2,9 +2,6 @@
 
 namespace App\Http\Controllers\ExpenseRequests;
 
-use App\Enums\ApprovalApproverType;
-use App\Enums\ApprovalInstanceStatus;
-use App\Enums\ExpenseRequestStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ExpenseRequests\ApproveExpenseRequestApprovalRequest;
 use App\Http\Requests\ExpenseRequests\RejectExpenseRequestApprovalRequest;
@@ -25,42 +22,7 @@ class ExpenseRequestApprovalController extends Controller
         $user = $request->user();
         $items = [];
 
-        $candidates = ExpenseRequestApproval::query()
-            ->where('status', ApprovalInstanceStatus::Pending)
-            ->where(function ($query) use ($user): void {
-                if ($user->role_id !== null) {
-                    $query->orWhere(function ($q) use ($user): void {
-                        $q->where('approver_type', ApprovalApproverType::Role->value)
-                            ->where('approver_id', $user->role_id);
-                    });
-                }
-                if ($user->department_id !== null) {
-                    $query->orWhere(function ($q) use ($user): void {
-                        $q->where('approver_type', ApprovalApproverType::Department->value)
-                            ->where('approver_id', $user->department_id);
-                    });
-                }
-                $query->orWhere(function ($q) use ($user): void {
-                    $q->where('approver_type', ApprovalApproverType::User->value)
-                        ->where('approver_id', $user->id);
-                });
-            })
-            ->whereHas('expenseRequest', fn ($q) => $q->whereIn('status', [
-                ExpenseRequestStatus::ApprovalInProgress,
-                ExpenseRequestStatus::AwaitingExpenseReport,
-                ExpenseRequestStatus::ExpenseReportInReview,
-            ]))
-            ->with(['expenseRequest.user', 'expenseRequest.expenseConcept', 'approver'])
-            ->orderByDesc('id')
-            ->get();
-
-        foreach ($candidates as $approval) {
-            if (! $approvalService->isPendingStepActive($approval)) {
-                continue;
-            }
-            if (! $user->can('approve', $approval)) {
-                continue;
-            }
+        foreach ($approvalService->pendingFor($user) as $approval) {
             $expense = $approval->expenseRequest;
             $items[] = [
                 'approval_id' => $approval->id,

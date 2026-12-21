@@ -31,18 +31,18 @@ const isOn = (href: string, path: string) =>
     path === href || (href !== '/' && path.startsWith(href));
 
 /** Logos de todas las empresas, cada uno en su ficha blanca (la barra es oscura). */
-function Logos({ size = 'size-7' }: { size?: string }) {
+function Logos({ size = 'size-8' }: { size?: string }) {
     const { brand } = usePage().props;
     const logos = brand.logos ?? [
         { logo: brand.logo, logo_alt: brand.logo_alt },
     ];
 
     return (
-        <span className="flex items-center -space-x-1.5">
+        <span className="flex items-center gap-1.5">
             {logos.map((l) => (
                 <span
                     key={l.logo}
-                    className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-md bg-white ring-2 ring-brand-deep"
+                    className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-md bg-white"
                 >
                     <img
                         src={`/${l.logo}`}

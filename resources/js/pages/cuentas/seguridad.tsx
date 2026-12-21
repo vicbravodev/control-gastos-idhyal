@@ -2,6 +2,7 @@ import { Form } from '@inertiajs/react';
 import { ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 
+import SecurityController from '@/actions/App/Http/Controllers/Settings/SecurityController';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
 import TwoFactorRecoveryCodes from '@/components/two-factor-recovery-codes';
@@ -10,7 +11,6 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { useTwoFactorAuth } from '@/hooks/use-two-factor-auth';
 import CuentasLayout, { Hoja } from '@/layouts/cuentas-layout';
-import SecurityController from '@/actions/App/Http/Controllers/Settings/SecurityController';
 import { disable, enable } from '@/routes/two-factor';
 
 const passwordFields = [
@@ -104,7 +104,8 @@ export default function CuentasSeguridad({
                                 <Form {...disable.form()}>
                                     {({ processing }) => (
                                         <Button
-                                            variant="destructive"
+                                            variant="outline"
+                                            className="text-danger-ink"
                                             disabled={processing}
                                         >
                                             Desactivar doble factor

@@ -78,3 +78,7 @@ Levanta sin `compose.cuentas.yaml` (y sin el servicio `cuentas`): cada gastos vu
   `http://laravel.test` y `http://conasim`; el navegador usa las direcciones de la tabla.
 - La cola local es `sync`: los avisos salen en el momento. En producción van por Horizon.
 - Las llaves de Passport quedan en `storage/oauth-*.key` (fuera de git).
+- `npm run build` en local, ya con cuentas conectado: córrelo con `-e CUENTAS_URL=` (por ejemplo
+  `docker compose exec -u sail -e CUENTAS_URL= laravel.test npm run build`). Con cuentas encendido el gastos
+  apaga el doble factor y la recuperación de contraseña, Wayfinder no genera esas rutas y la pantalla de
+  seguridad de cuentas no compila. La imagen de producción compila sin `.env` y no tiene este problema.

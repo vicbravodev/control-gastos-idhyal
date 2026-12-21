@@ -65,11 +65,18 @@ type Page = {
 };
 
 type Sistema = { id: string; nombre: string };
-type Estado = '' | 'sin_invitar' | 'invitado' | 'activo' | 'baja';
+type Estado =
+    | ''
+    | 'sin_invitar'
+    | 'sin_sistema'
+    | 'invitado'
+    | 'activo'
+    | 'baja';
 
 const ESTADOS: [Estado, string, keyof Conteos][] = [
     ['', 'Todos', 'todos'],
     ['sin_invitar', 'Sin invitación', 'sin_invitar'],
+    ['sin_sistema', 'Sin sistema', 'sin_sistema'],
     ['invitado', 'Invitados', 'invitado'],
     ['activo', 'Activos', 'activo'],
     ['baja', 'De baja', 'baja'],
@@ -78,6 +85,7 @@ const ESTADOS: [Estado, string, keyof Conteos][] = [
 type Conteos = {
     todos: number;
     sin_invitar: number;
+    sin_sistema: number;
     invitado: number;
     activo: number;
     baja: number;
@@ -132,6 +140,7 @@ export default function UsuariosIndex({
     sin_invitar,
     sin_sistema = 0,
     por_sistema = [],
+    en_varios = 0,
     conteos,
 }: {
     usuarios: Page;
@@ -142,6 +151,7 @@ export default function UsuariosIndex({
     sin_invitar: number;
     sin_sistema?: number;
     por_sistema?: (Sistema & { sin_invitar: number })[];
+    en_varios?: number;
     conteos?: Conteos;
 }) {
     const initials = useInitials();
@@ -206,6 +216,125 @@ export default function UsuariosIndex({
         lote === ALL ? sin_invitar : (loteSistema?.sin_invitar ?? 0);
     const opcionesLote = por_sistema.filter((s) => s.sin_invitar > 0);
 
+    const persona = (u: Usuario) => (
+        <a
+            href={`/usuarios/${u.id}`}
+            className="flex min-w-0 items-center gap-3"
+        >
+            <span
+                className={cn(
+                    'grid size-8 shrink-0 place-items-center rounded-full text-xs font-semibold',
+                    u.activo
+                        ? 'bg-brand-soft text-brand-text'
+                        : 'bg-sunken text-ink-3',
+                )}
+            >
+                {initials(u.nombre)}
+            </span>
+            <span className="min-w-0">
+                <span
+                    className={cn(
+                        'flex items-center gap-2 font-medium',
+                        !u.activo && 'text-ink-3',
+                    )}
+                >
+                    <span className="truncate">{u.nombre}</span>
+                    {u.is_admin ? (
+                        <span className="rounded-xs bg-brand-soft px-1.5 py-0.5 text-[11px] font-medium text-brand-text">
+                            Admin
+                        </span>
+                    ) : null}
+                </span>
+                <span className="block truncate text-[13px] text-ink-3">
+                    {u.correo}
+                </span>
+            </span>
+        </a>
+    );
+
+    const pastillas = (u: Usuario) =>
+        u.sistemas_nombres.map((n) => (
+            <span
+                key={n}
+                className="rounded-xs border border-line px-1.5 py-0.5 text-[12px] text-ink-2"
+            >
+                {n}
+            </span>
+        ));
+
+    const enviada = (u: Usuario) =>
+        u.invitado_el && !u.tiene_contrasena && u.activo ? (
+            <span className="mt-0.5 block text-[12px] text-ink-3">
+                Enviada el {formatDate(u.invitado_el)}
+            </span>
+        ) : null;
+
+    const casilla = (u: Usuario) =>
+        invitable(u) ? (
+            <Checkbox
+                aria-label={`Seleccionar a ${u.nombre}`}
+                checked={seleccion.includes(u.id)}
+                onCheckedChange={(on) => marcar(u.id, on === true)}
+            />
+        ) : null;
+
+    const acciones = (u: Usuario) => (
+        <>
+            {invitable(u) ? (
+                <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setPendiente({ tipo: 'invitar', u })}
+                >
+                    <Send />
+                    {u.invitado ? 'Reenviar' : 'Invitar'}
+                </Button>
+            ) : null}
+            <Button variant="outline" size="icon" className="size-8" asChild>
+                <a
+                    href={`/usuarios/${u.id}`}
+                    aria-label={`Editar a ${u.nombre}`}
+                >
+                    <Pencil />
+                </a>
+            </Button>
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        className="size-8"
+                        aria-label={`Más acciones para ${u.nombre}`}
+                    >
+                        <MoreHorizontal />
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                    <DropdownMenuItem asChild>
+                        <a href={`/usuarios/${u.id}`}>
+                            <Pencil />
+                            Editar ficha
+                        </a>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    {u.activo ? (
+                        <DropdownMenuItem
+                            className="text-danger-ink"
+                            onSelect={() => setPendiente({ tipo: 'baja', u })}
+                        >
+                            <UserX />
+                            Dar de baja
+                        </DropdownMenuItem>
+                    ) : (
+                        <DropdownMenuItem onSelect={() => post(u, 'alta')}>
+                            Reactivar
+                        </DropdownMenuItem>
+                    )}
+                </DropdownMenuContent>
+            </DropdownMenu>
+        </>
+    );
+
     return (
         <CuentasLayout
             title="Usuarios"
@@ -237,8 +366,11 @@ export default function UsuariosIndex({
                             creen su contraseña.{' '}
                             {por_sistema
                                 .filter((s) => s.sin_invitar > 0)
-                                .map((s) => `${s.nombre}: ${s.sin_invitar}`)
+                                .map((s) => `${s.nombre} ${s.sin_invitar}`)
                                 .join(' · ')}
+                            {en_varios > 0
+                                ? ` (${en_varios} en ${sistemas.length === 2 ? 'ambos' : 'más de uno'})`
+                                : null}
                         </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
@@ -264,7 +396,12 @@ export default function UsuariosIndex({
                         role="group"
                         aria-label="Estado"
                     >
-                        {ESTADOS.map(([valor, texto, clave]) => (
+                        {ESTADOS.filter(
+                            ([valor, , clave]) =>
+                                valor !== 'sin_sistema' ||
+                                estado === valor ||
+                                (conteos?.[clave] ?? 0) > 0,
+                        ).map(([valor, texto, clave]) => (
                             <button
                                 key={valor}
                                 type="button"
@@ -368,8 +505,37 @@ export default function UsuariosIndex({
                         </p>
                     </div>
                 ) : (
-                    <div className="overflow-x-auto">
-                        <table className="w-full min-w-[760px] text-sm">
+                    <>
+                        <ul className="divide-y divide-line md:hidden">
+                            {usuarios.data.map((u) => (
+                                <li
+                                    key={u.id}
+                                    className={cn(
+                                        'flex gap-3 px-4 py-3.5',
+                                        seleccion.includes(u.id) &&
+                                            'bg-brand-soft/40',
+                                    )}
+                                >
+                                    <div className="w-4 shrink-0 pt-2">
+                                        {casilla(u)}
+                                    </div>
+                                    <div className="min-w-0 flex-1">
+                                        {persona(u)}
+                                        <div className="mt-2.5 flex flex-wrap items-center gap-1.5 ps-11">
+                                            <Sello u={u} />
+                                            {pastillas(u)}
+                                        </div>
+                                        <div className="ps-11">
+                                            {enviada(u)}
+                                        </div>
+                                        <div className="mt-2.5 flex gap-2 ps-11">
+                                            {acciones(u)}
+                                        </div>
+                                    </div>
+                                </li>
+                            ))}
+                        </ul>
+                        <table className="hidden w-full text-sm md:table">
                             <thead className="bg-sunken text-left">
                                 <tr className="t-overline">
                                     <th className="w-10 py-2.5 ps-5">
@@ -414,70 +580,15 @@ export default function UsuariosIndex({
                                         )}
                                     >
                                         <td className="py-3 ps-5">
-                                            {invitable(u) ? (
-                                                <Checkbox
-                                                    aria-label={`Seleccionar a ${u.nombre}`}
-                                                    checked={seleccion.includes(
-                                                        u.id,
-                                                    )}
-                                                    onCheckedChange={(on) =>
-                                                        marcar(
-                                                            u.id,
-                                                            on === true,
-                                                        )
-                                                    }
-                                                />
-                                            ) : null}
+                                            {casilla(u)}
                                         </td>
-                                        <td className="px-3 py-3">
-                                            <a
-                                                href={`/usuarios/${u.id}`}
-                                                className="flex items-center gap-3"
-                                            >
-                                                <span
-                                                    className={cn(
-                                                        'grid size-8 shrink-0 place-items-center rounded-full text-xs font-semibold',
-                                                        u.activo
-                                                            ? 'bg-brand-soft text-brand-text'
-                                                            : 'bg-sunken text-ink-3',
-                                                    )}
-                                                >
-                                                    {initials(u.nombre)}
-                                                </span>
-                                                <span className="min-w-0">
-                                                    <span
-                                                        className={cn(
-                                                            'flex items-center gap-2 font-medium',
-                                                            !u.activo &&
-                                                                'text-ink-3',
-                                                        )}
-                                                    >
-                                                        {u.nombre}
-                                                        {u.is_admin ? (
-                                                            <span className="rounded-xs bg-brand-soft px-1.5 py-0.5 text-[11px] font-medium text-brand-text">
-                                                                Admin
-                                                            </span>
-                                                        ) : null}
-                                                    </span>
-                                                    <span className="block text-[13px] text-ink-3">
-                                                        {u.correo}
-                                                    </span>
-                                                </span>
-                                            </a>
+                                        <td className="max-w-0 px-3 py-3 lg:max-w-none">
+                                            {persona(u)}
                                         </td>
                                         <td className="px-3 py-3">
                                             {u.sistemas_nombres.length ? (
                                                 <span className="flex flex-wrap gap-1">
-                                                    {u.sistemas_nombres.map(
-                                                        (n) => (
-                                                            <span
-                                                                key={n}
-                                                                className="rounded-xs border border-line px-1.5 py-0.5 text-[12px] text-ink-2"
-                                                            >
-                                                                {n}
-                                                            </span>
-                                                        ),
-                                                    )}
+                                                    {pastillas(u)}
                                                 </span>
                                             ) : (
                                                 <span className="text-ink-3">
@@ -487,108 +598,18 @@ export default function UsuariosIndex({
                                         </td>
                                         <td className="px-3 py-3">
                                             <Sello u={u} />
-                                            {u.invitado_el &&
-                                            !u.tiene_contrasena &&
-                                            u.activo ? (
-                                                <span className="mt-0.5 block text-[12px] text-ink-3">
-                                                    Enviada el{' '}
-                                                    {formatDate(u.invitado_el)}
-                                                </span>
-                                            ) : null}
+                                            {enviada(u)}
                                         </td>
                                         <td className="px-5 py-3">
                                             <div className="flex justify-end gap-2">
-                                                {invitable(u) ? (
-                                                    <Button
-                                                        variant="outline"
-                                                        size="sm"
-                                                        onClick={() =>
-                                                            setPendiente({
-                                                                tipo: 'invitar',
-                                                                u,
-                                                            })
-                                                        }
-                                                    >
-                                                        <Send />
-                                                        {u.invitado
-                                                            ? 'Reenviar'
-                                                            : 'Invitar'}
-                                                    </Button>
-                                                ) : null}
-                                                <Button
-                                                    variant="outline"
-                                                    size="icon"
-                                                    className="size-8"
-                                                    asChild
-                                                >
-                                                    <a
-                                                        href={`/usuarios/${u.id}`}
-                                                        aria-label={`Editar a ${u.nombre}`}
-                                                    >
-                                                        <Pencil />
-                                                    </a>
-                                                </Button>
-                                                <DropdownMenu>
-                                                    <DropdownMenuTrigger
-                                                        asChild
-                                                    >
-                                                        <Button
-                                                            variant="ghost"
-                                                            size="icon"
-                                                            className="size-8"
-                                                            aria-label={`Más acciones para ${u.nombre}`}
-                                                        >
-                                                            <MoreHorizontal />
-                                                        </Button>
-                                                    </DropdownMenuTrigger>
-                                                    <DropdownMenuContent align="end">
-                                                        <DropdownMenuItem
-                                                            asChild
-                                                        >
-                                                            <a
-                                                                href={`/usuarios/${u.id}`}
-                                                            >
-                                                                <Pencil />
-                                                                Editar ficha
-                                                            </a>
-                                                        </DropdownMenuItem>
-                                                        <DropdownMenuSeparator />
-                                                        {u.activo ? (
-                                                            <DropdownMenuItem
-                                                                className="text-danger-ink"
-                                                                onSelect={() =>
-                                                                    setPendiente(
-                                                                        {
-                                                                            tipo: 'baja',
-                                                                            u,
-                                                                        },
-                                                                    )
-                                                                }
-                                                            >
-                                                                <UserX />
-                                                                Dar de baja
-                                                            </DropdownMenuItem>
-                                                        ) : (
-                                                            <DropdownMenuItem
-                                                                onSelect={() =>
-                                                                    post(
-                                                                        u,
-                                                                        'alta',
-                                                                    )
-                                                                }
-                                                            >
-                                                                Reactivar
-                                                            </DropdownMenuItem>
-                                                        )}
-                                                    </DropdownMenuContent>
-                                                </DropdownMenu>
+                                                {acciones(u)}
                                             </div>
                                         </td>
                                     </tr>
                                 ))}
                             </tbody>
                         </table>
-                    </div>
+                    </>
                 )}
 
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3 text-[13px] text-ink-3">

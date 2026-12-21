@@ -112,10 +112,19 @@ class BulkOnboardingTest extends TestCase
         $this->artisan('cuentas:importar', ['archivo' => $this->file]);
         Account::where('email', 'luis@idhyal.test')->first()->invite();
 
-        $this->withoutVite()->actingAs($this->admin())->get('/usuarios?estado=sin_invitar')
+        $admin = $this->admin();
+
+        $this->withoutVite()->actingAs($admin)->get('/usuarios?estado=sin_invitar')
             ->assertInertia(fn ($page) => $page
                 ->where('sin_invitar', 1)
-                ->where('usuarios.data', fn ($rows) => collect($rows)->pluck('correo')->sort()->values()->all() === ['ana.perez@conasim.test', 'eva@otro.test']));
+                ->where('conteos.sin_invitar', 1)
+                ->where('conteos.sin_sistema', 1)
+                ->where('usuarios.data', fn ($rows) => collect($rows)->pluck('correo')->all() === ['ana.perez@conasim.test']));
+
+        // Quien no entra a ningún sistema no se puede invitar: va en su propia ficha.
+        $this->withoutVite()->actingAs($admin)->get('/usuarios?estado=sin_sistema')
+            ->assertInertia(fn ($page) => $page
+                ->where('usuarios.data', fn ($rows) => collect($rows)->pluck('correo')->all() === ['eva@otro.test']));
     }
 
     private function admin(): Account

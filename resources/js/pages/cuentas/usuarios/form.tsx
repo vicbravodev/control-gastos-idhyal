@@ -242,7 +242,13 @@ export default function UsuarioForm({
                                             <Ficha
                                                 key={s.id}
                                                 title={s.nombre}
-                                                hint="Rol y región se asignan abajo, después de guardar."
+                                                hint={
+                                                    usuario?.sistemas.includes(
+                                                        s.id,
+                                                    )
+                                                        ? undefined
+                                                        : 'Rol y región se asignan abajo, después de guardar.'
+                                                }
                                                 checked={form.data.sistemas.includes(
                                                     s.id,
                                                 )}

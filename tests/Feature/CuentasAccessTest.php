@@ -1,0 +1,148 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Region;
+use App\Models\Role;
+use App\Models\State;
+use App\Models\Syndicate;
+use App\Models\User;
+use App\Support\CuentasSignature;
+use Database\Seeders\PermissionSeeder;
+use Database\Seeders\RolePermissionSeeder;
+use Database\Seeders\RoleSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
+use Tests\TestCase;
+
+/** Cuentas cambia rol, región y área de una persona en un gastos, con los permisos que su admin tiene aquí. */
+class CuentasAccessTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const ENV = [
+        'CUENTAS_URL' => 'https://cuentas.test',
+        'CUENTAS_WEBHOOK_SECRET' => 'secreto-aviso',
+    ];
+
+    private User $admin;
+
+    private User $person;
+
+    protected function setUp(): void
+    {
+        foreach (self::ENV as $k => $v) {
+            putenv("{$k}={$v}");
+            $_ENV[$k] = $_SERVER[$k] = $v;
+        }
+        parent::setUp();
+        $this->seed([RoleSeeder::class, PermissionSeeder::class, RolePermissionSeeder::class]);
+
+        $this->admin = $this->userWithRole('super_admin');
+        $this->person = $this->userWithRole(null);
+    }
+
+    protected function tearDown(): void
+    {
+        foreach (array_keys(self::ENV) as $k) {
+            putenv($k);
+            unset($_ENV[$k], $_SERVER[$k]);
+        }
+        parent::tearDown();
+    }
+
+    public function test_reads_current_access_and_catalogs(): void
+    {
+        $this->signed('GET', $this->person)
+            ->assertOk()
+            ->assertJsonPath('persona.role_id', null)
+            ->assertJsonPath('syndicates', null)
+            ->assertJsonFragment(['name' => 'Asesor']);
+    }
+
+    public function test_sets_role_region_and_state_and_only_those(): void
+    {
+        $region = Region::create(['name' => 'Norte', 'code' => 'N']);
+        $state = State::create(['name' => 'Sonora', 'code' => 'SON', 'region_id' => $region->id]);
+        $this->person->forceFill(['phone' => '5551234567'])->save();
+
+        $this->signed('PUT', $this->person, ['role_id' => $this->role('asesor'), 'region_id' => $region->id, 'state_id' => $state->id])
+            ->assertOk()
+            ->assertJsonPath('persona.role_id', $this->role('asesor'));
+
+        $this->person->refresh();
+        $this->assertSame([$this->role('asesor'), $region->id, $state->id], [$this->person->role_id, $this->person->region_id, $this->person->state_id]);
+        $this->assertSame('5551234567', $this->person->phone);
+    }
+
+    public function test_syndicates_only_where_the_brand_has_them(): void
+    {
+        config(['brand.key' => 'conasim']);
+        $syndicate = Syndicate::create(['name' => 'Sindicato Demo', 'is_active' => true]);
+
+        $this->signed('PUT', $this->person, ['role_id' => $this->role('asesor'), 'syndicate_ids' => [$syndicate->id]])
+            ->assertOk()
+            ->assertJsonPath('persona.syndicate_ids', [$syndicate->id])
+            ->assertJsonPath('syndicates.0.name', 'Sindicato Demo');
+    }
+
+    public function test_uses_the_actors_own_permissions_here(): void
+    {
+        $secretary = $this->userWithRole('secretario_general');
+        $plain = $this->userWithRole('asesor');
+
+        // Sin permiso de administrar usuarios aquí, no ve ni cambia nada.
+        $this->signed('GET', $this->person, actor: $plain)->assertForbidden();
+        // Puede administrar, pero no dar acceso total.
+        $this->signed('PUT', $this->person, ['role_id' => $this->role('super_admin')], $secretary)->assertUnprocessable();
+        // Nadie cambia su propio rol.
+        $this->signed('PUT', $this->admin, ['role_id' => $this->role('asesor')])->assertUnprocessable();
+        // Sin usuario aquí, nada.
+        $this->signed('GET', $this->person, actor: (new User)->forceFill(['cuentas_id' => (string) Str::uuid()]))->assertForbidden();
+    }
+
+    public function test_rejects_bad_or_reused_signatures(): void
+    {
+        $url = '/cuentas/acceso/'.$this->person->cuentas_id;
+        $body = json_encode(['role_id' => $this->role('asesor')]);
+
+        $wrong = CuentasSignature::headers('otro-secreto', 'PUT', $url, $this->admin->cuentas_id, $body);
+        $this->call('PUT', $url, [], [], [], $this->server($wrong), $body)->assertUnauthorized();
+
+        // Una firma de lectura no sirve para escribir.
+        $read = CuentasSignature::headers('secreto-aviso', 'GET', $url, $this->admin->cuentas_id);
+        $this->call('PUT', $url, [], [], [], $this->server($read), $body)->assertUnauthorized();
+
+        $this->assertNull($this->person->fresh()->role_id);
+    }
+
+    private function signed(string $method, User $target, array $data = [], ?User $actor = null): TestResponse
+    {
+        $url = '/cuentas/acceso/'.$target->cuentas_id;
+        $body = $method === 'GET' ? '' : json_encode($data);
+        $headers = CuentasSignature::headers('secreto-aviso', $method, $url, ($actor ?? $this->admin)->cuentas_id, $body);
+
+        return $this->call($method, $url, [], [], [], $this->server($headers), $body);
+    }
+
+    /** @param  array<string, string>  $headers */
+    private function server(array $headers): array
+    {
+        return collect($headers)->mapWithKeys(fn ($v, $k) => ['HTTP_'.strtoupper(str_replace('-', '_', $k)) => $v])
+            ->merge(['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'])->all();
+    }
+
+    private function role(string $slug): int
+    {
+        return Role::where('slug', $slug)->value('id');
+    }
+
+    private function userWithRole(?string $slug): User
+    {
+        return User::factory()->create([
+            'cuentas_id' => (string) Str::uuid(),
+            'role_id' => $slug === null ? null : $this->role($slug),
+        ]);
+    }
+}

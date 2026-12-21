@@ -7,6 +7,7 @@ use App\Cuentas\Models\Account;
 use App\Cuentas\Models\Client;
 use App\Cuentas\Notifications\EmailChanged;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -71,9 +72,64 @@ class AccountController
         return to_route('cuentas.usuarios.index')->with('status', "Se dio de alta a {$account->name} y se le mandó el correo para crear su contraseña.");
     }
 
-    public function edit(Account $account): Response
+    public function edit(Request $request, Account $account): Response
     {
-        return Inertia::render('cuentas/usuarios/form', ['usuario' => $this->present($account), 'sistemas' => $this->systems()]);
+        return Inertia::render('cuentas/usuarios/form', [
+            'usuario' => $this->present($account),
+            'sistemas' => $this->systems(),
+            // ponytail: una llamada por sistema, en serie (son dos); Http::pool si llegan a ser más.
+            'accesos' => $account->systems()->whereNotNull('webhook_secret')->orderBy('name')->get()
+                ->map(fn (Client $client) => ['sistema' => ['id' => $client->id, 'nombre' => $client->name], ...$this->readAccess($client, $request->user(), $account)])
+                ->values(),
+        ]);
+    }
+
+    /** Guarda en un gastos el rol, la región, el área y los sindicatos; el gastos valida con los permisos de quien actúa. */
+    public function updateAccess(Request $request, Account $account, Client $client): RedirectResponse
+    {
+        abort_unless($account->systems()->whereKey($client->id)->exists(), 404);
+        $bag = $request->header('X-Inertia-Error-Bag', 'default');
+        $data = $request->only(['role_id', 'region_id', 'state_id', 'department_id', 'syndicate_ids']);
+
+        try {
+            $response = $client->access($request->user(), $account, 'PUT', $data);
+        } catch (ConnectionException) {
+            return back()->withErrors(['acceso' => "{$client->name} no responde; intenta en un momento."], $bag);
+        }
+
+        if ($response->status() === 422) {
+            return back()->withErrors(collect($response->json('errors', []))->map(fn ($m) => $m[0] ?? '')->all(), $bag);
+        }
+        if (! $response->successful()) {
+            return back()->withErrors(['acceso' => $this->accessError($response->status(), $client)], $bag);
+        }
+
+        $this->log($request, $account, 'acceso', ['sistema' => $client->id, 'cambios' => $data]);
+
+        return back()->with('status', "Se guardó el acceso de {$account->name} en {$client->name}.");
+    }
+
+    /** @return array{datos: mixed, error: ?string} */
+    private function readAccess(Client $client, Account $actor, Account $person): array
+    {
+        try {
+            $response = $client->access($actor, $person);
+        } catch (ConnectionException) {
+            return ['datos' => null, 'error' => "{$client->name} no responde; recarga en un momento."];
+        }
+
+        return $response->successful()
+            ? ['datos' => $response->json(), 'error' => null]
+            : ['datos' => null, 'error' => $this->accessError($response->status(), $client)];
+    }
+
+    private function accessError(int $status, Client $client): string
+    {
+        return match ($status) {
+            404 => "Aún no llega a {$client->name}. Recarga en un momento.",
+            403 => "En {$client->name} tu usuario no tiene permiso de administrar usuarios.",
+            default => "{$client->name} no pudo responder ({$status}).",
+        };
     }
 
     public function update(Request $request, Account $account): RedirectResponse

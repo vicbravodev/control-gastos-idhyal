@@ -136,6 +136,10 @@ No manda correos: cada gastos recibe a la persona sin rol, para asignárselo ant
 invitaciones se mandan desde **Usuarios** (todos los sin invitar, por sistema o por selección) y salen por
 la cola: Horizon de cuentas debe estar arriba. El enlace vence en 24 horas; quien no alcance, se le reenvía.
 
+En la ficha de cada persona, cuentas muestra y guarda su rol, región, estado, área y sindicatos en cada
+gastos (`/cuentas/acceso`, firmado con `CUENTAS_WEBHOOK_SECRET`). El gastos aplica los permisos que el admin
+de cuentas tiene ahí, así que ese admin necesita su propio rol en cada gastos (`gastos:asignar-rol`).
+
 ### Encender cuentas en cada gastos
 
 En el Environment de IDHYAL y de CONASIM, además de lo de arriba:

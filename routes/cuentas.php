@@ -36,4 +36,5 @@ Route::middleware(['auth', EnsureAdmin::class])->whereNumber('account')->prefix(
     Route::post('{account}/baja', [AccountController::class, 'deactivate'])->name('deactivate');
     Route::post('{account}/alta', [AccountController::class, 'reactivate'])->name('reactivate');
     Route::post('{account}/invitacion', [AccountController::class, 'invite'])->name('invite');
+    Route::put('{account}/acceso/{client}', [AccountController::class, 'updateAccess'])->name('access');
 });

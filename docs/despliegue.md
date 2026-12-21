@@ -209,14 +209,14 @@ docker run --rm -p 8096:8080 -e APP_KEY=base64:$(openssl rand -base64 32) -e APP
   -e QUEUE_CONNECTION=sync control-gastos
 ```
 
-## Informes CONASIM (informes.conasim.com)
+## Informes CONASIM (informe.conasim.com)
 
 Repo aparte (`vicbravodev/informes-conasim`, su propio Dockerfile). Entra con cuentas y le da sus empresas a gastos CONASIM.
 
 En cuentas, una vez:
 
 ```
-php artisan cuentas:sistema "Informes CONASIM" https://informes.conasim.com notificaciones@conasim.com --sin-acceso
+php artisan cuentas:sistema "Informes CONASIM" https://informe.conasim.com notificaciones@conasim.com --sin-acceso
 ```
 
 `--sin-acceso`: rol, regiones, estados y empresas se asignan en Informes; la ficha de cuentas solo enlaza allá,
@@ -242,7 +242,7 @@ como asesor sin empresas. Las bajas se hacen en cuentas: Informes da de baja aun
 Environment de gastos CONASIM, además de lo de cuentas:
 
 ```
-INFORMES_URL=https://informes.conasim.com
+INFORMES_URL=https://informe.conasim.com
 INFORMES_SECRET=...            # el mismo que GASTOS_SECRET de Informes
 ```
 

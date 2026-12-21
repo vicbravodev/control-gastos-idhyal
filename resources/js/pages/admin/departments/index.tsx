@@ -126,7 +126,7 @@ export default function AdminDepartmentsIndex({
                                                 <span
                                                     className={
                                                         d.is_active
-                                                            ? 'text-emerald-700'
+                                                            ? 'text-success-fg'
                                                             : 'text-muted-foreground'
                                                     }
                                                 >

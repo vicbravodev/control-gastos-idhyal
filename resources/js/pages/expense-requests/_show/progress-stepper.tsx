@@ -12,6 +12,7 @@ import {
     CollapsibleContent,
     CollapsibleTrigger,
 } from '@/components/ui/collapsible';
+import { formatDate } from '@/lib/dates';
 import { formatCentsMx } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import type { ApprovalProgress, ApprovalRow } from '@/types';
@@ -137,7 +138,7 @@ function resolvePhases({
             label: 'Pago',
             status: paymentStatus(),
             summary: payment
-                ? `${formatCentsMx(payment.amount_cents)} — ${payment.payment_method === 'transfer' ? 'Transferencia' : 'Efectivo'} (${payment.paid_on})`
+                ? `${formatCentsMx(payment.amount_cents)} — ${payment.payment_method === 'transfer' ? 'Transferencia' : 'Efectivo'} (${formatDate(payment.paid_on)})`
                 : requestStatus === 'pending_payment'
                   ? 'Pendiente de registrar'
                   : 'Pendiente',
@@ -154,7 +155,9 @@ function resolvePhases({
                             : 'Efectivo'}
                     </dd>
                     <dt className="text-muted-foreground">Fecha</dt>
-                    <dd className="text-right">{payment.paid_on}</dd>
+                    <dd className="text-right">
+                        {formatDate(payment.paid_on)}
+                    </dd>
                     {payment.transfer_reference && (
                         <>
                             <dt className="text-muted-foreground">
@@ -295,18 +298,16 @@ function resolvePhases({
 }
 
 const statusIcon: Record<PhaseStatus, React.ReactNode> = {
-    completed: (
-        <CheckCircle2 className="size-5 text-emerald-600 dark:text-emerald-400" />
-    ),
-    active: <CircleDot className="size-5 text-amber-600 dark:text-amber-400" />,
-    failed: <XCircle className="size-5 text-red-600 dark:text-red-400" />,
+    completed: <CheckCircle2 className="size-5 text-success" />,
+    active: <CircleDot className="size-5 text-warning" />,
+    failed: <XCircle className="size-5 text-destructive" />,
     pending: <Circle className="size-5 text-muted-foreground/40" />,
 };
 
 const lineColor: Record<PhaseStatus, string> = {
-    completed: 'bg-emerald-300 dark:bg-emerald-700',
-    active: 'bg-amber-300 dark:bg-amber-700',
-    failed: 'bg-red-300 dark:bg-red-700',
+    completed: 'bg-success/50',
+    active: 'bg-warning/50',
+    failed: 'bg-destructive/50',
     pending: 'bg-muted',
 };
 

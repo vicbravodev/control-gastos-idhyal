@@ -11,6 +11,7 @@ import ExpenseConceptController from '@/actions/App/Http/Controllers/ExpenseConc
 import ExpenseReportController from '@/actions/App/Http/Controllers/ExpenseRequests/ExpenseReportController';
 import ExpenseRequestController from '@/actions/App/Http/Controllers/ExpenseRequests/ExpenseRequestController';
 import ExpenseAnalyticsController from '@/actions/App/Http/Controllers/Reports/ExpenseAnalyticsController';
+import ClientController from '@/actions/App/Http/Controllers/Sales/ClientController';
 import CompanyController from '@/actions/App/Http/Controllers/Syndicates/CompanyController';
 import SyndicateReceiptController from '@/actions/App/Http/Controllers/Syndicates/SyndicateReceiptController';
 import { dashboard } from '@/routes';
@@ -23,6 +24,7 @@ export type Section = {
         | 'pendientes'
         | 'solicitudes'
         | 'recibos'
+        | 'ventas'
         | 'presupuestos'
         | 'reportes'
         | 'admin';
@@ -39,6 +41,7 @@ const OWNED: [Section['id'], string[]][] = [
     ['admin', ['/expense-requests/expense-reports/tolerance']],
     ['solicitudes', ['/expense-requests']],
     ['recibos', ['/syndicate-receipts', '/companies']],
+    ['ventas', ['/ventas']],
     ['presupuestos', ['/budgets']],
     ['reportes', ['/reports', '/admin/reports']],
     ['admin', ['/admin', '/expense-concepts', '/approval-policies']],
@@ -153,6 +156,14 @@ export function useNavigation() {
                 },
                 { label: 'Empresas', href: CompanyController.index.url() },
             ],
+        });
+    }
+
+    if (page.props.brand.modules.sales && has('sales.view')) {
+        sections.push({
+            id: 'ventas',
+            label: 'Ventas',
+            href: ClientController.index.url(),
         });
     }
 

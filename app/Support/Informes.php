@@ -14,7 +14,7 @@ class Informes
 {
     public static function enabled(): bool
     {
-        return Brand::module('receipts') && filled(config('services.informes.url')) && filled(config('services.informes.secret'));
+        return (Brand::module('receipts') || Brand::module('sales')) && filled(config('services.informes.url')) && filled(config('services.informes.secret'));
     }
 
     /**
@@ -36,6 +36,18 @@ class Informes
         }
 
         return self::get('gastos/empresas', $user->cuentas_id);
+    }
+
+    /**
+     * Todas las empresas activas de informes, sin filtrar por persona: el catálogo de clientes de ventas.
+     *
+     * @return list<array{id: int, name: string, branch: ?string, syndicate_id: int}>
+     *
+     * @throws InformesException
+     */
+    public static function allCompanies(): array
+    {
+        return self::get('gastos/empresas/todas', '');
     }
 
     /** @return list<array{id: int, name: string, is_active: bool}> */

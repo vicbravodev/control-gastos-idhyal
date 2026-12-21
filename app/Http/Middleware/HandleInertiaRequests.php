@@ -106,7 +106,7 @@ class HandleInertiaRequests extends Middleware
                 'logo' => $first['logo'],
                 'logo_alt' => $first['logo_alt'],
                 'logos' => array_values(array_map(fn (array $b) => Arr::only($b, ['logo', 'logo_alt']), $brands)),
-                'modules' => ['syndicates' => false, 'receipts' => false],
+                'modules' => ['syndicates' => false, 'receipts' => false, 'sales' => false],
             ],
             'auth' => [
                 'user' => $account?->only(['uuid', 'name', 'email', 'is_admin']),

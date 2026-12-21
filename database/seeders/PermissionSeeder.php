@@ -85,6 +85,10 @@ class PermissionSeeder extends Seeder
                 'syndicate.view_all' => 'Ver y usar todos los sindicatos, no solo los asignados',
                 'syndicate_receipt.cancel' => 'Cancelar recibos sindicales',
             ],
+            'sales' => [
+                'sales.view' => 'Ver empresas cliente, servicios y facturas emitidas',
+                'sales.manage' => 'Registrar empresas cliente, servicios, facturas emitidas y su evidencia',
+            ],
             'system' => [
                 'system.bypass_all' => 'Bypass total de autorización (acceso completo)',
             ],
@@ -93,6 +97,11 @@ class PermissionSeeder extends Seeder
         // Sindicatos solo existen en marcas con ese módulo (config/brand.php).
         if (! Brand::module('syndicates')) {
             unset($catalog['syndicates']);
+        }
+
+        // Ventas (facturas que emite la empresa) solo donde está el módulo.
+        if (! Brand::module('sales')) {
+            unset($catalog['sales']);
         }
 
         return $catalog;

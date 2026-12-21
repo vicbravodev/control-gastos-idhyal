@@ -7,6 +7,8 @@ use App\Models\Department;
 use App\Models\ExpenseReport;
 use App\Models\ExpenseReportEvidence;
 use App\Models\ExpenseRequest;
+use App\Models\IssuedInvoice;
+use App\Models\IssuedInvoiceEvidence;
 use App\Models\Payment;
 use App\Models\Region;
 use App\Models\Role;
@@ -105,6 +107,8 @@ class AppServiceProvider extends ServiceProvider
             'expense_request' => ExpenseRequest::class,
             'expense_report' => ExpenseReport::class,
             'expense_report_evidence' => ExpenseReportEvidence::class,
+            'issued_invoice' => IssuedInvoice::class,
+            'issued_invoice_evidence' => IssuedInvoiceEvidence::class,
             'payment' => Payment::class,
             'settlement' => Settlement::class,
         ]);

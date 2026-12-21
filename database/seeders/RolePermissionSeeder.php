@@ -105,6 +105,8 @@ class RolePermissionSeeder extends Seeder
                 'admin.reminders.manage',
                 'syndicate.view_all',
                 'syndicate_receipt.cancel',
+                'sales.view',
+                'sales.manage',
             ],
             'coord_regional' => [
                 'expense_request.view_any',

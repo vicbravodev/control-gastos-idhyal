@@ -11,7 +11,11 @@ declare module '@inertiajs/core' {
                 logo_alt: string;
                 /** Solo en cuentas: los logos de todas las empresas. */
                 logos?: { logo: string; logo_alt: string }[];
-                modules: { syndicates: boolean; receipts: boolean };
+                modules: {
+                    syndicates: boolean;
+                    receipts: boolean;
+                    sales: boolean;
+                };
                 default_document_type: 'factura' | 'recibo';
                 receipt_photos: boolean;
                 requires_expense_evidence: boolean;

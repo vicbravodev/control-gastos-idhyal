@@ -3,9 +3,11 @@
 namespace App\Services\Inbox;
 
 use App\Enums\ApprovalInstanceStatus;
+use App\Enums\BudgetStatus;
 use App\Enums\ExpenseReportStatus;
 use App\Enums\ExpenseRequestStatus;
 use App\Enums\SettlementStatus;
+use App\Models\Budget;
 use App\Models\ExpenseReport;
 use App\Models\ExpenseRequest;
 use App\Models\Payment;
@@ -13,6 +15,7 @@ use App\Models\Settlement;
 use App\Models\User;
 use App\Services\Approvals\ApprovalTerritory;
 use App\Services\Approvals\ExpenseRequestApprovalService;
+use App\Services\Budgets\ExpenseRequestBudgetCheck;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 
@@ -33,7 +36,10 @@ class PendingInbox
         'fix' => ['Por corregir', 'Corregir comprobación', 'Corregir'],
     ];
 
-    public function __construct(private ExpenseRequestApprovalService $approvals) {}
+    public function __construct(
+        private ExpenseRequestApprovalService $approvals,
+        private ExpenseRequestBudgetCheck $budgetCheck,
+    ) {}
 
     /**
      * @return list<array<string, mixed>> Lo más viejo primero.
@@ -43,7 +49,12 @@ class PendingInbox
         $rows = [];
 
         foreach ($this->approvals->pendingFor($user) as $approval) {
-            $rows[] = $this->row('approve', $approval->expenseRequest, $approval->expenseRequest->requested_amount_cents, $approval->created_at);
+            $check = $this->budgetCheck->check($approval->expenseRequest);
+            $rows[] = $this->row('approve', $approval->expenseRequest, $approval->expenseRequest->requested_amount_cents, $approval->created_at) + [
+                'step' => $approval->step_order,
+                // Cuánto quedaría en el presupuesto si se aprueba. Solo informa.
+                'budget_after_cents' => $check ? $check['available_cents'] - $check['requested_cents'] : null,
+            ];
         }
 
         if ($user->can('viewAny', Payment::class)) {
@@ -137,6 +148,33 @@ class PendingInbox
     }
 
     /** Quién la tiene ahora: el aprobador del paso pendiente o contabilidad. */
+    /**
+     * El presupuesto vigente del territorio de quien aprueba, para la tarjeta del inicio.
+     *
+     * @return array{label: string, limit_cents: int, available_cents: int}|null
+     */
+    public function territoryBudgetFor(User $user): ?array
+    {
+        [$type, $id] = $user->state_id !== null ? ['state', $user->state_id] : ['region', $user->region_id];
+        if ($id === null) {
+            return null;
+        }
+
+        $budget = Budget::query()
+            ->where('status', BudgetStatus::Active)
+            ->where('budgetable_type', $type)
+            ->where('budgetable_id', $id)
+            ->whereDate('period_starts_on', '<=', today())
+            ->whereDate('period_ends_on', '>=', today())
+            ->first();
+
+        return $budget ? [
+            'label' => $budget->budgetableLabel(),
+            'limit_cents' => (int) $budget->amount_limit_cents,
+            'available_cents' => (int) $budget->amount_limit_cents - $budget->netCommittedCents(),
+        ] : null;
+    }
+
     private function holder(ExpenseRequest $r): string
     {
         $approval = $r->approvals->first();

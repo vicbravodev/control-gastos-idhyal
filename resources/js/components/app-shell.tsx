@@ -16,6 +16,7 @@ import NotificationInboxController from '@/actions/App/Http/Controllers/Notifica
 import AppLogoIcon from '@/components/app-logo-icon';
 import { activeLink, useNavigation } from '@/components/app-navigation';
 import type { NavLink } from '@/components/app-navigation';
+import { CommandSearch } from '@/components/command-search';
 import { NotificationHeaderWidget } from '@/components/notification-header-widget';
 import {
     DropdownMenu,
@@ -129,6 +130,7 @@ function DesktopBar({ nav }: { nav: ReturnType<typeof useNavigation> }) {
             </nav>
 
             <div className="flex items-center gap-2">
+                <CommandSearch variant="bar" />
                 <NotificationHeaderWidget />
                 <AccountMenu />
             </div>
@@ -255,6 +257,7 @@ function MobileTopBar({ title }: { title: string }) {
             <span className="flex-1 truncate text-[15px] font-semibold">
                 {title || brand.name}
             </span>
+            <CommandSearch variant="icon" />
         </header>
     );
 }

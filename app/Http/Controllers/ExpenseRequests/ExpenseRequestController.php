@@ -43,6 +43,7 @@ use App\Services\ExpenseRequests\ExpenseRequestSettlementLiquidationReceiptPdf;
 use App\Services\ExpenseRequests\ExpenseRequestSubmissionAttachmentWriter;
 use App\Services\ExpenseRequests\ExpenseRequestSubmissionReceiptPdf;
 use App\Services\Sat\ExpenseReportFiscalWarnings;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -99,6 +100,37 @@ class ExpenseRequestController extends Controller
                     ->orderBy('name')
                     ->get(['id', 'name', 'region_id'])
                 : [],
+        ]);
+    }
+
+    /** Buscador de la barra (⌘K): folio, persona o concepto, con lo que la persona puede ver en Solicitudes. */
+    public function search(Request $request): JsonResponse
+    {
+        $this->authorize('viewAny', ExpenseRequest::class);
+
+        /** @var User $user */
+        $user = $request->user();
+        $filters = ExpenseRequestList::filters($request);
+
+        if (mb_strlen($filters['search']) < 2) {
+            return response()->json(['data' => []]);
+        }
+
+        return response()->json([
+            'data' => ExpenseRequestList::base($user, $filters)
+                ->with(['expenseConcept', 'user'])
+                ->latest()
+                ->orderByDesc('id')
+                ->limit(8)
+                ->get()
+                ->map(fn (ExpenseRequest $r): array => [
+                    'id' => $r->id,
+                    'folio' => $r->folio,
+                    'status' => $r->status->value,
+                    'requested_amount_cents' => $r->requested_amount_cents,
+                    'concept_label' => $r->conceptLabel(),
+                    'requester_name' => $r->user?->name,
+                ]),
         ]);
     }
 

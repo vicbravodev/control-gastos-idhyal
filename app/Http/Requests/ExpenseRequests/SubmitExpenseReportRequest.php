@@ -4,6 +4,7 @@ namespace App\Http\Requests\ExpenseRequests;
 
 use App\Enums\ExpenseReportDocumentType;
 use App\Models\ExpenseRequest;
+use App\Support\Brand;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -30,7 +31,8 @@ class SubmitExpenseReportRequest extends FormRequest
             // para recibos sigue siendo obligatorio.
             'reported_amount_cents' => [$isFactura ? 'nullable' : 'required', 'integer', 'min:0'],
             'document_type' => ['required', Rule::enum(ExpenseReportDocumentType::class)],
-            'pdf' => ['required', 'file', 'mimes:pdf', 'max:10240'],
+            // Factura: siempre PDF. Recibo: PDF, o foto donde la empresa lo permite.
+            'pdf' => ['required', 'file', 'mimes:'.(! $isFactura && Brand::current()['receipt_photos'] ? 'pdf,jpg,jpeg,png' : 'pdf'), 'max:10240'],
             'xml' => [$isFactura ? 'required' : 'nullable', 'file', 'mimes:xml', 'max:10240'],
             'label' => ['nullable', 'string', 'max:64'],
         ];
@@ -43,6 +45,7 @@ class SubmitExpenseReportRequest extends FormRequest
     {
         return [
             'pdf.required' => __('Debes adjuntar el PDF de la comprobación.'),
+            'pdf.mimes' => __('El comprobante debe ser PDF'.(Brand::current()['receipt_photos'] && $this->documentType() !== ExpenseReportDocumentType::Factura ? ', JPG o PNG.' : '.')),
             'xml.required' => __('Debes adjuntar el XML del CFDI cuando la comprobación es una factura.'),
             'document_type.required' => __('Selecciona el tipo de documento.'),
         ];

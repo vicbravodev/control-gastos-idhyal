@@ -230,10 +230,25 @@ export default function ReimbursementCreate({
                                     <div className="grid content-start gap-2">
                                         <FileDrop
                                             id="pdf"
-                                            accept=".pdf,application/pdf"
+                                            accept={
+                                                !isFactura &&
+                                                brand.receipt_photos
+                                                    ? '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png'
+                                                    : '.pdf,application/pdf'
+                                            }
                                             required
-                                            title="PDF"
-                                            hint="Obligatorio."
+                                            title={
+                                                !isFactura &&
+                                                brand.receipt_photos
+                                                    ? 'PDF o foto'
+                                                    : 'PDF'
+                                            }
+                                            hint={
+                                                !isFactura &&
+                                                brand.receipt_photos
+                                                    ? 'Obligatorio. PDF, JPG o PNG.'
+                                                    : 'Obligatorio.'
+                                            }
                                             onFiles={(f) =>
                                                 setData('pdf', f[0] ?? null)
                                             }

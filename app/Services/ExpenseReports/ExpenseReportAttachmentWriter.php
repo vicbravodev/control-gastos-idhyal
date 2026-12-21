@@ -88,7 +88,7 @@ final class ExpenseReportAttachmentWriter
         $name = strtolower((string) $attachment->original_filename);
 
         return match ($kind) {
-            'pdf' => str_contains($mime, 'pdf') || str_ends_with($name, '.pdf'),
+            'pdf' => str_contains($mime, 'pdf') || str_starts_with($mime, 'image/') || preg_match('/\.(pdf|jpe?g|png)$/', $name) === 1,
             'xml' => str_contains($mime, 'xml') || str_ends_with($name, '.xml'),
             default => false,
         };

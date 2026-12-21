@@ -15,6 +15,8 @@ return [
             'validates_cfdi_receiver_rfc' => true,
             // Con qué tipo de comprobante arranca el formulario: aquí casi todo es factura.
             'default_document_type' => 'factura',
+            // Si un recibo o nota puede comprobarse con una foto (JPG o PNG) además de PDF.
+            'receipt_photos' => false,
             // Consulta cada factura en el SAT y cruza al emisor con la lista 69-B (deduce gastos).
             'verifies_cfdi_with_sat' => true,
         ],
@@ -28,6 +30,7 @@ return [
             'validates_cfdi_receiver_rfc' => false,
             // Sin RFC no se deduce: lo común es comprobar con recibos o notas, no con CFDI.
             'default_document_type' => 'recibo',
+            'receipt_photos' => true,
             // Sin RFC propio: casi todo se comprueba con recibos y nada se deduce.
             'verifies_cfdi_with_sat' => false,
         ],

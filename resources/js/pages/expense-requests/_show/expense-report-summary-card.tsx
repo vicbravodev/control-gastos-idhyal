@@ -175,7 +175,9 @@ export default function ExpenseReportSummaryCard({
                             )}
                         >
                             <Download />
-                            PDF
+                            {report.document_type === 'factura'
+                                ? 'PDF'
+                                : 'Comprobante'}
                         </a>
                     </Button>
                 ) : null}
@@ -183,7 +185,7 @@ export default function ExpenseReportSummaryCard({
                     <span className="rounded-sm bg-danger-soft px-2 py-1 font-medium text-danger-ink">
                         {report.document_type === 'factura'
                             ? 'Falta el PDF o el XML'
-                            : 'Falta el PDF'}
+                            : 'Falta el comprobante'}
                     </span>
                 ) : null}
                 {cfdi ? (

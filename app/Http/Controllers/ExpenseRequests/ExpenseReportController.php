@@ -23,49 +23,13 @@ use Inertia\Response;
 
 class ExpenseReportController extends Controller
 {
-    public function pendingReview(Request $request): Response
+    /** Cuánto puede pasarse lo comprobado de lo aprobado sin volver a la cadena. Lo edita contabilidad. */
+    public function tolerance(Request $request): Response
     {
-        $this->authorize('viewAny', ExpenseReport::class);
+        abort_unless($request->user()->hasPermission('expense_request.review_accounting'), 403);
 
-        $reports = ExpenseReport::query()
-            ->where('status', ExpenseReportStatus::AccountingReview)
-            ->whereHas('expenseRequest', function ($q): void {
-                $q->where('status', ExpenseRequestStatus::ExpenseReportInReview);
-            })
-            ->with(['expenseRequest.user', 'expenseRequest.expenseConcept'])
-            ->when($request->query('search'), function ($q, $search): void {
-                $q->whereHas('expenseRequest', function ($sub) use ($search): void {
-                    $sub->where('folio', 'like', "%{$search}%")
-                        ->orWhereHas('user', fn ($u) => $u->where('name', 'like', "%{$search}%"));
-                });
-            })
-            ->orderByDesc('submitted_at')
-            ->paginate(15)
-            ->through(fn (ExpenseReport $r) => [
-                'id' => $r->id,
-                'reported_amount_cents' => $r->reported_amount_cents,
-                'submitted_at' => $r->submitted_at?->toIso8601String(),
-                'label' => $r->label,
-                'expense_request' => [
-                    'id' => $r->expenseRequest->id,
-                    'folio' => $r->expenseRequest->folio,
-                    'concept_label' => $r->expenseRequest->conceptLabel(),
-                    'approved_amount_cents' => $r->expenseRequest->approved_amount_cents,
-                    'created_at' => $r->expenseRequest->created_at?->toIso8601String(),
-                    'user' => [
-                        'id' => $r->expenseRequest->user->id,
-                        'name' => $r->expenseRequest->user->name,
-                    ],
-                ],
-            ]);
-
-        return Inertia::render('expense-requests/expense-reports/pending-review', [
-            'expenseReports' => $reports,
+        return Inertia::render('admin/tolerance', [
             'overCapTolerancePercent' => AppSetting::overCapTolerancePercent(),
-            'canEditTolerance' => $request->user()->hasPermission('expense_request.review_accounting'),
-            'filters' => [
-                'search' => $request->query('search', ''),
-            ],
         ]);
     }
 

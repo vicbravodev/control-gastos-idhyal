@@ -17,38 +17,7 @@ use Inertia\Response;
 
 class ExpenseRequestApprovalController extends Controller
 {
-    public function pending(Request $request, ExpenseRequestApprovalService $approvalService): Response
-    {
-        $user = $request->user();
-        $items = [];
 
-        foreach ($approvalService->pendingFor($user) as $approval) {
-            $expense = $approval->expenseRequest;
-            $items[] = [
-                'approval_id' => $approval->id,
-                'expense_request_id' => $expense->id,
-                'folio' => $expense->folio,
-                'concept_label' => $expense->conceptLabel(),
-                'requested_amount_cents' => $expense->requested_amount_cents,
-                'requester_name' => $expense->user->name,
-                'step_order' => $approval->step_order,
-                'approver_label' => $this->approverLabel($approval),
-            ];
-        }
-
-        return Inertia::render('expense-requests/approvals/pending', [
-            'items' => $items,
-        ]);
-    }
-
-    private function approverLabel(ExpenseRequestApproval $approval): string
-    {
-        $entity = $approval->approver;
-        $type = $approval->approver_type->label();
-        $name = $entity?->name ?? $entity?->display_name ?? '—';
-
-        return sprintf('%s: %s', $type, $name);
-    }
 
     public function approve(
         ApproveExpenseRequestApprovalRequest $request,

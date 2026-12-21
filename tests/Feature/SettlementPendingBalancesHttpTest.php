@@ -55,57 +55,35 @@ class SettlementPendingBalancesHttpTest extends TestCase
             ->assertRedirect(route('login'));
     }
 
-    public function test_user_without_oversight_forbidden_from_pending_balances_tray(): void
+    public function test_user_without_oversight_sees_no_balances_to_settle(): void
     {
         $this->seedRoles();
-        $user = User::factory()->forRole('asesor')->create();
+        $this->makeSettlementPendingTrayRequest(SettlementStatus::PendingUserReturn);
 
-        $this->actingAs($user)
-            ->get(route('expense-requests.settlements.pending-balances'))
-            ->assertForbidden();
+        $this->assertSame([], $this->pendingIds(User::factory()->forRole('asesor')->create(), 'settle'));
     }
 
-    public function test_contabilidad_can_view_pending_balances_tray(): void
+    public function test_contabilidad_sees_balances_to_settle(): void
     {
         $this->seedRoles();
         $expenseRequest = $this->makeSettlementPendingTrayRequest(SettlementStatus::PendingUserReturn);
-        $accounting = User::factory()->forRole('contabilidad')->create();
 
-        $this->actingAs($accounting)
-            ->get(route('expense-requests.settlements.pending-balances'))
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->component('expense-requests/settlements/pending-balances')
-                ->has('expenseRequests.data', 1)
-                ->has('filters')
-                ->where('expenseRequests.data.0.id', $expenseRequest->id)
-                ->where('expenseRequests.data.0.settlement.status', SettlementStatus::PendingUserReturn->value));
+        $this->assertSame([$expenseRequest->id], $this->pendingIds(User::factory()->forRole('contabilidad')->create(), 'settle'));
     }
 
-    public function test_coord_regional_with_oversight_can_view_pending_balances_tray(): void
+    public function test_coord_regional_with_oversight_sees_balances_to_settle(): void
     {
         $this->seedRoles();
         $expenseRequest = $this->makeSettlementPendingTrayRequest(SettlementStatus::PendingCompanyPayment);
-        $coord = User::factory()->forRole('coord_regional')->create();
 
-        $this->actingAs($coord)
-            ->get(route('expense-requests.settlements.pending-balances'))
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->has('expenseRequests.data', 1)
-                ->where('expenseRequests.data.0.id', $expenseRequest->id));
+        $this->assertSame([$expenseRequest->id], $this->pendingIds(User::factory()->forRole('coord_regional')->create(), 'settle'));
     }
 
-    public function test_tray_excludes_settled_balances_still_awaiting_request_close(): void
+    public function test_settled_balances_still_awaiting_close_are_not_pending(): void
     {
         $this->seedRoles();
         $this->makeSettlementPendingTrayRequest(SettlementStatus::Settled);
-        $accounting = User::factory()->forRole('contabilidad')->create();
 
-        $this->actingAs($accounting)
-            ->get(route('expense-requests.settlements.pending-balances'))
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->has('expenseRequests.data', 0));
+        $this->assertSame([], $this->pendingIds(User::factory()->forRole('contabilidad')->create(), 'settle'));
     }
 }

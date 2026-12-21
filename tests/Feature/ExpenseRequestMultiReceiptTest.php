@@ -336,13 +336,7 @@ class ExpenseRequestMultiReceiptTest extends TestCase
             fn ($n) => $n->expenseRequest->id === $expenseRequest->id,
         );
 
-        $this->actingAs($accounting)
-            ->get(route('expense-requests.approvals.pending'))
-            ->assertOk()
-            ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('expense-requests/approvals/pending')
-                ->has('items', 1)
-                ->where('items.0.expense_request_id', $expenseRequest->id));
+        $this->assertSame([$expenseRequest->id], $this->pendingIds($accounting, 'approve'));
     }
 
     public function test_uploads_stay_with_requester_until_finished(): void
@@ -355,9 +349,7 @@ class ExpenseRequestMultiReceiptTest extends TestCase
 
         $this->assertSame(ExpenseReportStatus::Submitted, $hotel->status);
         $this->assertSame(ExpenseRequestStatus::AwaitingExpenseReport, $expenseRequest->fresh()->status);
-        $this->actingAs($accounting)
-            ->get(route('expense-requests.expense-reports.pending-review'))
-            ->assertInertia(fn (AssertableInertia $page) => $page->has('expenseReports.data', 0));
+        $this->assertSame([], $this->pendingIds($accounting, 'review'));
         Notification::assertNothingSentTo($accounting);
 
         $this->finishReporting($requester, $expenseRequest);

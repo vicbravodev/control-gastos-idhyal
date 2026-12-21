@@ -170,6 +170,21 @@ class ExpenseRequestHttpTest extends TestCase
         $this->assertSame(['Coordinador regional', 'Contabilidad'], collect($chain)->pluck('steps.0.label')->all());
     }
 
+    public function test_create_shows_budget_only_from_coordinator_up(): void
+    {
+        $this->seed([RoleSeeder::class, PermissionSeeder::class, RolePermissionSeeder::class]);
+
+        $this->actingAs(User::factory()->forRole('asesor')->create())
+            ->get(route('expense-requests.create'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->where('budgets', null));
+
+        $this->actingAs(User::factory()->forRole('coord_estatal')->create())
+            ->get(route('expense-requests.create'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->has('budgets'));
+    }
+
     public function test_guests_cannot_view_expense_request_index(): void
     {
         $this->get(route('expense-requests.index'))

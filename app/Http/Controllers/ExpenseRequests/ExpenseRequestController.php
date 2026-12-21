@@ -26,6 +26,7 @@ use App\Models\User;
 use App\Services\Approvals\Exceptions\InvalidApprovalStateException;
 use App\Services\Approvals\Exceptions\NoActiveApprovalPolicyException;
 use App\Services\Approvals\ApprovalPolicyResolver;
+use App\Services\Budgets\ExpenseRequestBudgetResolver;
 use App\Services\Approvals\ExpenseRequestApprovalService;
 use App\Services\Budgets\ExpenseRequestBudgetCheck;
 use App\Services\ExpenseReports\CreateReimbursement;
@@ -170,7 +171,40 @@ class ExpenseRequestController extends Controller
                 : [],
             'requiresStatePick' => $requiresStatePick,
             'approvalChain' => $this->approvalChainFor($user),
+            'budgets' => $this->budgetsFor($user, $requiresStatePick),
         ]);
+    }
+
+    /**
+     * Presupuesto que cubriría la solicitud, por estado elegido ('' = el de la persona).
+     * Solo de coordinador para arriba: el asesor no ve presupuestos.
+     *
+     * @return array<string, array{label: string, limit_cents: int, available_cents: int}|null>|null
+     */
+    private function budgetsFor(User $user, bool $requiresStatePick): ?array
+    {
+        if (! $user->hasPermission('expense_request.oversight') && ! $user->hasPermission('budget.view_any')) {
+            return null;
+        }
+
+        $stateIds = $requiresStatePick
+            ? State::query()->where('region_id', $user->region_id)->pluck('id')->all()
+            : [null];
+        $resolver = app(ExpenseRequestBudgetResolver::class);
+        $out = [];
+
+        foreach ($stateIds as $stateId) {
+            $draft = (new ExpenseRequest(['state_id' => $stateId]))->setRelation('user', $user);
+            $draft->created_at = now();
+            $budget = $resolver->resolve($draft);
+            $out[(string) $stateId] = $budget === null ? null : [
+                'label' => $budget->budgetableLabel(),
+                'limit_cents' => (int) $budget->amount_limit_cents,
+                'available_cents' => (int) $budget->amount_limit_cents - $budget->netCommittedCents(),
+            ];
+        }
+
+        return $out;
     }
 
     /**

@@ -19,19 +19,19 @@ type Props = {
 export default function Login({ status, canResetPassword }: Props) {
     return (
         <AuthLayout
-            title="Iniciar sesión"
-            description="Ingresa tu correo electrónico y contraseña para acceder"
+            title="Inicia sesión"
+            description="Entra con tu correo de trabajo y tu contraseña."
         >
             <Head title="Iniciar sesión" />
 
             <Form
                 {...store.form()}
                 resetOnSuccess={['password']}
-                className="flex flex-col gap-6"
+                className="flex flex-col gap-5"
             >
                 {({ processing, errors }) => (
                     <>
-                        <div className="grid gap-6">
+                        <div className="grid gap-5">
                             <div className="grid gap-2">
                                 <Label htmlFor="email">
                                     Correo electrónico
@@ -44,7 +44,8 @@ export default function Login({ status, canResetPassword }: Props) {
                                     autoFocus
                                     tabIndex={1}
                                     autoComplete="email"
-                                    placeholder="correo@ejemplo.com"
+                                    placeholder="nombre@empresa.com"
+                                    className="h-12"
                                 />
                                 <InputError message={errors.email} />
                             </div>
@@ -68,7 +69,8 @@ export default function Login({ status, canResetPassword }: Props) {
                                     required
                                     tabIndex={2}
                                     autoComplete="current-password"
-                                    placeholder="Contraseña"
+                                    placeholder="Tu contraseña"
+                                    className="h-12"
                                 />
                                 <InputError message={errors.password} />
                             </div>
@@ -79,12 +81,17 @@ export default function Login({ status, canResetPassword }: Props) {
                                     name="remember"
                                     tabIndex={3}
                                 />
-                                <Label htmlFor="remember">Recordarme</Label>
+                                <Label
+                                    htmlFor="remember"
+                                    className="font-normal"
+                                >
+                                    Recordarme en este equipo
+                                </Label>
                             </div>
 
                             <Button
                                 type="submit"
-                                className="mt-4 w-full"
+                                className="h-12 w-full"
                                 tabIndex={4}
                                 disabled={processing}
                                 data-test="login-button"
@@ -98,7 +105,7 @@ export default function Login({ status, canResetPassword }: Props) {
             </Form>
 
             {status && (
-                <div className="mb-4 text-center text-sm font-medium text-success-fg">
+                <div className="mt-4 rounded-sm bg-done-soft px-3 py-2 text-sm text-done-ink">
                     {status}
                 </div>
             )}

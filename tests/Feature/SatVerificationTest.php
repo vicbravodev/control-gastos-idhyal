@@ -311,7 +311,8 @@ class SatVerificationTest extends TestCase
             ."1,AAA010101AAA,\"EMPRESA FANTASMA, S.A. DE C.V.\",Definitivo,500-39-00\r\n"
             ."2,BBB010101BBB,OTRA EMPRESA,Presunto,500-39-01\r\n"
             ."3,CCC010101CCC,EMPRESA LIMPIA,Desvirtuado,500-39-02\r\n"
-            ."4,DDD010101DDD,ALGO RARO,Otra cosa,500-39-03\r\n",
+            ."4,DDD010101DDD,ALGO RARO,Otra cosa,500-39-03\r\n"
+            ."5,ÑAÑ140114GY4,EMPRESA CON EÑE,Definitivo,500-39-04\r\n",
             'Windows-1252',
             'UTF-8',
         );
@@ -319,7 +320,8 @@ class SatVerificationTest extends TestCase
 
         $this->artisan('sat:sync-69b')->assertSuccessful();
 
-        $this->assertSame(3, Sat69bTaxpayer::query()->count());
+        $this->assertSame(4, Sat69bTaxpayer::query()->count());
+        $this->assertSame(Sat69bSituacion::Definitivo, Sat69bTaxpayer::situationFor('ñañ140114gy4'));
         $this->assertSame(Sat69bSituacion::Definitivo, Sat69bTaxpayer::situationFor('aaa010101aaa'));
         $this->assertSame('EMPRESA FANTASMA, S.A. DE C.V.', Sat69bTaxpayer::query()->where('rfc', 'AAA010101AAA')->value('name'));
         $this->assertSame(Sat69bSituacion::Presunto, Sat69bTaxpayer::situationFor('BBB010101BBB'));

@@ -84,7 +84,8 @@ return [
 
         'list_69b_url' => env(
             'EXPENSE_REPORT_SAT_69B_URL',
-            'http://omawww.sat.gob.mx/cifras_sat/Documents/Listado_Completo_69-B.csv',
+            // Liga del portal de Datos Abiertos del SAT; la vieja de omawww.sat.gob.mx dejó de actualizarse.
+            'https://wu1agsprosta001.blob.core.windows.net/agsc-publicaciones/Datos_abiertos/Documents_AGAFF/Listado_completo_69-B.csv',
         ),
 
         // Si la descarga trae menos filas, se descarta para no vaciar la lista por un archivo roto.

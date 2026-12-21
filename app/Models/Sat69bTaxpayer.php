@@ -30,6 +30,6 @@ class Sat69bTaxpayer extends Model
             return null;
         }
 
-        return self::query()->where('rfc', strtoupper(trim($rfc)))->first()?->situation;
+        return self::query()->where('rfc', mb_strtoupper(trim($rfc)))->first()?->situation;
     }
 }

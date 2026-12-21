@@ -112,9 +112,9 @@ final class Sat69bListImporter
                 continue;
             }
 
-            $rfc = strtoupper($cells[$rfcColumn] ?? '');
+            $rfc = mb_strtoupper($cells[$rfcColumn] ?? '');
             $situation = Sat69bSituacion::fromSatText($cells[$situationColumn] ?? '');
-            if ($rfc === '' || strlen($rfc) > 13 || $situation === null) {
+            if ($rfc === '' || mb_strlen($rfc) > 13 || $situation === null) {
                 continue;
             }
 

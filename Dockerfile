@@ -4,7 +4,7 @@
 
 FROM serversideup/php:8.5-fpm-nginx AS base
 USER root
-RUN install-php-extensions intl gd bcmath pcntl
+RUN install-php-extensions intl gd bcmath pcntl zip
 USER www-data
 
 # --- Compilar dependencias y front -------------------------------------------

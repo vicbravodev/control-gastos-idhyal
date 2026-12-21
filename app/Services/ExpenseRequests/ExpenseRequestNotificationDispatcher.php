@@ -4,10 +4,12 @@ namespace App\Services\ExpenseRequests;
 
 use App\Enums\ApprovalPolicyDocumentType;
 use App\Enums\ExpenseRequestApprovalReason;
+use App\Models\ExpenseReport;
 use App\Models\ExpenseRequest;
 use App\Models\Payment;
 use App\Models\Settlement;
 use App\Models\User;
+use App\Notifications\ExpenseRequests\CfdiSatAlertNotification;
 use App\Notifications\ExpenseRequests\ExpenseReportApprovedNotification;
 use App\Notifications\ExpenseRequests\ExpenseReportRejectedNotification;
 use App\Notifications\ExpenseRequests\ExpenseReportSubmittedForReviewNotification;
@@ -167,6 +169,13 @@ final class ExpenseRequestNotificationDispatcher
 
         foreach ($reviewers as $reviewer) {
             $reviewer->notify(new ExpenseReportSubmittedForReviewNotification($expenseRequest));
+        }
+    }
+
+    public function notifyAccountingOnSatAlert(ExpenseRequest $expenseRequest, ExpenseReport $report, string $reason): void
+    {
+        foreach ($this->usersWithPermission('expense_report.review') as $reviewer) {
+            $reviewer->notify(new CfdiSatAlertNotification($expenseRequest, $report, $reason));
         }
     }
 

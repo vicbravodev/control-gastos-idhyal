@@ -57,6 +57,20 @@ final class CfdiComprobanteValidator
             throw new InvalidExpenseReportException(__('No se pudo leer el archivo XML.'));
         }
 
+        return $this->parseXml($xml);
+    }
+
+    /**
+     * Igual que parse(), pero desde el contenido ya leído (p. ej. el XML guardado de una comprobación).
+     *
+     * @throws InvalidExpenseReportException
+     */
+    public function parseXml(string $xml): CfdiComprobante
+    {
+        if ($xml === '') {
+            throw new InvalidExpenseReportException(__('No se pudo leer el archivo XML.'));
+        }
+
         $element = $this->parseRootElement($xml);
         $this->assertSatComprobante($element);
 
@@ -99,7 +113,16 @@ final class CfdiComprobanteValidator
             retenciones: $this->parseRetenciones($element),
             impuestosLocales: $this->parseImpuestosLocales($element),
             hasHidrocarburosComplement: $this->detectHidrocarburosComplement($element),
+            selloTail: $this->selloTail($element),
+            totalRaw: trim($totalAttr),
         );
+    }
+
+    private function selloTail(DOMElement $element): ?string
+    {
+        $sello = trim($element->getAttribute('Sello'));
+
+        return strlen($sello) >= 8 ? substr($sello, -8) : null;
     }
 
     /**

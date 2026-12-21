@@ -7,11 +7,7 @@ import StateController from '@/actions/App/Http/Controllers/Admin/StateControlle
 import ApprovalPolicyController from '@/actions/App/Http/Controllers/ApprovalPolicies/ApprovalPolicyController';
 import BudgetController from '@/actions/App/Http/Controllers/Budgets/BudgetController';
 import ExpenseConceptController from '@/actions/App/Http/Controllers/ExpenseConcepts/ExpenseConceptController';
-import ExpenseReportController from '@/actions/App/Http/Controllers/ExpenseRequests/ExpenseReportController';
-import ExpenseRequestApprovalController from '@/actions/App/Http/Controllers/ExpenseRequests/ExpenseRequestApprovalController';
 import ExpenseRequestController from '@/actions/App/Http/Controllers/ExpenseRequests/ExpenseRequestController';
-import ExpenseRequestPaymentController from '@/actions/App/Http/Controllers/ExpenseRequests/ExpenseRequestPaymentController';
-import ExpenseRequestSettlementController from '@/actions/App/Http/Controllers/ExpenseRequests/ExpenseRequestSettlementController';
 import ExpenseAnalyticsController from '@/actions/App/Http/Controllers/Reports/ExpenseAnalyticsController';
 import { dashboard } from '@/routes';
 
@@ -50,7 +46,6 @@ const nonEmpty = <T extends { links: unknown[] }>(groups: T[]) =>
 
 /**
  * Secciones de la barra superior según los permisos de la persona.
- * Las cuatro bandejas viven como pestañas de Pendientes hasta que llegue la bandeja única.
  */
 export function useNavigation() {
     const page = usePage();
@@ -58,38 +53,6 @@ export function useNavigation() {
     const permissions = page.props.auth.user?.permissions ?? [];
     const has = (...slugs: string[]) =>
         slugs.some((s) => permissions.includes(s));
-
-    const pendientesTabs: NavLink[] = [
-        { label: 'Inicio', href: dashboard().url },
-    ];
-
-    if (has('expense_request.approve', 'expense_request.reject')) {
-        pendientesTabs.push({
-            label: 'Por aprobar',
-            href: ExpenseRequestApprovalController.pending.url(),
-        });
-    }
-
-    if (has('expense_request.record_payment', 'payment.create')) {
-        pendientesTabs.push({
-            label: 'Por pagar',
-            href: ExpenseRequestPaymentController.pending.url(),
-        });
-    }
-
-    if (has('expense_report.review')) {
-        pendientesTabs.push({
-            label: 'Por revisar',
-            href: ExpenseReportController.pendingReview.url(),
-        });
-    }
-
-    if (has('expense_request.view_pending_balances')) {
-        pendientesTabs.push({
-            label: 'Por cuadrar',
-            href: ExpenseRequestSettlementController.pendingBalances.url(),
-        });
-    }
 
     const reportesTabs: NavLink[] = [];
 
@@ -151,7 +114,6 @@ export function useNavigation() {
             id: 'pendientes',
             label: 'Pendientes',
             href: dashboard().url,
-            tabs: pendientesTabs,
         },
         {
             id: 'solicitudes',

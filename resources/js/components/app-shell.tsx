@@ -85,7 +85,8 @@ export function AppShell({
 }
 
 function DesktopBar({ nav }: { nav: ReturnType<typeof useNavigation> }) {
-    const { brand } = usePage().props;
+    const { brand, inboxCount } = usePage().props;
+    const inbox = Number(inboxCount ?? 0);
 
     return (
         <header className="sticky top-0 z-40 hidden min-h-14 items-stretch gap-6 bg-brand-deep px-6 text-white lg:flex">
@@ -118,6 +119,11 @@ function DesktopBar({ nav }: { nav: ReturnType<typeof useNavigation> }) {
                         className="flex min-h-14 items-center gap-2 border-y-[3px] border-transparent px-3 font-medium text-white/80 hover:bg-white/5 hover:text-white aria-[current=page]:border-b-brand-accent aria-[current=page]:text-white"
                     >
                         {s.label}
+                        {s.id === 'pendientes' && inbox > 0 ? (
+                            <span className="grid h-5 min-w-5 place-items-center rounded-full bg-brand-accent px-1.5 text-[11px] font-semibold text-brand-accent-ink tabular-nums">
+                                {inbox}
+                            </span>
+                        ) : null}
                     </Link>
                 ))}
             </nav>
@@ -335,7 +341,9 @@ function LocalNav({
 
 function MobileTabBar({ nav }: { nav: ReturnType<typeof useNavigation> }) {
     const [more, setMore] = useState(false);
-    const unread = usePage().props.auth.user?.unread_notifications_count ?? 0;
+    const { auth, inboxCount } = usePage().props;
+    const unread = auth.user?.unread_notifications_count ?? 0;
+    const inbox = Number(inboxCount ?? 0);
     const avisosHref = NotificationInboxController.index.url();
     const tab =
         'relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-ink-3 aria-[current=page]:text-brand-text aria-[current=page]:before:absolute aria-[current=page]:before:inset-x-[30%] aria-[current=page]:before:top-0 aria-[current=page]:before:h-[3px] aria-[current=page]:before:rounded-b-[3px] aria-[current=page]:before:bg-brand';
@@ -356,6 +364,11 @@ function MobileTabBar({ nav }: { nav: ReturnType<typeof useNavigation> }) {
                     className={tab}
                 >
                     <Inbox className="size-5" aria-hidden />
+                    {inbox > 0 ? (
+                        <span className="absolute top-1.5 left-[calc(50%+4px)] grid h-[18px] min-w-[18px] place-items-center rounded-full bg-brand-accent px-[5px] text-[10px] font-semibold text-brand-accent-ink tabular-nums">
+                            {inbox}
+                        </span>
+                    ) : null}
                     Pendientes
                 </Link>
                 <Link

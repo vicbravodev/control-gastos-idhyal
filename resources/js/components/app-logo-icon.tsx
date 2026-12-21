@@ -3,16 +3,18 @@ import type { ImgHTMLAttributes } from 'react';
 
 import { cn } from '@/lib/utils';
 
-export default function AppLogoIcon({
+type Props = Omit<ImgHTMLAttributes<HTMLImageElement>, 'src' | 'alt'>;
+
+function Logo({
+    src,
+    alt,
     className,
     ...props
-}: Omit<ImgHTMLAttributes<HTMLImageElement>, 'src' | 'alt'>) {
-    const { brand } = usePage().props;
-
+}: Props & { src: string; alt: string }) {
     return (
         <img
-            src={`/${brand.logo}`}
-            alt={brand.logo_alt}
+            src={`/${src}`}
+            alt={alt}
             width={180}
             height={180}
             decoding="async"
@@ -24,4 +26,21 @@ export default function AppLogoIcon({
             {...props}
         />
     );
+}
+
+export default function AppLogoIcon(props: Props) {
+    const { brand } = usePage().props;
+
+    // En cuentas la pantalla es neutra: van los logos de todas las empresas.
+    if (brand.logos) {
+        return (
+            <span className="inline-flex items-center gap-4">
+                {brand.logos.map(({ logo, logo_alt }) => (
+                    <Logo key={logo} src={logo} alt={logo_alt} {...props} />
+                ))}
+            </span>
+        );
+    }
+
+    return <Logo src={brand.logo} alt={brand.logo_alt} {...props} />;
 }

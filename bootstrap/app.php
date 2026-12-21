@@ -1,9 +1,11 @@
 <?php
 
+use App\Http\Middleware\EnsureCuentasSession;
 use App\Http\Middleware\EnsureUserHasRole;
-use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\EnsureUserIsActive;
+use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Support\AppMode;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -23,6 +25,8 @@ return Application::configure(basePath: dirname(__DIR__))
             HandleAppearance::class,
             EnsureUserIsActive::class,
             HandleInertiaRequests::class,
+            // Después de Inertia: la pantalla de «acceso pendiente» necesita los datos compartidos.
+            EnsureCuentasSession::class,
             AddLinkHeadersForPreloadedAssets::class,
         ]);
 
@@ -34,6 +38,12 @@ return Application::configure(basePath: dirname(__DIR__))
         //
     })
     ->withSchedule(function (Schedule $schedule): void {
+        if (AppMode::cuentas()) {
+            $schedule->command('passport:purge')->daily();
+
+            return;
+        }
+
         $schedule->command('settlements:send-pending-reminders')->daily();
         // Verificación con el SAT (solo hace algo en marcas con verifies_cfdi_with_sat).
         $schedule->command('sat:sync-69b')->weeklyOn(1, '05:00');

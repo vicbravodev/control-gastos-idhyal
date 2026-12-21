@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Prepara cuentas en local una sola vez y conecta con él a IDHYAL y CONASIM.
+# Uso: bin/cuentas-local tu@correo "Tu nombre"
+# Antes: docker compose -f compose.yaml -f compose.conasim.yaml -f compose.cuentas.yaml up -d --no-deps pgsql redis mailpit laravel.test conasim cuentas
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+correo=${1:?Uso: bin/cuentas-local tu@correo "Tu nombre"}
+nombre=${2:-Administrador}
+dc() { docker compose -f compose.yaml -f compose.conasim.yaml -f compose.cuentas.yaml "$@"; }
+art() { local svc=$1; shift; dc exec -T -u sail "$svc" php artisan "$@"; }
+port=${CUENTAS_PORT:-8095}
+
+if [ -f .cuentas-local/idhyal.env ]; then
+    echo "Ya estaba preparado (.cuentas-local/). Para empezar de cero: borra esa carpeta y la base cuentas." >&2
+    exit 1
+fi
+
+for db in conasim cuentas; do
+    dc exec -T pgsql sh -c "psql -U \"\$POSTGRES_USER\" -tc \"select 1 from pg_database where datname = '$db'\" | grep -q 1 || createdb -U \"\$POSTGRES_USER\" $db"
+done
+art cuentas migrate --force
+[ -f storage/oauth-private.key ] || art cuentas passport:keys
+
+mkdir -p .cuentas-local
+registrar() { # nombre url-pública servicio remitente archivo
+    {
+        echo "CUENTAS_URL=http://cuentas.localhost:$port"
+        echo "CUENTAS_INTERNAL_URL=http://cuentas"
+        art cuentas cuentas:sistema "$1" "$2" "$4" --aviso="http://$3" | grep '^CUENTAS_'
+    } > ".cuentas-local/$5"
+}
+registrar IDHYAL "http://localhost:${APP_PORT:-8090}" laravel.test notificaciones@idhyal.com idhyal.env
+registrar CONASIM "http://127.0.0.1:${CONASIM_PORT:-8091}" conasim notificaciones@conasim.com conasim.env
+
+salida=$(art cuentas cuentas:admin "$correo" "$nombre")
+uuid=$(printf '%s\n' "$salida" | sed -n 's/^cuentas_id: //p')
+
+# Si ya existías en algún gastos con ese correo, se enlaza (conservas rol e historial).
+art laravel.test migrate --force
+art conasim migrate --force
+art laravel.test gastos:enlazar "$correo" "$uuid" || true
+art conasim gastos:enlazar "$correo" "$uuid" || true
+
+dc up -d --force-recreate --no-deps laravel.test conasim
+printf '%s\n' "$salida" | grep -v '^cuentas_id'
+echo
+echo "Listo. Cuentas: http://cuentas.localhost:$port · IDHYAL: http://localhost:${APP_PORT:-8090} · CONASIM: http://127.0.0.1:${CONASIM_PORT:-8091}"
+echo "Si no existías en un gastos, entra una vez y luego dale rol: docker compose exec -u sail laravel.test php artisan gastos:asignar-rol $correo super_admin"
+echo "Correos (invitaciones): http://localhost:${FORWARD_MAILPIT_DASHBOARD_PORT:-8025}"

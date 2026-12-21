@@ -9,12 +9,16 @@ declare module '@inertiajs/core' {
                 name: string;
                 logo: string;
                 logo_alt: string;
+                /** Solo en cuentas: los logos de todas las empresas. */
+                logos?: { logo: string; logo_alt: string }[];
                 modules: { syndicates: boolean; receipts: boolean };
                 default_document_type: 'factura' | 'recibo';
                 receipt_photos: boolean;
                 requires_expense_evidence: boolean;
             };
             auth: Auth;
+            /** Con cuentas encendido, su dirección: nombre, correo, contraseña y altas se manejan allá. */
+            cuentas?: { url: string | null };
             flash?: { status?: string | null };
             [key: string]: unknown;
         };

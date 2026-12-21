@@ -1,89 +1,159 @@
-# Despliegue en el VPS (Hostinger)
+# Despliegue en Dokploy
 
-Un VPS, dos instancias del mismo código, cada una con su carpeta, `.env`, base de datos y subdominio.
+Un solo código, desplegado como varias apps de Dokploy. Cada app tiene su `.env`, su base de datos y su dominio.
 
-| | IDHYAL | Conasim |
-|---|---|---|
-| Carpeta | `/var/www/gastos-idhyal` | `/var/www/gastos-conasim` |
-| Dominio | gastos.idhyal.com | gastos.conasim.com |
-| Base de datos | `gastos_idhyal` | `gastos_conasim` |
+| App de Dokploy | Dominio | Base de datos | `APP_INSTANCE` |
+|---|---|---|---|
+| gastos IDHYAL | gastos.idhyal.com | `gastos_idhyal` | `gastos-idhyal` |
+| gastos CONASIM | gastos.conasim.com | `gastos_conasim` | `gastos-conasim` |
+| cuentas | cuentas.idhyal.com (cuentas.conasim.com redirige ahí) | `cuentas` | `cuentas` |
 
-Requisitos en el VPS: PHP 8.4 o más con FPM (pgsql, redis, gd, intl, zip, bcmath), PostgreSQL, Redis, Nginx, Supervisor, Composer, Node 22 y certificados con Certbot.
+Todas usan el `Dockerfile` (PHP 8.5, Nginx y PHP-FPM sobre `serversideup/php`) y `docker-compose.dokploy.yml`,
+que levanta tres contenedores de la misma imagen: `web`, `horizon` y `scheduler`.
+Sail (`compose.yaml`) es solo para desarrollo local.
 
-## `.env` de cada instancia
+## Una vez, en el servidor
 
-Obligatorio y distinto en cada una:
+1. **PostgreSQL** como servicio de base de datos de Dokploy, con una base por app.
+2. **Redis** como servicio de Dokploy. Las apps lo comparten; `APP_NAME` distinto separa sus llaves.
+3. Respaldo diario de PostgreSQL (Dokploy → Backups) a un destino fuera del servidor.
+
+## Cada app
+
+1. **Create → Compose**, repositorio `vicbravodev/control-gastos-idhyal`, rama `main`,
+   archivo `docker-compose.dokploy.yml`.
+2. **Environment** (Dokploy lo escribe en `.env` y los contenedores lo leen):
 
 ```
+APP_INSTANCE=gastos-idhyal         # nombre de la imagen; distinto por app
 APP_ENV=production
 APP_DEBUG=false
-APP_BRAND=idhyal            # o conasim
-APP_NAME="Gastos IDHYAL"    # prefijo de sesión, caché, Redis y Horizon: no repetir
-APP_KEY=                    # php artisan key:generate
+APP_BRAND=idhyal                   # o conasim
+APP_NAME="Gastos IDHYAL"           # prefijo de sesión, caché, Redis y Horizon: no repetir
+APP_KEY=base64:...                 # php artisan key:generate --show, una distinta por app
 APP_URL=https://gastos.idhyal.com
+APP_LOCALE=es
+
+DB_CONNECTION=pgsql
+DB_HOST=<host interno del PostgreSQL de Dokploy>
+DB_PORT=5432
 DB_DATABASE=gastos_idhyal
-MAIL_FROM_ADDRESS=gastos@idhyal.com
+DB_USERNAME=...
+DB_PASSWORD=...
+
+REDIS_HOST=<host interno del Redis de Dokploy>
+REDIS_PASSWORD=...
 QUEUE_CONNECTION=redis
+CACHE_STORE=redis
+SESSION_DRIVER=database
+
+MAIL_MAILER=smtp
+MAIL_HOST=...
+MAIL_PORT=587
+MAIL_USERNAME=...
+MAIL_PASSWORD=...
+MAIL_FROM_ADDRESS=notificaciones@idhyal.com
 ```
 
-Solo IDHYAL: `EXPENSE_REPORT_CFDI_EXPECTED_RECEIVER_RFC=<RFC de IDHYAL>`. Sin él, en producción no se aceptan facturas.
-Conasim no valida el RFC del receptor.
+   Solo IDHYAL: `EXPENSE_REPORT_CFDI_EXPECTED_RECEIVER_RFC=<RFC de IDHYAL>`. Sin él no se aceptan facturas.
+   `APP_ENV=production` no es opcional: con `local`, Horizon queda abierto a cualquiera.
 
-`APP_ENV=production` no es opcional: con `local`, Horizon queda abierto a cualquiera.
+3. **Domains**: el dominio de la app sobre el servicio `web`, puerto `8080`, HTTPS con Let's Encrypt.
+   El DNS (registro A) debe apuntar al servidor de Dokploy antes de pedir el certificado.
+4. **Deploy**. Al arrancar, `web` corre `storage:link`, `migrate --force` y `optimize`.
+   `horizon` y `scheduler` no migran.
 
-## Primer arranque (por instancia)
+## Primer arranque de una base nueva
+
+Desde la terminal del contenedor `web` en Dokploy, una vez:
 
 ```
-composer install --no-dev --optimize-autoloader
-npm ci && npm run build
-php artisan key:generate
-php artisan migrate --force
 php artisan db:seed --class=RoleSeeder --force
 php artisan db:seed --class=PermissionSeeder --force
 php artisan db:seed --class=RolePermissionSeeder --force
 php artisan db:seed --class=ApprovalPolicySeeder --force
-php artisan storage:link
-php artisan config:cache && php artisan route:cache && php artisan view:cache
 ```
 
-El primer administrador se crea aparte. `DatabaseSeeder` ya no carga datos de demo fuera de `local` y `testing`, pero sigue sin hacer falta.
+Nunca `db:seed` sin clase ni `migrate --seed`: el seeder general trae datos de demo.
+El primer administrador se crea aparte.
 
-## Colas y tareas programadas
+## La app cuentas
 
-Cada instancia necesita su propio Horizon y su propio scheduler; sin ellos no salen correos ni corren los recordatorios diarios.
-En IDHYAL el scheduler también actualiza la lista 69-B del SAT y vuelve a revisar las facturas (`sat:sync-69b`, `sat:recheck-cfdis`).
-Tras el primer despliegue, correr una vez `php artisan sat:sync-69b` para no esperar al lunes.
-
-Supervisor, `/etc/supervisor/conf.d/gastos-idhyal.conf` (igual para Conasim cambiando la carpeta y el nombre):
+Mismo repo, mismo `docker-compose.dokploy.yml`. En su Environment, lo mismo que arriba con estos cambios:
 
 ```
-[program:gastos-idhyal-horizon]
-command=php /var/www/gastos-idhyal/artisan horizon
-user=www-data
-autostart=true
-autorestart=true
-stopwaitsecs=3600
-stdout_logfile=/var/www/gastos-idhyal/storage/logs/horizon.log
+APP_MODE=cuentas
+APP_INSTANCE=cuentas
+APP_NAME="Cuentas"
+APP_URL=https://cuentas.idhyal.com
+DB_DATABASE=cuentas
+QUEUE_CONNECTION=redis                 # los avisos a cada gastos salen por Horizon, con reintentos
+MAIL_FROM_ADDRESS=notificaciones@idhyal.com   # solo si la persona aún no tiene sistema; si no, el de su empresa
+PASSPORT_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----"
+PASSPORT_PUBLIC_KEY="-----BEGIN PUBLIC KEY-----\n...\n-----END PUBLIC KEY-----"
 ```
 
-Cron de `www-data` (`crontab -u www-data -e`), una línea por instancia:
+Sin `APP_BRAND` ni `EXPENSE_REPORT_*`: cuentas no tiene marca, muestra los logos de todas.
+Las llaves de Passport se generan una vez (`php artisan passport:keys` en cualquier lugar) y van en el
+Environment en una sola línea, con `\n` en lugar de cada salto:
+`php -r 'echo str_replace("\n", "\\n", trim(file_get_contents("storage/oauth-private.key")));'` (igual con la pública).
+El contenedor no las guarda entre despliegues.
+Si cambian, todos tienen que volver a entrar.
+
+En Domains, `cuentas.idhyal.com` al servicio `web` puerto `8080`, y `cuentas.conasim.com` como redirección
+permanente a `cuentas.idhyal.com` (Dokploy → Domains → Redirect). Un solo dominio es lo que hace que una
+sesión sirva para los dos sistemas.
+
+Primer arranque, desde la terminal del contenedor `web` de cuentas:
 
 ```
-* * * * * php /var/www/gastos-idhyal/artisan schedule:run >> /dev/null 2>&1
-* * * * * php /var/www/gastos-conasim/artisan schedule:run >> /dev/null 2>&1
+php artisan cuentas:sistema "IDHYAL" https://gastos.idhyal.com notificaciones@idhyal.com
+php artisan cuentas:sistema "CONASIM" https://gastos.conasim.com notificaciones@conasim.com
+php artisan cuentas:admin <correo> "<nombre>"
 ```
 
-## Nginx
+`cuentas:sistema` imprime `CUENTAS_CLIENT_ID`, `CUENTAS_CLIENT_SECRET` y `CUENTAS_WEBHOOK_SECRET`, que van
+en el Environment de ese gastos; no se vuelven a mostrar. `cuentas:admin` imprime un enlace para crear la
+contraseña; al entrar, el panel pide activar el doble factor antes de dejarlo administrar. El primer
+administrador entra a todos los sistemas registrados.
 
-Un `server` por subdominio, con `root /var/www/gastos-idhyal/public;` y PHP-FPM como en la configuración estándar de Laravel. Luego `certbot --nginx -d gastos.idhyal.com`.
+### Encender cuentas en cada gastos
+
+En el Environment de IDHYAL y de CONASIM, además de lo de arriba:
+
+```
+CUENTAS_URL=https://cuentas.idhyal.com
+CUENTAS_CLIENT_ID=...
+CUENTAS_CLIENT_SECRET=...
+CUENTAS_WEBHOOK_SECRET=...
+```
+
+Con `CUENTAS_URL` puesto, `/login` manda a cuentas y el formulario de contraseña local deja de aceptar a
+nadie. Contraseña, doble factor, altas y bajas se hacen en cuentas; rol, región y estado se siguen dando en
+cada gastos (quien entra por primera vez ve «acceso pendiente» hasta tener rol). La sesión dura máximo 10 horas.
+
+Comandos de cada gastos:
+
+- `gastos:enlazar <correo> <cuentas_id>`: une a un usuario que ya existía aquí con su persona de cuentas,
+  sin perder rol ni historial. Nunca se enlaza solo por correo.
+- `gastos:asignar-rol <correo> <rol>`: da rol desde la terminal (para el primer administrador).
+- `gastos:login-link <correo>`: enlace de un solo uso, vence en 10 minutos, por si cuentas no responde.
+
+## Archivos
+
+Los archivos subidos (`storage/app`) viven en un volumen de Docker por app (`storage-app`), compartido por
+`web` y `horizon`. Entra en el respaldo del servidor junto con la base.
 
 ## Cada actualización
 
+Push a `main` y **Deploy** en cada app (o el webhook de autodeploy de Dokploy). La imagen se reconstruye,
+`web` migra al arrancar y `horizon` se reinicia con el código nuevo.
+
+## Probar la imagen en local
+
 ```
-git pull
-composer install --no-dev --optimize-autoloader
-npm ci && npm run build
-php artisan migrate --force
-php artisan optimize
-php artisan horizon:terminate   # Supervisor lo vuelve a levantar con el código nuevo
+docker build -t control-gastos .
+docker run --rm -p 8096:8080 -e APP_KEY=base64:$(openssl rand -base64 32) -e APP_ENV=production \
+  -e DB_CONNECTION=sqlite -e DB_DATABASE=/tmp/prueba.sqlite -e SESSION_DRIVER=file -e CACHE_STORE=file \
+  -e QUEUE_CONNECTION=sync control-gastos
 ```

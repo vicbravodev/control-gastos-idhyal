@@ -1,0 +1,55 @@
+# Una app "Docker Compose" de Dokploy por instancia (gastos IDHYAL, gastos CONASIM, cuentas),
+# todas desde este repo y este archivo. Lo que cambia es la pestaña Environment de cada una.
+# Guía: docs/despliegue.md
+services:
+  web:
+    build: .
+    image: control-gastos:${APP_INSTANCE:-app}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # Solo el servicio web migra y cachea al arrancar.
+      AUTORUN_ENABLED: "true"
+    volumes:
+      - storage-app:/var/www/html/storage/app
+    networks:
+      - dokploy-network
+
+  horizon:
+    image: control-gastos:${APP_INSTANCE:-app}
+    restart: unless-stopped
+    env_file: .env
+    command: ["php", "/var/www/html/artisan", "horizon"]
+    stop_signal: SIGTERM
+    healthcheck:
+      test: ["CMD", "healthcheck-horizon"]
+      start_period: 10s
+    volumes:
+      - storage-app:/var/www/html/storage/app
+    depends_on:
+      - web
+    networks:
+      - dokploy-network
+
+  scheduler:
+    image: control-gastos:${APP_INSTANCE:-app}
+    restart: unless-stopped
+    env_file: .env
+    command: ["php", "/var/www/html/artisan", "schedule:work"]
+    stop_signal: SIGTERM
+    healthcheck:
+      test: ["CMD", "healthcheck-schedule"]
+      start_period: 10s
+    volumes:
+      - storage-app:/var/www/html/storage/app
+    depends_on:
+      - web
+    networks:
+      - dokploy-network
+
+volumes:
+  storage-app:
+
+networks:
+  dokploy-network:
+    external: true

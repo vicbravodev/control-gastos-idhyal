@@ -54,3 +54,6 @@ jobs:
 
       - name: Tests
         run: ./vendor/bin/phpunit
+
+      - name: Tests (modo cuentas)
+        run: ./vendor/bin/phpunit -c phpunit.cuentas.xml

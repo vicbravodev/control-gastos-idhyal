@@ -1,7 +1,32 @@
 <?php
 
+use App\Http\Controllers\Cuentas\EmergencySignInController;
+use App\Http\Controllers\Cuentas\SignInController;
+use App\Http\Controllers\Cuentas\WebhookController;
 use App\Http\Controllers\DashboardController;
+use App\Support\AppMode;
+use App\Support\Cuentas;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Support\Facades\Route;
+
+if (AppMode::cuentas()) {
+    require __DIR__.'/cuentas.php';
+
+    return;
+}
+
+// Gastos que entra con cuentas (CUENTAS_URL puesto).
+if (Cuentas::enabled()) {
+    Route::get('auth/cuentas/redirect', [SignInController::class, 'redirect'])->middleware('guest')->name('cuentas.redirect');
+    Route::get('auth/cuentas/callback', [SignInController::class, 'callback'])->name('cuentas.callback');
+    Route::post('cuentas/aviso', WebhookController::class)
+        ->withoutMiddleware(PreventRequestForgery::class)
+        ->middleware('throttle:120,1')
+        ->name('cuentas.aviso');
+}
+
+// Entrada de emergencia (si cuentas está caído): enlace firmado de un solo uso, de `php artisan gastos:login-link`.
+Route::get('entrar/emergencia/{user}', EmergencySignInController::class)->middleware('signed')->name('cuentas.emergencia');
 
 Route::get('/', function () {
     if (auth()->check()) {

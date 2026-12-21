@@ -28,6 +28,9 @@ return [
 
     'env' => env('APP_ENV', 'production'),
 
+    // gastos: control de gastos de una empresa. cuentas: inicio de sesión único y panel de usuarios.
+    'mode' => env('APP_MODE', 'gastos'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Debug Mode

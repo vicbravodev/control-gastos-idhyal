@@ -35,4 +35,14 @@ return [
         ],
     ],
 
+    // Inicio de sesión único (modo gastos). Sin CUENTAS_URL cada instancia usa su propio login.
+    'cuentas' => [
+        'url' => env('CUENTAS_URL'),
+        // Para llamadas de servidor a servidor, si no es la pública (en local: http://cuentas).
+        'internal_url' => env('CUENTAS_INTERNAL_URL'),
+        'client_id' => env('CUENTAS_CLIENT_ID'),
+        'client_secret' => env('CUENTAS_CLIENT_SECRET'),
+        'webhook_secret' => env('CUENTAS_WEBHOOK_SECRET'),
+    ],
+
 ];

@@ -1,4 +1,4 @@
-import { Form, Head, Link, useForm } from '@inertiajs/react';
+import { Form, Head, Link, useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import StaffUserController from '@/actions/App/Http/Controllers/Admin/StaffUserController';
 import { Button } from '@/components/ui/button';
@@ -57,7 +57,27 @@ export default function AdminUsersEdit({
         });
     }
 
-    const baja = user.deactivated_at ? (
+    const cuentasUrl = usePage().props.cuentas?.url;
+
+    // Con cuentas, el acceso a este sistema se da y se quita allá.
+    const baja = cuentasUrl ? (
+        <Hoja title="Acceso">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm text-ink-2">
+                    {user.deactivated_at
+                        ? `Sin acceso desde el ${formatDate(user.deactivated_at)}. Sus solicitudes, firmas y recibos se conservan.`
+                        : 'Nombre, correo, contraseña y acceso a este sistema se manejan en cuentas.'}
+                </p>
+                <Button variant="outline" asChild>
+                    <a
+                        href={`${cuentasUrl}usuarios?q=${encodeURIComponent(user.email)}`}
+                    >
+                        Administrar accesos
+                    </a>
+                </Button>
+            </div>
+        </Hoja>
+    ) : user.deactivated_at ? (
         <Hoja title="Dado de baja">
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-sm text-ink-2">

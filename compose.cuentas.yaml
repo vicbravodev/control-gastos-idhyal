@@ -1,0 +1,43 @@
+# Cuentas (inicio de sesión único) en local, conectado con los dos gastos:
+#   docker compose -f compose.yaml -f compose.conasim.yaml -f compose.cuentas.yaml up -d --no-deps pgsql redis mailpit laravel.test conasim cuentas
+# La primera vez: bin/cuentas-local tu@correo   (ver docs/desarrollo-local.md)
+services:
+    cuentas:
+        image: sail-8.5/app
+        extra_hosts:
+            - 'host.docker.internal:host-gateway'
+        ports:
+            - '${CUENTAS_PORT:-8095}:80'
+        environment:
+            APP_MODE: cuentas
+            APP_NAME: Cuentas
+            # Otro nombre de host: en localhost:8090 sus cookies chocarían con las de IDHYAL.
+            APP_URL: 'http://cuentas.localhost:${CUENTAS_PORT:-8095}'
+            DB_DATABASE: cuentas
+            APP_CONFIG_CACHE: /tmp/cuentas-config.php
+            MAIL_FROM_ADDRESS: notificaciones@idhyal.com
+            WWWUSER: '${WWWUSER:-1337}'
+            LARAVEL_SAIL: 1
+            SUPERVISOR_PHP_COMMAND: '/usr/bin/php -d variables_order=EGPCS /var/www/html/artisan serve --host=0.0.0.0 --port=80 --no-reload'
+        volumes:
+            - '.:/var/www/html'
+        networks:
+            - sail
+        depends_on:
+            - pgsql
+            - mailpit
+            - redis
+
+    # Los dos gastos entran con cuentas. Sin estos archivos (antes de bin/cuentas-local) siguen con su login propio.
+    laravel.test:
+        env_file:
+            - path: .cuentas-local/idhyal.env
+              required: false
+        environment:
+            # Sin --no-reload, artisan serve descarta las variables del contenedor.
+            SUPERVISOR_PHP_COMMAND: '/usr/bin/php -d variables_order=EGPCS /var/www/html/artisan serve --host=0.0.0.0 --port=80 --no-reload'
+
+    conasim:
+        env_file:
+            - path: .cuentas-local/conasim.env
+              required: false

@@ -1,0 +1,60 @@
+# Desarrollo local: IDHYAL, CONASIM y cuentas juntos
+
+Las tres apps corren con Sail sobre el mismo código, cada una con su base, y se hablan entre sí:
+gastos manda a cuentas para entrar y cuentas les avisa cuando cambia una persona.
+
+| App | Dirección | Servicio | Base |
+|---|---|---|---|
+| IDHYAL | http://localhost:8090 | `laravel.test` | `laravel` |
+| CONASIM | http://127.0.0.1:8091 | `conasim` | `conasim` |
+| Cuentas | http://cuentas.localhost:8095 | `cuentas` | `cuentas` |
+| Correos (Mailpit) | http://localhost:8125 | `mailpit` | |
+
+Cada app tiene otro nombre de host a propósito: con el mismo host, sus cookies chocarían.
+`*.localhost` lo resuelven Chrome, Firefox y Safari sin tocar `/etc/hosts`.
+
+## Levantar
+
+```bash
+docker compose -f compose.yaml -f compose.conasim.yaml -f compose.cuentas.yaml up -d --no-deps pgsql redis mailpit laravel.test conasim cuentas
+```
+
+## La primera vez
+
+```bash
+bin/cuentas-local admin@demo.com "Admin Demo"
+```
+
+Crea las bases `conasim` y `cuentas`, corre las migraciones, registra IDHYAL y CONASIM en cuentas,
+guarda sus llaves en `.cuentas-local/` (fuera de git), te hace administrador con acceso a los dos y
+reinicia los gastos ya conectados. Si tu correo ya existía en un gastos (como `admin@demo.com` de los datos
+de demo), lo enlaza y conservas tu rol. Imprime un enlace para crear tu contraseña.
+
+Para empezar de cero: borra `.cuentas-local/`, borra la base `cuentas` y vuelve a correrlo.
+
+## Probar de punta a punta
+
+1. Abre http://localhost:8090: te manda a cuentas, entras y regresas a IDHYAL.
+2. Abre http://127.0.0.1:8091: entras directo, con la misma sesión.
+3. En cuentas, **Usuarios** (pide activar el doble factor) da de alta a alguien con acceso a un sistema.
+   La invitación llega a Mailpit. Al entrar por primera vez a un gastos ve «acceso pendiente» hasta que
+   alguien le da rol ahí.
+4. Quitarle el acceso en cuentas lo da de baja en ese gastos y cierra sus sesiones.
+
+Desde la terminal:
+
+```bash
+docker compose exec -u sail laravel.test php artisan gastos:asignar-rol correo@x.com super_admin
+docker compose exec -u sail laravel.test php artisan gastos:login-link correo@x.com
+```
+
+## Sin cuentas
+
+Levanta sin `compose.cuentas.yaml` (y sin el servicio `cuentas`): cada gastos vuelve a su login propio.
+
+## Detalles
+
+- Los gastos llaman a cuentas por la red de Docker (`http://cuentas`) y cuentas les avisa a
+  `http://laravel.test` y `http://conasim`; el navegador usa las direcciones de la tabla.
+- La cola local es `sync`: los avisos salen en el momento. En producción van por Horizon.
+- Las llaves de Passport quedan en `storage/oauth-*.key` (fuera de git).

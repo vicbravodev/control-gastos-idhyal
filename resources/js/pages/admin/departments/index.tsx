@@ -1,24 +1,16 @@
-import { Head, Link, router } from '@inertiajs/react';
-import { Building2, Pencil, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useForm } from '@inertiajs/react';
+import type { FormEvent } from 'react';
 import DepartmentController from '@/actions/App/Http/Controllers/Admin/DepartmentController';
-import ConfirmationDialog from '@/components/confirmation-dialog';
-import { EmptyState } from '@/components/empty-state';
-import Heading from '@/components/heading';
-import { TableToolbar } from '@/components/table-toolbar';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { ActivePill } from '@/components/active-pill';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
 import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from '@/components/ui/table';
-import AppLayout from '@/layouts/app-layout';
-import { dashboard } from '@/routes';
-import type { BreadcrumbItem } from '@/types';
+    CatalogPage,
+    CodeInput,
+    Field,
+    PanelForm,
+} from '@/pages/admin/_catalog';
+import type { CatalogCounts } from '@/pages/admin/_catalog';
 
 type DepartmentRow = {
     id: number;
@@ -29,172 +21,153 @@ type DepartmentRow = {
     users_count: number;
 };
 
-const breadcrumbs: BreadcrumbItem[] = [
-    { title: 'Dashboard', href: dashboard() },
-    { title: 'Departamentos', href: DepartmentController.index.url() },
-];
-
-export default function AdminDepartmentsIndex({
-    departments,
-    filters,
+function DepartmentPanel({
+    department,
+    nextPosition,
+    done,
 }: {
-    departments: DepartmentRow[];
-    filters: Record<string, string>;
+    department: DepartmentRow | null;
+    nextPosition: number;
+    done: () => void;
 }) {
-    const [deleteTarget, setDeleteTarget] = useState<DepartmentRow | null>(
-        null,
-    );
-    const [deleting, setDeleting] = useState(false);
+    const { data, setData, post, put, processing, errors } = useForm({
+        code: department?.code ?? '',
+        name: department?.name ?? '',
+        position: department?.position ?? nextPosition,
+        is_active: department?.is_active ?? true,
+    });
 
-    function handleConfirmDelete() {
-        if (!deleteTarget || deleteTarget.users_count > 0) {
-            return;
+    function submit(e: FormEvent) {
+        e.preventDefault();
+        const options = { preserveScroll: true, onSuccess: done };
+
+        if (department) {
+            put(DepartmentController.update.url(department.id), options);
+        } else {
+            post(DepartmentController.store.url(), options);
         }
-
-        setDeleting(true);
-        router.delete(DepartmentController.destroy.url(deleteTarget.id), {
-            preserveScroll: true,
-            onFinish: () => {
-                setDeleting(false);
-                setDeleteTarget(null);
-            },
-        });
     }
 
     return (
-        <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title="Departamentos" />
-            <div className="relative flex animate-fade-in flex-col gap-4 overflow-hidden p-4">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                    <Heading
-                        title="Departamentos"
-                        description="Catálogo de áreas o departamentos. Permite seguimiento de gastos por área."
-                    />
-                    <Button asChild>
-                        <Link href={DepartmentController.create.url()}>
-                            Nuevo departamento
-                        </Link>
-                    </Button>
-                </div>
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Listado</CardTitle>
-                    </CardHeader>
-                    <div className="px-6 pb-4">
-                        <TableToolbar
-                            currentUrl={DepartmentController.index.url()}
-                            filters={filters}
-                            searchPlaceholder="Buscar por nombre o código…"
-                        />
-                    </div>
-                    <CardContent>
-                        {departments.length === 0 ? (
-                            <EmptyState
-                                icon={Building2}
-                                title="Sin departamentos"
-                                description="Cree departamentos para agrupar usuarios y rastrear gastos por área."
-                            />
-                        ) : (
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Código</TableHead>
-                                        <TableHead>Nombre</TableHead>
-                                        <TableHead className="text-right">
-                                            Orden
-                                        </TableHead>
-                                        <TableHead>Estado</TableHead>
-                                        <TableHead className="text-right">
-                                            Usuarios
-                                        </TableHead>
-                                        <TableHead className="w-[100px] text-right">
-                                            Acciones
-                                        </TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {departments.map((d) => (
-                                        <TableRow key={d.id}>
-                                            <TableCell className="font-mono text-sm">
-                                                {d.code}
-                                            </TableCell>
-                                            <TableCell>{d.name}</TableCell>
-                                            <TableCell className="text-right tabular-nums">
-                                                {d.position}
-                                            </TableCell>
-                                            <TableCell>
-                                                <span
-                                                    className={
-                                                        d.is_active
-                                                            ? 'text-success-fg'
-                                                            : 'text-muted-foreground'
-                                                    }
-                                                >
-                                                    {d.is_active
-                                                        ? 'Activo'
-                                                        : 'Inactivo'}
-                                                </span>
-                                            </TableCell>
-                                            <TableCell className="text-right tabular-nums">
-                                                {d.users_count}
-                                            </TableCell>
-                                            <TableCell className="text-right">
-                                                <div className="flex justify-end gap-1">
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="icon"
-                                                        asChild
-                                                    >
-                                                        <Link
-                                                            href={DepartmentController.edit.url(
-                                                                d.id,
-                                                            )}
-                                                        >
-                                                            <Pencil className="size-4" />
-                                                            <span className="sr-only">
-                                                                Editar
-                                                            </span>
-                                                        </Link>
-                                                    </Button>
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="icon"
-                                                        disabled={
-                                                            d.users_count > 0
-                                                        }
-                                                        onClick={() =>
-                                                            setDeleteTarget(d)
-                                                        }
-                                                    >
-                                                        <Trash2 className="size-4" />
-                                                        <span className="sr-only">
-                                                            Eliminar
-                                                        </span>
-                                                    </Button>
-                                                </div>
-                                            </TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        )}
-                    </CardContent>
-                </Card>
-            </div>
-            <ConfirmationDialog
-                open={deleteTarget !== null}
-                onOpenChange={(open) => {
-                    if (!open) {
-                        setDeleteTarget(null);
+        <PanelForm
+            title="Nuevo departamento"
+            editing={department?.name ?? null}
+            onSubmit={submit}
+            onCancel={done}
+            processing={processing}
+            submitLabel="Guardar departamento"
+        >
+            <Field id="code" label="Código" error={errors.code}>
+                <CodeInput
+                    id="code"
+                    value={data.code}
+                    onChange={(e) => setData('code', e.target.value)}
+                    placeholder="OPS"
+                />
+            </Field>
+            <Field id="name" label="Nombre" error={errors.name}>
+                <Input
+                    id="name"
+                    value={data.name}
+                    onChange={(e) => setData('name', e.target.value)}
+                    placeholder="Operaciones"
+                    required
+                />
+            </Field>
+            <Field
+                id="position"
+                label="Orden"
+                error={errors.position}
+                hint="Posición en las listas; el menor va primero."
+            >
+                <Input
+                    id="position"
+                    type="number"
+                    min={0}
+                    className="w-32 tabular-nums"
+                    value={data.position}
+                    onChange={(e) =>
+                        setData('position', Number(e.target.value))
                     }
-                }}
-                title="Eliminar departamento"
-                description="¿Eliminar este departamento? Solo es posible si no tiene usuarios asignados."
-                confirmLabel="Eliminar"
-                variant="destructive"
-                processing={deleting}
-                onConfirm={handleConfirmDelete}
-            />
-        </AppLayout>
+                />
+            </Field>
+            <label className="flex items-start gap-2.5">
+                <Checkbox
+                    className="mt-0.5"
+                    checked={data.is_active}
+                    onCheckedChange={(v) => setData('is_active', v === true)}
+                />
+                <span>
+                    <span className="block text-sm">Activo</span>
+                    <span className="block text-xs text-ink-3">
+                        Se ofrece al dar de alta a una persona.
+                    </span>
+                </span>
+            </label>
+        </PanelForm>
+    );
+}
+
+export default function AdminDepartmentsIndex({
+    departments,
+    counts,
+    nextPosition,
+}: {
+    departments: DepartmentRow[];
+    counts: CatalogCounts;
+    nextPosition: number;
+}) {
+    return (
+        <CatalogPage
+            tab="departments"
+            counts={counts}
+            intro="Las áreas de la empresa. Cada persona pertenece a un departamento."
+            rows={departments}
+            columns={[
+                { label: 'Departamento', cell: (d) => d.name },
+                {
+                    label: 'Código',
+                    cell: (d) => d.code,
+                    className: 'font-mono text-[13px] text-ink-2',
+                },
+                {
+                    label: 'Orden',
+                    align: 'right',
+                    cell: (d) => d.position,
+                    className: 'text-ink-2',
+                },
+                {
+                    label: 'Estado',
+                    cell: (d) => <ActivePill active={d.is_active} />,
+                },
+                {
+                    label: 'Personas',
+                    align: 'right',
+                    cell: (d) => d.users_count,
+                },
+            ]}
+            footer={(shown) => (
+                <tr>
+                    <td className="px-5 py-2.5" colSpan={4}>
+                        {shown.length}{' '}
+                        {shown.length === 1 ? 'departamento' : 'departamentos'}
+                    </td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">
+                        {shown.reduce((s, d) => s + d.users_count, 0)}
+                    </td>
+                    <td />
+                </tr>
+            )}
+            lockNote="Un departamento con personas no se puede eliminar: desactívalo o mueve antes a sus personas."
+            canDelete={(d) => d.users_count === 0}
+            deleteUrl={(d) => DepartmentController.destroy.url(d.id)}
+            panel={(editing, done) => (
+                <DepartmentPanel
+                    department={editing}
+                    nextPosition={nextPosition}
+                    done={done}
+                />
+            )}
+        />
     );
 }

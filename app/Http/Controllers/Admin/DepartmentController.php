@@ -3,23 +3,22 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Support\CatalogCounts;
 use App\Http\Requests\Admin\Departments\StoreDepartmentRequest;
 use App\Http\Requests\Admin\Departments\UpdateDepartmentRequest;
 use App\Models\Department;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class DepartmentController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(): Response
     {
         $this->authorize('viewAny', Department::class);
 
         $departments = Department::query()
             ->withCount('users')
-            ->when($request->query('search'), fn ($q, $search) => $q->where(fn ($sub) => $sub->where('name', 'like', "%{$search}%")->orWhere('code', 'like', "%{$search}%")))
             ->orderBy('position')
             ->orderBy('name')
             ->get()
@@ -34,17 +33,9 @@ class DepartmentController extends Controller
 
         return Inertia::render('admin/departments/index', [
             'departments' => $departments,
-            'filters' => [
-                'search' => $request->query('search', ''),
-            ],
+            'counts' => CatalogCounts::all(),
+            'nextPosition' => (int) Department::query()->max('position') + 10,
         ]);
-    }
-
-    public function create(): Response
-    {
-        $this->authorize('create', Department::class);
-
-        return Inertia::render('admin/departments/create');
     }
 
     public function store(StoreDepartmentRequest $request): RedirectResponse
@@ -59,25 +50,6 @@ class DepartmentController extends Controller
         return redirect()
             ->route('admin.departments.index')
             ->with('status', __('Departamento creado.'));
-    }
-
-    public function edit(Department $department): Response
-    {
-        $this->authorize('update', $department);
-
-        return Inertia::render('admin/departments/edit', [
-            'department' => [
-                'id' => $department->id,
-                'code' => $department->code,
-                'name' => $department->name,
-                'is_active' => $department->is_active,
-                'position' => $department->position,
-            ],
-            'can' => [
-                'delete' => (auth()->user()?->can('delete', $department) ?? false)
-                    && ! $department->users()->exists(),
-            ],
-        ]);
     }
 
     public function update(UpdateDepartmentRequest $request, Department $department): RedirectResponse

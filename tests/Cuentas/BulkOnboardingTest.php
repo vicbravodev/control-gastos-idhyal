@@ -78,6 +78,27 @@ class BulkOnboardingTest extends TestCase
         Queue::assertPushed(NotifySystem::class, 4);
     }
 
+    public function test_a_named_system_goes_to_everyone_and_is_added_to_who_already_existed(): void
+    {
+        $informes = $this->makeSystem('Informes CONASIM', 'notificaciones@conasim.test');
+        $informes->forceFill(['manages_access' => false])->save();
+
+        // Por dominio, Informes no se cuela aunque comparta dominio con CONASIM.
+        $this->artisan('cuentas:importar', ['archivo' => $this->file])->assertSuccessful();
+        $ana = Account::where('email', 'ana.perez@conasim.test')->first();
+        $this->assertSame([$this->conasim->id], $ana->systems->pluck('id')->all());
+        $version = $ana->version;
+
+        $this->artisan('cuentas:importar', ['archivo' => $this->file, '--sistema' => 'Informes CONASIM'])->assertSuccessful();
+
+        $this->assertEqualsCanonicalizing([$this->conasim->id, $informes->id], $ana->fresh()->systems->pluck('id')->all());
+        $this->assertSame($version + 1, $ana->fresh()->version);
+        $this->assertEqualsCanonicalizing([$informes->id], Account::where('email', 'eva@otro.test')->first()->systems->pluck('id')->all());
+        Queue::assertPushed(NotifySystem::class, fn (NotifySystem $job) => $job->clientId === $informes->id && $job->accountId === $ana->id);
+
+        $this->artisan('cuentas:importar', ['archivo' => $this->file, '--sistema' => 'No existe'])->assertFailed();
+    }
+
     public function test_invite_all_uninvited_of_one_system_then_resend_a_selection(): void
     {
         $this->artisan('cuentas:importar', ['archivo' => $this->file]);

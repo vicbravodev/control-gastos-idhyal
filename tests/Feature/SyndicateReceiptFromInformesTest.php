@@ -1,0 +1,131 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Company;
+use App\Models\Syndicate;
+use App\Models\SyndicateReceipt;
+use App\Models\User;
+use Database\Seeders\RoleSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia as Assert;
+use Tests\TestCase;
+
+/** Gastos CONASIM con informes conectado: las empresas de los recibos son las de la persona en informes. */
+class SyndicateReceiptFromInformesTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Syndicate $fesil;
+
+    private User $asesor;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config([
+            'brand.key' => 'conasim',
+            'services.informes' => ['url' => 'https://informes.test', 'secret' => 'secreto-gastos'],
+        ]);
+        $this->seed(RoleSeeder::class);
+        Http::preventStrayRequests();
+
+        $this->fesil = Syndicate::query()->create(['name' => 'Federación de Sindicatos Libres', 'short_name' => 'FESIL']);
+        $this->fesil->forceFill(['informes_id' => 7])->save();
+        // Sin sindicatos asignados aquí: lo que puede usar lo dice informes.
+        $this->asesor = User::factory()->forRole('asesor')->create(['cuentas_id' => (string) Str::uuid()]);
+    }
+
+    private function fakeInformes(array $companies): void
+    {
+        Http::fake(['informes.test/gastos/empresas' => Http::response($companies)]);
+    }
+
+    public function test_create_lists_the_companies_from_informes_under_the_paired_syndicate(): void
+    {
+        $this->fakeInformes([
+            ['id' => 41, 'name' => 'Aceros del Norte', 'branch' => 'Planta 2', 'syndicate_id' => 7],
+            ['id' => 42, 'name' => 'Sin pareja', 'branch' => null, 'syndicate_id' => 99],
+        ]);
+
+        $this->actingAs($this->asesor)->get(route('syndicate-receipts.create'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('fromInformes', true)
+                ->where('informesError', null)
+                ->has('syndicates', 1)
+                ->where('syndicates.0.id', $this->fesil->id)
+                ->where('syndicates.0.companies', [['id' => 41, 'name' => 'Aceros del Norte — Planta 2']]));
+
+        Http::assertSent(fn (HttpRequest $r) => $r->header('X-Cuentas-Actor') === [$this->asesor->cuentas_id] && $r->hasHeader('X-Cuentas-Firma'));
+    }
+
+    public function test_issuing_copies_the_company_and_the_receipt_keeps_its_name(): void
+    {
+        $this->fakeInformes([['id' => 41, 'name' => 'Aceros del Norte', 'branch' => null, 'syndicate_id' => 7]]);
+
+        $this->actingAs($this->asesor)->post(route('syndicate-receipts.store'), [
+            'company_id' => 41, 'amount_cents' => 150_000, 'issued_on' => now()->toDateString(), 'concept' => 'Cuota',
+        ])->assertSessionHasNoErrors();
+
+        $receipt = SyndicateReceipt::query()->sole();
+        $this->assertSame($this->fesil->id, $receipt->syndicate_id);
+        $this->assertSame(1, $receipt->folio);
+        $this->assertSame('Aceros del Norte', $receipt->company->name);
+        $this->assertSame(41, $receipt->company->informes_id);
+
+        // Al día siguiente la renombran en informes: el recibo viejo conserva su copia, el nuevo usa la misma empresa.
+        Http::fake(['informes.test/gastos/empresas' => Http::response([['id' => 41, 'name' => 'Aceros del Norte SA', 'branch' => null, 'syndicate_id' => 7]])]);
+        $this->actingAs($this->asesor)->post(route('syndicate-receipts.store'), [
+            'company_id' => 41, 'amount_cents' => 1, 'issued_on' => now()->toDateString(), 'concept' => 'Otra',
+        ])->assertSessionHasNoErrors();
+        $this->assertSame(1, Company::query()->count());
+
+        // Quien lo emitió lo ve y lo descarga aunque no tenga el sindicato asignado aquí.
+        $this->actingAs($this->asesor)->get(route('syndicate-receipts.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('receipts.total', 2));
+    }
+
+    public function test_a_company_not_among_yours_in_informes_is_rejected(): void
+    {
+        $this->fakeInformes([['id' => 41, 'name' => 'Aceros del Norte', 'branch' => null, 'syndicate_id' => 7]]);
+
+        $this->actingAs($this->asesor)->post(route('syndicate-receipts.store'), [
+            'company_id' => 55, 'amount_cents' => 1, 'issued_on' => now()->toDateString(), 'concept' => 'x',
+        ])->assertSessionHasErrors('company_id');
+        $this->assertSame(0, SyndicateReceipt::query()->count());
+    }
+
+    public function test_informes_down_or_unknown_person_says_why(): void
+    {
+        Http::fake(['informes.test/gastos/empresas' => Http::response(['message' => 'x'], 403)]);
+
+        $this->actingAs($this->asesor)->get(route('syndicate-receipts.create'))
+            ->assertInertia(fn (Assert $page) => $page->has('syndicates', 0)->where('informesError', 'No tienes usuario activo en Informes. Pide que te den acceso.'));
+    }
+
+    public function test_companies_are_not_registered_here_anymore(): void
+    {
+        $admin = User::factory()->forRole('super_admin')->create();
+        $this->actingAs($admin)->post(route('companies.store'), ['syndicate_id' => $this->fesil->id, 'name' => 'Libre'])->assertNotFound();
+    }
+
+    public function test_pairing_matches_syndicates_by_name_or_by_hand(): void
+    {
+        $fenasip = Syndicate::query()->create(['name' => 'Federación Nacional de Sindicatos Progresistas']);
+        $otro = Syndicate::query()->create(['name' => 'Nombre distinto']);
+        Http::fake(['informes.test/gastos/sindicatos' => Http::response([
+            ['id' => 7, 'name' => 'FEDERACION DE SINDICATOS LIBRES', 'is_active' => true],
+            ['id' => 8, 'name' => 'Federacion  Nacional de Sindicatos Progresistas', 'is_active' => true],
+            ['id' => 9, 'name' => 'Otro nombre', 'is_active' => true],
+        ])]);
+
+        $this->artisan('gastos:emparejar-sindicatos', ['--par' => ["{$otro->id}:9"]])->assertSuccessful();
+
+        $this->assertSame(7, $this->fesil->fresh()->informes_id);
+        $this->assertSame(8, $fenasip->fresh()->informes_id);
+        $this->assertSame(9, $otro->fresh()->informes_id);
+    }
+}

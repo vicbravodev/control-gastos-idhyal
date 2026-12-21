@@ -78,7 +78,13 @@ class AccountController
             'sistemas' => $this->systems(),
             // ponytail: una llamada por sistema, en serie (son dos); Http::pool si llegan a ser más.
             'accesos' => $account->systems()->whereNotNull('webhook_secret')->orderBy('name')->get()
-                ->map(fn (Client $client) => ['sistema' => ['id' => $client->id, 'nombre' => $client->name], ...$this->readAccess($client, $request->user(), $account)])
+                ->map(fn (Client $client) => [
+                    'sistema' => ['id' => $client->id, 'nombre' => $client->name],
+                    // Informes da su propio rol y alcance: aquí solo el enlace.
+                    ...($client->manages_access
+                        ? [...$this->readAccess($client, $request->user(), $account), 'enlace' => null]
+                        : ['datos' => null, 'error' => null, 'enlace' => $client->homeUrl()]),
+                ])
                 ->values(),
         ]);
     }
@@ -86,7 +92,7 @@ class AccountController
     /** Guarda en un gastos el rol, la región, el área y los sindicatos; el gastos valida con los permisos de quien actúa. */
     public function updateAccess(Request $request, Account $account, Client $client): RedirectResponse
     {
-        abort_unless($account->systems()->whereKey($client->id)->exists(), 404);
+        abort_unless($client->manages_access && $account->systems()->whereKey($client->id)->exists(), 404);
         $bag = $request->header('X-Inertia-Error-Bag', 'default');
         $data = $request->only(['role_id', 'region_id', 'state_id', 'department_id', 'syndicate_ids']);
 

@@ -13,7 +13,7 @@ class Client extends PassportClient
 {
     protected function casts(): array
     {
-        return ['webhook_secret' => 'encrypted'];
+        return ['webhook_secret' => 'encrypted', 'manages_access' => 'boolean'];
     }
 
     /** Son sistemas propios: no se pide "¿autorizas a esta app?". */

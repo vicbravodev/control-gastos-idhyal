@@ -15,7 +15,7 @@ La marca se elige con `APP_BRAND=idhyal|conasim` (`config/brand.php`, `App\Suppo
 - No correr `config:cache` ni `optimize` en local: las dos instancias comparten `bootstrap/cache`.
 - `npm` y `artisan` corren dentro del contenedor.
 - Producción: cada instancia con su `.env` y con `APP_BRAND`, `APP_NAME`, `APP_KEY` y `MAIL_FROM_ADDRESS` propios.
-  `APP_NAME` da los prefijos de sesión, caché, Redis y Horizon. `APP_BRAND` va en el `.env`, no como variable del contenedor.
+  `APP_NAME` da los prefijos de sesión, caché, Redis y Horizon. En local `APP_BRAND` va en el `.env`; en Dokploy, en la pestaña Environment de cada app.
 
 ## Local
 La primera vez, además: crear la base `conasim` (`createdb` en el servicio `pgsql`).

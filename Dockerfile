@@ -28,4 +28,5 @@ RUN composer dump-autoload --optimize --no-dev \
 
 # --- Imagen final -------------------------------------------------------------
 FROM base
+ENV PHP_OPCACHE_ENABLE=1
 COPY --from=build --chown=www-data:www-data /var/www/html /var/www/html

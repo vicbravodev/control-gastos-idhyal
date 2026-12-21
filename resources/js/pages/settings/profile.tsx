@@ -43,6 +43,8 @@ export default function Profile({
     company: Company;
 }) {
     const user = usePage().props.auth.user!;
+    // Con cuentas, nombre y correo se cambian allá.
+    const fromCuentas = Boolean(usePage().props.cuentas?.url);
     const companyRows: [string, string | null][] = [
         ['Rol', company.role],
         ['Área', company.department],
@@ -107,6 +109,7 @@ export default function Profile({
                                         defaultValue={user.name}
                                         name="name"
                                         required
+                                        readOnly={fromCuentas}
                                         autoComplete="name"
                                     />
                                     <InputError message={errors.name} />
@@ -156,8 +159,16 @@ export default function Profile({
                                     defaultValue={user.email}
                                     name="email"
                                     required
+                                    readOnly={fromCuentas}
                                     autoComplete="username"
                                 />
+                                {fromCuentas && (
+                                    <p className="text-xs text-ink-3">
+                                        Nombre, correo y contraseña se cambian
+                                        en tu cuenta, y valen para todos los
+                                        sistemas.
+                                    </p>
+                                )}
                                 <InputError message={errors.email} />
                                 {mustVerifyEmail &&
                                 user.email_verified_at === null ? (

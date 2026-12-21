@@ -1,8 +1,9 @@
 <?php
 
+use App\Http\Middleware\EnsureCuentasSession;
 use App\Http\Middleware\EnsureUserHasRole;
-use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\EnsureUserIsActive;
+use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Support\AppMode;
 use Illuminate\Console\Scheduling\Schedule;
@@ -24,6 +25,8 @@ return Application::configure(basePath: dirname(__DIR__))
             HandleAppearance::class,
             EnsureUserIsActive::class,
             HandleInertiaRequests::class,
+            // Después de Inertia: la pantalla de «acceso pendiente» necesita los datos compartidos.
+            EnsureCuentasSession::class,
             AddLinkHeadersForPreloadedAssets::class,
         ]);
 

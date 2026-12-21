@@ -5,11 +5,14 @@ namespace App\Providers;
 use App\Cuentas\Http\FullPageLoginResponse;
 use App\Cuentas\Models\Account;
 use App\Cuentas\Models\Client;
+use App\Http\Responses\CuentasLogoutResponse;
 use App\Support\AppMode;
+use App\Support\Cuentas;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Fortify\Contracts\LoginResponse;
+use Laravel\Fortify\Contracts\LogoutResponse;
 use Laravel\Fortify\Contracts\TwoFactorLoginResponse;
 use Laravel\Fortify\Fortify;
 use Laravel\Passport\Passport;
@@ -25,6 +28,12 @@ class CuentasServiceProvider extends ServiceProvider
     {
         if (! AppMode::cuentas()) {
             Passport::ignoreRoutes();
+
+            if (Cuentas::enabled()) {
+                // Contraseña, recuperación y doble factor viven en cuentas.
+                config(['fortify.features' => []]);
+                $this->app->singleton(LogoutResponse::class, CuentasLogoutResponse::class);
+            }
 
             return;
         }
@@ -48,11 +57,22 @@ class CuentasServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        if (Cuentas::enabled()) {
+            // Entrar siempre es por cuentas: /login manda allá y el formulario local no acepta a nadie.
+            Fortify::loginView(fn () => redirect()->route('cuentas.redirect'));
+            Fortify::authenticateUsing(fn () => null);
+
+            return;
+        }
+
         if (! AppMode::cuentas()) {
             return;
         }
 
         Passport::useClientModel(Client::class);
+        // En local (Sail en Mac) el volumen muestra las llaves con permisos 770 y Passport las rechazaría.
+        // En producción las llaves llegan por variable de entorno, no como archivo.
+        Passport::$validateKeyPermissions = ! $this->app->isLocal();
         // La llave solo sirve para preguntar quién es la persona, justo después de entrar.
         Passport::tokensExpireIn(now()->addMinutes(5));
         Passport::refreshTokensExpireIn(now()->addMinutes(5));

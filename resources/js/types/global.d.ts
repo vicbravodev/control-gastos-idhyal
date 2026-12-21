@@ -16,6 +16,8 @@ declare module '@inertiajs/core' {
                 receipt_photos: boolean;
             };
             auth: Auth;
+            /** Con cuentas encendido, su dirección: nombre, correo, contraseña y altas se manejan allá. */
+            cuentas?: { url: string | null };
             flash?: { status?: string | null };
             [key: string]: unknown;
         };

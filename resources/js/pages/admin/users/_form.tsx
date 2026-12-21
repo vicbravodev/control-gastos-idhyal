@@ -1,4 +1,4 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { Check, Info } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
@@ -148,6 +148,8 @@ export function UserFormBody({
     withPassword: boolean;
     actions: ReactNode;
 }) {
+    // Con cuentas, nombre y correo se cambian allá.
+    const fromCuentas = Boolean(usePage().props.cuentas?.url);
     const [states, setStates] = useState<Opt[]>([]);
     // Sin región no hay estados que elegir.
     const visibleStates = data.region_id === NONE ? [] : states;
@@ -188,6 +190,7 @@ export function UserFormBody({
                                 }
                                 placeholder="Nombre y apellidos"
                                 autoComplete="off"
+                                readOnly={fromCuentas}
                                 required
                             />
                         </Campo>
@@ -202,6 +205,7 @@ export function UserFormBody({
                                 placeholder="persona@empresa.com"
                                 autoComplete="off"
                                 spellCheck={false}
+                                readOnly={fromCuentas}
                                 required
                             />
                         </Campo>

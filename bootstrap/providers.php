@@ -6,8 +6,9 @@ use App\Providers\FortifyServiceProvider;
 use App\Providers\HorizonServiceProvider;
 
 return [
-    CuentasServiceProvider::class,
     AppServiceProvider::class,
     FortifyServiceProvider::class,
     HorizonServiceProvider::class,
+    // Al final: en gastos con cuentas encendido, reemplaza el login local de FortifyServiceProvider.
+    CuentasServiceProvider::class,
 ];

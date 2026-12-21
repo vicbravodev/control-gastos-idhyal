@@ -51,7 +51,7 @@ class NotifySystem implements ShouldQueue
         ])
             ->withBody($body, 'application/json')
             ->timeout(10)
-            ->post($client->homeUrl().'/cuentas/aviso')
+            ->post(rtrim($client->webhook_url ?? $client->homeUrl(), '/').'/cuentas/aviso')
             ->throw();
     }
 }

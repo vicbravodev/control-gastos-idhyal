@@ -1,4 +1,4 @@
-import { Form, Head, Link, router } from '@inertiajs/react';
+import { Form, Head, Link, router, usePage } from '@inertiajs/react';
 import { Pencil, Plus, Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import RoleController from '@/actions/App/Http/Controllers/Admin/RoleController';
@@ -63,6 +63,7 @@ export default function AdminUsersIndex({
     roleCounts: Record<string, number>;
     statusCounts: { active: number; deactivated: number };
 }) {
+    const cuentasUrl = usePage().props.cuentas?.url;
     const apply = (next: Partial<Filters>) => {
         const q = { ...filters, ...next };
         router.get(
@@ -130,12 +131,21 @@ export default function AdminUsersIndex({
                             y estado trabaja.
                         </p>
                     </div>
-                    <Button asChild>
-                        <Link href={StaffUserController.create.url()}>
-                            <Plus />
-                            Nuevo usuario
-                        </Link>
-                    </Button>
+                    {cuentasUrl ? (
+                        // Con cuentas, las altas y bajas se hacen allá; aquí llegan sin rol.
+                        <Button asChild>
+                            <a href={`${cuentasUrl}usuarios`}>
+                                Administrar accesos
+                            </a>
+                        </Button>
+                    ) : (
+                        <Button asChild>
+                            <Link href={StaffUserController.create.url()}>
+                                <Plus />
+                                Nuevo usuario
+                            </Link>
+                        </Button>
+                    )}
                 </div>
 
                 <section className="overflow-hidden rounded-md border border-line bg-sheet">
@@ -317,7 +327,8 @@ export default function AdminUsersIndex({
                                             </td>
                                             <td className="px-5 py-3">
                                                 <div className="flex justify-end gap-2">
-                                                    {u.deactivated_at ? (
+                                                    {u.deactivated_at &&
+                                                    !cuentasUrl ? (
                                                         <Form
                                                             {...StaffUserController.reactivate.form(
                                                                 u.id,

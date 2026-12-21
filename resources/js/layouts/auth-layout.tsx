@@ -1,6 +1,7 @@
 import { usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import AppLogoIcon from '@/components/app-logo-icon';
+import { cn } from '@/lib/utils';
 
 /**
  * Acceso: panel de marca a la izquierda y la hoja con el formulario a la derecha.
@@ -32,7 +33,13 @@ export default function AuthLayout({
         <div className="grid min-h-svh grid-rows-[auto_1fr] bg-paper lg:grid-cols-[560px_minmax(0,1fr)] lg:grid-rows-none">
             <aside className="flex flex-col border-t-4 border-brand-accent bg-brand-deep px-6 py-5 text-white lg:px-16 lg:py-14">
                 <div className="flex items-center gap-4">
-                    <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-md bg-white lg:size-[72px]">
+                    <span
+                        className={cn(
+                            'grid h-10 shrink-0 place-items-center overflow-hidden rounded-md bg-white lg:h-[72px]',
+                            // Cuentas lleva los logos de todas las empresas.
+                            brand.logos ? 'px-2' : 'w-10 lg:w-[72px]',
+                        )}
+                    >
                         <AppLogoIcon className="size-8 lg:size-16" />
                     </span>
                     <span>

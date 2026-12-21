@@ -7,6 +7,7 @@ use App\Models\ApprovalPolicy;
 use App\Services\Inbox\PendingInbox;
 use App\Support\AppMode;
 use App\Support\Brand;
+use App\Support\Cuentas;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Inertia\Middleware;

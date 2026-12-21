@@ -88,7 +88,7 @@ APP_NAME="Cuentas"
 APP_URL=https://cuentas.idhyal.com
 DB_DATABASE=cuentas
 QUEUE_CONNECTION=redis                 # los avisos a cada gastos salen por Horizon, con reintentos
-MAIL_FROM_ADDRESS=notificaciones@idhyal.com
+MAIL_FROM_ADDRESS=notificaciones@idhyal.com   # solo si la persona aún no tiene sistema; si no, el de su empresa
 PASSPORT_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----"
 PASSPORT_PUBLIC_KEY="-----BEGIN PUBLIC KEY-----\n...\n-----END PUBLIC KEY-----"
 ```
@@ -107,14 +107,37 @@ sesión sirva para los dos sistemas.
 Primer arranque, desde la terminal del contenedor `web` de cuentas:
 
 ```
-php artisan cuentas:sistema "Gastos IDHYAL" https://gastos.idhyal.com
-php artisan cuentas:sistema "Gastos CONASIM" https://gastos.conasim.com
+php artisan cuentas:sistema "IDHYAL" https://gastos.idhyal.com notificaciones@idhyal.com
+php artisan cuentas:sistema "CONASIM" https://gastos.conasim.com notificaciones@conasim.com
 php artisan cuentas:admin <correo> "<nombre>"
 ```
 
 `cuentas:sistema` imprime `CUENTAS_CLIENT_ID`, `CUENTAS_CLIENT_SECRET` y `CUENTAS_WEBHOOK_SECRET`, que van
 en el Environment de ese gastos; no se vuelven a mostrar. `cuentas:admin` imprime un enlace para crear la
-contraseña; al entrar, el panel pide activar el doble factor antes de dejarlo administrar.
+contraseña; al entrar, el panel pide activar el doble factor antes de dejarlo administrar. El primer
+administrador entra a todos los sistemas registrados.
+
+### Encender cuentas en cada gastos
+
+En el Environment de IDHYAL y de CONASIM, además de lo de arriba:
+
+```
+CUENTAS_URL=https://cuentas.idhyal.com
+CUENTAS_CLIENT_ID=...
+CUENTAS_CLIENT_SECRET=...
+CUENTAS_WEBHOOK_SECRET=...
+```
+
+Con `CUENTAS_URL` puesto, `/login` manda a cuentas y el formulario de contraseña local deja de aceptar a
+nadie. Contraseña, doble factor, altas y bajas se hacen en cuentas; rol, región y estado se siguen dando en
+cada gastos (quien entra por primera vez ve «acceso pendiente» hasta tener rol). La sesión dura máximo 10 horas.
+
+Comandos de cada gastos:
+
+- `gastos:enlazar <correo> <cuentas_id>`: une a un usuario que ya existía aquí con su persona de cuentas,
+  sin perder rol ni historial. Nunca se enlaza solo por correo.
+- `gastos:asignar-rol <correo> <rol>`: da rol desde la terminal (para el primer administrador).
+- `gastos:login-link <correo>`: enlace de un solo uso, vence en 10 minutos, por si cuentas no responde.
 
 ## Archivos
 

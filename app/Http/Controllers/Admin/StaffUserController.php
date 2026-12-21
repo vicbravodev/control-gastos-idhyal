@@ -10,11 +10,13 @@ use App\Models\Permission;
 use App\Models\Region;
 use App\Models\Role;
 use App\Models\User;
+use App\Support\Cuentas;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 class StaffUserController extends Controller
 {
@@ -57,15 +59,22 @@ class StaffUserController extends Controller
         ]);
     }
 
-    public function create(): Response
+    public function create(): Response|SymfonyResponse
     {
         $this->authorize('manageStaffDirectory', User::class);
+
+        // Con cuentas, las altas se hacen allá; aquí llegan sin rol y se les asigna.
+        if (Cuentas::enabled()) {
+            return Inertia::location(Cuentas::url('usuarios/nuevo'));
+        }
 
         return Inertia::render('admin/users/create', $this->formShared());
     }
 
     public function store(StoreStaffUserRequest $request): RedirectResponse
     {
+        abort_if(Cuentas::enabled(), 404);
+
         User::query()->create([
             'name' => $request->string('name')->toString(),
             'email' => $request->string('email')->toString(),
@@ -103,9 +112,12 @@ class StaffUserController extends Controller
 
     public function update(UpdateStaffUserRequest $request, User $user): RedirectResponse
     {
+        $fromCuentas = Cuentas::enabled();
+
         $user->update([
-            'name' => $request->string('name')->toString(),
-            'email' => $request->string('email')->toString(),
+            // Con cuentas, nombre y correo se cambian allá.
+            'name' => $fromCuentas ? $user->name : $request->string('name')->toString(),
+            'email' => $fromCuentas ? $user->email : $request->string('email')->toString(),
             'username' => $request->filled('username')
                 ? $request->string('username')->toString()
                 : null,
@@ -125,9 +137,14 @@ class StaffUserController extends Controller
             ->with('status', __('Usuario actualizado.'));
     }
 
-    public function deactivate(Request $request, User $user): RedirectResponse
+    public function deactivate(Request $request, User $user): RedirectResponse|SymfonyResponse
     {
         $this->authorize('manageStaffDirectory', User::class);
+
+        // Con cuentas, el acceso se quita y se devuelve allá; si no, el siguiente aviso lo desharía.
+        if (Cuentas::enabled()) {
+            return Inertia::location(Cuentas::url('usuarios'));
+        }
         abort_if($user->is($request->user()), 422, __('No puedes darte de baja a ti mismo.'));
 
         $user->forceFill(['deactivated_at' => now()])->save();
@@ -135,9 +152,14 @@ class StaffUserController extends Controller
         return back()->with('status', __(':name quedó dado de baja. Ya no puede entrar.', ['name' => $user->name]));
     }
 
-    public function reactivate(User $user): RedirectResponse
+    public function reactivate(User $user): RedirectResponse|SymfonyResponse
     {
         $this->authorize('manageStaffDirectory', User::class);
+
+        // Con cuentas, el acceso se quita y se devuelve allá; si no, el siguiente aviso lo desharía.
+        if (Cuentas::enabled()) {
+            return Inertia::location(Cuentas::url('usuarios'));
+        }
 
         $user->forceFill(['deactivated_at' => null])->save();
 

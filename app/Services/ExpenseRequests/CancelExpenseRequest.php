@@ -9,6 +9,7 @@ use App\Models\DocumentEvent;
 use App\Models\ExpenseRequest;
 use App\Models\User;
 use App\Services\Approvals\Exceptions\InvalidApprovalStateException;
+use App\Services\Approvals\ExpenseRequestApprovalService;
 use App\Services\Budgets\ExpenseRequestBudgetLedgerWriter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -17,6 +18,8 @@ final class CancelExpenseRequest
 {
     public function __construct(
         private readonly ExpenseRequestBudgetLedgerWriter $budgetLedger,
+        private readonly ExpenseRequestApprovalService $approvals,
+        private readonly ExpenseRequestNotificationDispatcher $notifications,
     ) {}
 
     public function cancel(ExpenseRequest $expenseRequest, User $actor, string $note): void
@@ -39,6 +42,11 @@ final class CancelExpenseRequest
                 throw new InvalidApprovalStateException('This expense request cannot be cancelled in its current state.');
             }
 
+            // A quiénes ya se les pidió aprobarla: hay que avisarles que ya no.
+            $locked->loadMissing('user');
+            $activeApprovals = $this->approvals->activePendingApprovals($locked);
+            $wasPendingPayment = $locked->status === ExpenseRequestStatus::PendingPayment;
+
             foreach ($locked->approvals as $approval) {
                 if ($approval->status === ApprovalInstanceStatus::Pending) {
                     $approval->update(['status' => ApprovalInstanceStatus::Skipped]);
@@ -59,6 +67,8 @@ final class CancelExpenseRequest
                 'actor_user_id' => $actor->id,
                 'note' => $note,
             ]);
+
+            DB::afterCommit(fn () => $this->notifications->notifyOnCancelled($locked, $actor, $note, $activeApprovals, $wasPendingPayment));
         });
     }
 }

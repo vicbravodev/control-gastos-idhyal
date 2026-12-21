@@ -5,6 +5,7 @@ namespace App\Notifications\ExpenseRequests;
 use App\Models\ExpenseReport;
 use App\Models\ExpenseRequest;
 use App\Notifications\ExpenseRequests\Concerns\BuildsExpenseRequestMail;
+use App\Notifications\ExpenseRequests\Concerns\RespectsMailPreferences;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -17,6 +18,7 @@ use Illuminate\Notifications\Notification;
 class CfdiSatAlertNotification extends Notification implements ShouldQueue
 {
     use BuildsExpenseRequestMail, Queueable;
+    use RespectsMailPreferences;
 
     public function __construct(
         public ExpenseRequest $expenseRequest,

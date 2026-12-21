@@ -4,6 +4,7 @@ namespace App\Notifications\ExpenseRequests;
 
 use App\Models\ExpenseRequest;
 use App\Notifications\ExpenseRequests\Concerns\BuildsExpenseRequestMail;
+use App\Notifications\ExpenseRequests\Concerns\RespectsMailPreferences;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -13,6 +14,7 @@ class ExpenseRequestOverCapExtensionRequestedNotification extends Notification i
 {
     use BuildsExpenseRequestMail;
     use Queueable;
+    use RespectsMailPreferences;
 
     public function __construct(public ExpenseRequest $expenseRequest) {}
 

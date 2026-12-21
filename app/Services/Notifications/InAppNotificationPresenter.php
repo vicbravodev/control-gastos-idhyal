@@ -80,6 +80,17 @@ final class InAppNotificationPresenter
                 ]),
                 'expense_request_id' => $expenseRequestId,
             ],
+            'expense_request.cancelled' => [
+                'title' => __('Solicitud cancelada'),
+                'body_lines' => self::filterLines([
+                    isset($data['actor_name']) && is_string($data['actor_name'])
+                        ? __('La canceló :name.', ['name' => $data['actor_name']])
+                        : null,
+                    isset($data['note']) && is_string($data['note']) ? __('Motivo: :note', ['note' => $data['note']]) : null,
+                    $folio !== null ? __('Folio: :folio', ['folio' => $folio]) : null,
+                ]),
+                'expense_request_id' => $expenseRequestId,
+            ],
             'expense_request.sat_alert' => [
                 'title' => __('Alerta del SAT en una factura comprobada'),
                 'body_lines' => self::filterLines([

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Enums\NotificationTopic;
 use App\Enums\UserGender;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Translation\HasLocalePreference;
@@ -57,7 +58,16 @@ class User extends Authenticatable implements HasLocalePreference
             'two_factor_confirmed_at' => 'datetime',
             'hire_date' => 'date',
             'gender' => UserGender::class,
+            'notification_preferences' => 'array',
         ];
+    }
+
+    /**
+     * Correos que la persona apagó: ['to_approve' => false, ...]. Sin dato, llega.
+     */
+    public function wantsMailFor(NotificationTopic $topic): bool
+    {
+        return ($this->notification_preferences['mail'][$topic->value] ?? true) !== false;
     }
 
     /**

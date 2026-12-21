@@ -404,6 +404,38 @@ class ExpenseRequestApprovalService
      * @throws InvalidApprovalStateException
      * @throws NoActiveApprovalPolicyException
      */
+    /**
+     * Pasos pendientes del grupo que hoy toca aprobar (a esos aprobadores ya se les avisó).
+     *
+     * @return Collection<int, ExpenseRequestApproval>
+     */
+    public function activePendingApprovals(ExpenseRequest $expenseRequest): Collection
+    {
+        $approvals = $expenseRequest->approvals
+            ->filter(fn (ExpenseRequestApproval $a) => ($a->reason ?? ExpenseRequestApprovalReason::Initial) === ExpenseRequestApprovalReason::Initial)
+            ->sortBy('step_order')
+            ->values();
+        if ($approvals->isEmpty()) {
+            return collect();
+        }
+
+        try {
+            [$orderedSteps, $orderOffset, $virtualApprovals] = $this->chainFor($expenseRequest, $approvals);
+            $groups = ApprovalStepGrouper::stepOrderGroups($orderedSteps);
+            $activeIndex = ApprovalStepGrouper::firstIncompleteGroupIndex($virtualApprovals, $groups, $orderedSteps);
+        } catch (NoActiveApprovalPolicyException|InvalidApprovalStateException) {
+            return collect();
+        }
+        if ($activeIndex === null) {
+            return collect();
+        }
+
+        return $approvals
+            ->filter(fn (ExpenseRequestApproval $a): bool => $a->status === ApprovalInstanceStatus::Pending
+                && in_array($a->step_order - $orderOffset, $groups[$activeIndex], true))
+            ->values();
+    }
+
     private function chainFor(ExpenseRequest $expenseRequest, Collection $approvals): array
     {
         $snapshot = ApprovalChainSnapshot::steps($approvals);

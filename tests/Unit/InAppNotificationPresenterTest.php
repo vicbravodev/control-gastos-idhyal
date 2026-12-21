@@ -26,6 +26,7 @@ class InAppNotificationPresenterTest extends TestCase
         foreach ([
             'expense_request.pending_payment',
             'expense_request.sat_alert',
+            'expense_request.cancelled',
             'expense_request.over_cap_extension_requested',
             'expense_request.over_cap_extension_approved',
             'expense_request.over_cap_extension_rejected',

@@ -9,6 +9,7 @@ use App\Enums\SettlementStatus;
 use App\Models\DocumentEvent;
 use App\Models\ExpenseReport;
 use App\Models\ExpenseRequest;
+use App\Models\AppSetting;
 use App\Models\Settlement;
 use App\Models\User;
 use App\Notifications\ExpenseRequests\SettlementClosedNotification;
@@ -226,22 +227,27 @@ class SettlementLiquidationHttpTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_reminder_command_notifies_after_one_day_pending(): void
+    public function test_reminder_command_follows_configured_days(): void
     {
         $this->seedRoles();
         Notification::fake();
 
         [$requester, $expenseRequest, $accounting] = $this->settlementPendingSetup();
+        AppSetting::put(AppSetting::SETTLEMENT_REMINDER_DAYS, '3,7');
+        AppSetting::put(AppSetting::SETTLEMENT_REMINDER_REPEAT_DAYS, '5');
 
         $settlement = Settlement::query()->firstOrFail();
-        $settlement->forceFill([
-            'created_at' => now()->subDays(2),
-            'updated_at' => now()->subDays(2),
-        ])->save();
+        $sent = [];
+        foreach ([1, 2, 3, 4, 7, 8, 12, 17, 18] as $days) {
+            $settlement->forceFill(['created_at' => now()->subDays($days)])->save();
+            Notification::fake();
+            $this->artisan('settlements:send-pending-reminders')->assertSuccessful();
+            if (Notification::sent($requester, SettlementPendingReminderNotification::class)->isNotEmpty()) {
+                $sent[] = $days;
+                Notification::assertSentTo($accounting, SettlementPendingReminderNotification::class);
+            }
+        }
 
-        $this->artisan('settlements:send-pending-reminders')->assertSuccessful();
-
-        Notification::assertSentTo($requester, SettlementPendingReminderNotification::class);
-        Notification::assertSentTo($accounting, SettlementPendingReminderNotification::class);
+        $this->assertSame([3, 7, 12, 17], $sent);
     }
 }

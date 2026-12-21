@@ -5,6 +5,7 @@ namespace App\Notifications\ExpenseRequests;
 use App\Models\ExpenseRequest;
 use App\Models\User;
 use App\Notifications\ExpenseRequests\Concerns\BuildsExpenseRequestMail;
+use App\Notifications\ExpenseRequests\Concerns\RespectsMailPreferences;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -14,6 +15,7 @@ class ExpenseRequestApprovalProgressNotification extends Notification implements
 {
     use BuildsExpenseRequestMail;
     use Queueable;
+    use RespectsMailPreferences;
 
     /**
      * @param  array{total_groups: int, remaining_groups: int, completed_groups: int}|null  $progress

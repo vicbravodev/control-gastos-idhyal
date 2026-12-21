@@ -12,7 +12,6 @@ declare module '@inertiajs/core' {
                 modules: { syndicates: boolean; receipts: boolean };
             };
             auth: Auth;
-            sidebarOpen: boolean;
             flash?: { status?: string | null };
             [key: string]: unknown;
         };

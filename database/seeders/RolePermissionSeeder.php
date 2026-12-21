@@ -66,6 +66,7 @@ class RolePermissionSeeder extends Seeder
         return [
             'super_admin' => $allSlugs,
             'secretario_general' => [
+                'approval.fallback',
                 'expense_request.view_any',
                 'expense_request.view_pending_balances',
                 'expense_request.create',

@@ -12,6 +12,7 @@ use App\Models\ApprovalPolicyStep;
 use App\Models\DocumentEvent;
 use App\Models\ExpenseConcept;
 use App\Models\ExpenseRequest;
+use App\Models\Payment;
 use App\Models\Role;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
@@ -162,7 +163,7 @@ class ExpenseRequestCancellationHttpTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_owner_cannot_cancel_when_pending_payment(): void
+    public function test_owner_can_cancel_when_pending_payment(): void
     {
         $requester = User::factory()->create();
         $expense = ExpenseRequest::factory()->create([
@@ -172,9 +173,42 @@ class ExpenseRequestCancellationHttpTest extends TestCase
         ]);
 
         $this->actingAs($requester)
-            ->post(route('expense-requests.cancel', $expense), [
-                'note' => 'Demasiado tarde',
-            ])
+            ->post(route('expense-requests.cancel', $expense), ['note' => 'Cambio de planes'])
+            ->assertRedirect();
+
+        $this->assertSame(ExpenseRequestStatus::Cancelled, $expense->fresh()->status);
+    }
+
+    public function test_nobody_cancels_after_payment(): void
+    {
+        $this->seedRoles();
+        $requester = User::factory()->create();
+        $expense = ExpenseRequest::factory()->create([
+            'user_id' => $requester->id,
+            'status' => ExpenseRequestStatus::AwaitingExpenseReport,
+            'approved_amount_cents' => 40_000,
+        ]);
+        Payment::factory()->create(['expense_request_id' => $expense->id, 'amount_cents' => 40_000]);
+
+        $this->actingAs($requester)
+            ->post(route('expense-requests.cancel', $expense), ['note' => 'Tarde'])
+            ->assertForbidden();
+        $this->actingAs(User::factory()->forRole('contabilidad')->create())
+            ->post(route('expense-requests.cancel', $expense), ['note' => 'Tarde'])
+            ->assertForbidden();
+    }
+
+    public function test_other_roles_cannot_cancel_someone_elses_request(): void
+    {
+        $this->seedRoles();
+        $expense = ExpenseRequest::factory()->create([
+            'user_id' => User::factory()->create()->id,
+            'status' => ExpenseRequestStatus::PendingPayment,
+            'approved_amount_cents' => 40_000,
+        ]);
+
+        $this->actingAs(User::factory()->forRole('coord_regional')->create())
+            ->post(route('expense-requests.cancel', $expense), ['note' => 'No'])
             ->assertForbidden();
     }
 }

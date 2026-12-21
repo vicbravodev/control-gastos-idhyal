@@ -65,7 +65,7 @@ final class ExpenseRequestBudgetLedgerWriter
             return;
         }
 
-        $totalReported = (int) $expenseRequest->expenseReports()->sum('reported_amount_cents');
+        $totalReported = $expenseRequest->recognizedReportedCents();
         $delta = $totalReported - $approved;
         if ($delta <= 0) {
             return;
@@ -106,6 +106,38 @@ final class ExpenseRequestBudgetLedgerWriter
             'source_id' => $payment->getKey(),
             'reverses_ledger_entry_id' => null,
         ]);
+    }
+
+    /**
+     * Revierte los apartados de una solicitud que se cancela antes del pago.
+     */
+    public function releaseCommits(ExpenseRequest $expenseRequest): void
+    {
+        $commits = BudgetLedgerEntry::query()
+            ->where('source_type', $expenseRequest->getMorphClass())
+            ->where('source_id', $expenseRequest->getKey())
+            ->where('entry_type', BudgetLedgerEntryType::Commit)
+            ->get();
+
+        foreach ($commits as $commit) {
+            $alreadyReversed = BudgetLedgerEntry::query()
+                ->where('entry_type', BudgetLedgerEntryType::Reverse)
+                ->where('reverses_ledger_entry_id', $commit->id)
+                ->exists();
+            if ($alreadyReversed) {
+                continue;
+            }
+
+            BudgetLedgerEntry::query()->create([
+                'budget_id' => $commit->budget_id,
+                'entry_type' => BudgetLedgerEntryType::Reverse,
+                'amount_cents' => $commit->amount_cents,
+                'reason' => $commit->reason,
+                'source_type' => $expenseRequest->getMorphClass(),
+                'source_id' => $expenseRequest->getKey(),
+                'reverses_ledger_entry_id' => $commit->id,
+            ]);
+        }
     }
 
     private function hasCommitEntryForReason(ExpenseRequest $expenseRequest, ExpenseRequestApprovalReason $reason): bool

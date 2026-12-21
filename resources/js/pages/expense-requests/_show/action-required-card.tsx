@@ -69,11 +69,12 @@ export default function ActionRequiredCard({
 
     if (canSubmitExpenseReport) {
         return (
-            <Section label="Acción requerida: presentar comprobación">
+            <Section label="Acción requerida: comprobar gastos">
                 <ExpenseReportSubmitCard
                     expenseRequestId={expenseRequest.id}
                     defaultReportedCents={defaultReportedCents}
                     canSubmit={canSubmitExpenseReport}
+                    reports={expenseRequest.expense_reports}
                 />
             </Section>
         );

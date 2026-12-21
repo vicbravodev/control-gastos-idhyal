@@ -4,6 +4,7 @@ namespace App\Services\ExpenseRequests;
 
 use App\Enums\ApprovalPolicyDocumentType;
 use App\Models\ExpenseRequest;
+use App\Services\Approvals\ApprovalChainSnapshot;
 use App\Services\Approvals\ApprovalChainValidator;
 use App\Services\Approvals\ApprovalPolicyResolver;
 use App\Services\Approvals\ApprovalStepGrouper;
@@ -30,24 +31,23 @@ final class ExpenseRequestApprovalProgressResolver
             return null;
         }
 
-        try {
-            $policy = $this->resolver->resolve(
-                ApprovalPolicyDocumentType::ExpenseRequest,
-                $expenseRequest->user,
-            );
-        } catch (NoActiveApprovalPolicyException) {
-            return null;
-        }
-
-        $orderedSteps = $policy->steps->sortBy('step_order')->values();
-        $groups = ApprovalStepGrouper::stepOrderGroups($orderedSteps);
         $approvals = $expenseRequest->approvals->sortBy('step_order')->values();
+        $orderedSteps = ApprovalChainSnapshot::steps($approvals);
 
-        try {
-            ApprovalChainValidator::assertApprovalsMatchPolicy($approvals, $policy);
-        } catch (InvalidApprovalStateException) {
-            return null;
+        if ($orderedSteps === null) {
+            try {
+                $policy = $this->resolver->resolve(
+                    ApprovalPolicyDocumentType::ExpenseRequest,
+                    $expenseRequest->user,
+                );
+                ApprovalChainValidator::assertApprovalsMatchPolicy($approvals, $policy);
+            } catch (NoActiveApprovalPolicyException|InvalidApprovalStateException) {
+                return null;
+            }
+            $orderedSteps = $policy->steps->sortBy('step_order')->values();
         }
+
+        $groups = ApprovalStepGrouper::stepOrderGroups($orderedSteps);
 
         $total = count($groups);
         if ($total === 0) {

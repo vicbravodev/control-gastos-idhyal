@@ -8,6 +8,8 @@ use App\Models\ExpenseConcept;
 use App\Models\ExpenseRequest;
 use App\Models\Payment;
 use App\Models\User;
+use App\Services\ExpenseReports\CfdiComprobanteValidator;
+use App\Services\ExpenseReports\Exceptions\InvalidExpenseReportException;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -388,5 +390,60 @@ class CfdiIngestionHttpTest extends TestCase
             ->assertSessionHasErrors('expense_report');
 
         $this->assertSame(1, ExpenseRequest::query()->where('user_id', $employee->id)->count());
+    }
+
+    public function test_submit_rejects_xml_without_sat_stamp(): void
+    {
+        Storage::fake('local');
+        [$requester, , $expenseRequest] = $this->pendingReportSetup(50_000);
+
+        $unstamped = preg_replace(
+            '#<cfdi:Complemento>.*</cfdi:Complemento>#',
+            '',
+            $this->cfdiXmlForReportedCents(50_000),
+        );
+
+        $this->actingAs($requester)
+            ->post(route('expense-requests.expense-report.submit', $expenseRequest), [
+                'reported_amount_cents' => 50_000,
+                'document_type' => 'factura',
+                'pdf' => UploadedFile::fake()->create('c.pdf', 100, 'application/pdf'),
+                'xml' => UploadedFile::fake()->createWithContent('c.xml', $unstamped),
+            ])
+            ->assertRedirect()
+            ->assertSessionHasErrors('expense_report');
+
+        $this->assertNull($expenseRequest->fresh()->expenseReport);
+    }
+
+    public function test_brand_without_rfc_validation_ignores_receptor_rfc(): void
+    {
+        config()->set('brand.key', 'conasim');
+        config()->set('expense_reports.cfdi.expected_receiver_rfc', 'IDH800514B86');
+
+        Storage::fake('local');
+        [$requester, , $expenseRequest] = $this->pendingReportSetup(50_000);
+
+        $this->actingAs($requester)
+            ->post(route('expense-requests.expense-report.submit', $expenseRequest), [
+                'reported_amount_cents' => 50_000,
+                'document_type' => 'factura',
+                'pdf' => UploadedFile::fake()->create('c.pdf', 100, 'application/pdf'),
+                'xml' => UploadedFile::fake()->createWithContent('c.xml', $this->cfdiXmlForReportedCents(50_000, receptorRfc: 'XAXX010101000')),
+            ])
+            ->assertSessionHasNoErrors();
+    }
+
+    public function test_production_rejects_facturas_when_rfc_is_not_configured(): void
+    {
+        config()->set('brand.key', 'idhyal');
+        config()->set('expense_reports.cfdi.expected_receiver_rfc', null);
+        $this->app['env'] = 'production';
+
+        $validator = app(CfdiComprobanteValidator::class);
+        $cfdi = $validator->parse(UploadedFile::fake()->createWithContent('c.xml', $this->cfdiXmlForReportedCents(50_000)));
+
+        $this->expectException(InvalidExpenseReportException::class);
+        $validator->validateBusinessRules($cfdi, 50_000);
     }
 }

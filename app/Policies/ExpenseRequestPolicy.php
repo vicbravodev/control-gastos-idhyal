@@ -15,6 +15,7 @@ use App\Models\ExpenseRequestApproval;
 use App\Models\Payment;
 use App\Models\Settlement;
 use App\Models\User;
+use App\Services\Approvals\ApprovalTerritory;
 use App\Services\Approvals\CanUserActOnApproval;
 
 class ExpenseRequestPolicy
@@ -30,7 +31,8 @@ class ExpenseRequestPolicy
             return true;
         }
 
-        if ($user->hasExpenseRequestOversight()) {
+        // Supervisión: solo dentro de su territorio (coordinadores); sin territorio, todo.
+        if ($user->hasExpenseRequestOversight() && ApprovalTerritory::coversDocument($user, $expenseRequest)) {
             return true;
         }
 
@@ -59,7 +61,8 @@ class ExpenseRequestPolicy
                         ->where('approver_id', $user->id);
                 });
             })
-            ->exists();
+            ->get()
+            ->contains(fn ($approval): bool => ApprovalTerritory::covers($user, $approval));
     }
 
     public function create(User $user): bool
@@ -76,16 +79,17 @@ class ExpenseRequestPolicy
         return $expenseRequest->status === ExpenseRequestStatus::Submitted;
     }
 
+    /**
+     * Cancela el solicitante o contabilidad, solo antes del pago.
+     */
     public function cancel(User $user, ExpenseRequest $expenseRequest): bool
     {
-        if ($user->id !== $expenseRequest->user_id) {
+        if ($user->id !== $expenseRequest->user_id && ! $user->hasPermission('expense_request.review_accounting')) {
             return false;
         }
 
-        return in_array($expenseRequest->status, [
-            ExpenseRequestStatus::Submitted,
-            ExpenseRequestStatus::ApprovalInProgress,
-        ], true);
+        return in_array($expenseRequest->status, ExpenseRequestStatus::cancellable(), true)
+            && ! $expenseRequest->payments()->exists();
     }
 
     public function downloadSubmissionReceipt(User $user, ExpenseRequest $expenseRequest): bool
@@ -295,6 +299,11 @@ class ExpenseRequestPolicy
 
     public function recordPayment(User $user, ExpenseRequest $expenseRequest): bool
     {
+        // Nadie paga, valida ni liquida su propia solicitud.
+        if ($user->id === $expenseRequest->user_id) {
+            return false;
+        }
+
         if (! $user->can('create', Payment::class)) {
             return false;
         }
@@ -316,12 +325,16 @@ class ExpenseRequestPolicy
         return in_array($expenseRequest->status, [
             ExpenseRequestStatus::AwaitingExpenseReport,
             ExpenseRequestStatus::ExpenseReportRejected,
-            ExpenseRequestStatus::ExpenseReportInReview,
         ], true);
     }
 
     public function reviewExpenseReport(User $user, ExpenseRequest $expenseRequest): bool
     {
+        // Nadie paga, valida ni liquida su propia solicitud.
+        if ($user->id === $expenseRequest->user_id) {
+            return false;
+        }
+
         if (! $user->hasPermission('expense_report.review')) {
             return false;
         }
@@ -340,6 +353,11 @@ class ExpenseRequestPolicy
 
     public function recordSettlementLiquidation(User $user, ExpenseRequest $expenseRequest): bool
     {
+        // Nadie paga, valida ni liquida su propia solicitud.
+        if ($user->id === $expenseRequest->user_id) {
+            return false;
+        }
+
         if (! $user->hasPermission('expense_request.record_settlement')) {
             return false;
         }
@@ -364,6 +382,11 @@ class ExpenseRequestPolicy
 
     public function closeSettlement(User $user, ExpenseRequest $expenseRequest): bool
     {
+        // Nadie paga, valida ni liquida su propia solicitud.
+        if ($user->id === $expenseRequest->user_id) {
+            return false;
+        }
+
         if (! $user->hasPermission('expense_request.close_settlement')) {
             return false;
         }

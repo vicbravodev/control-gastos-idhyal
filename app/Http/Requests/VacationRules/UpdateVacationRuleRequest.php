@@ -92,6 +92,19 @@ class UpdateVacationRuleRequest extends FormRequest
                     'blackout_dates',
                     __('Debe ser un arreglo JSON válido (p. ej. [] ) o dejarse vacío.'),
                 );
+
+                return;
+            }
+
+            foreach ($decoded as $date) {
+                if (! is_string($date) || \DateTimeImmutable::createFromFormat('!Y-m-d', $date)?->format('Y-m-d') !== $date) {
+                    $validator->errors()->add(
+                        'blackout_dates',
+                        __('Cada fecha bloqueada debe tener formato AAAA-MM-DD, p. ej. ["2026-12-24"].'),
+                    );
+
+                    return;
+                }
             }
         });
     }

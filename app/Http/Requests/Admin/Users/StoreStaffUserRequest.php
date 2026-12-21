@@ -13,6 +13,7 @@ use Illuminate\Validation\Validator;
 
 class StoreStaffUserRequest extends FormRequest
 {
+    use GuardsPrivilegedRoles;
     use PasswordValidationRules;
 
     public function authorize(): bool
@@ -51,6 +52,11 @@ class StoreStaffUserRequest extends FormRequest
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator): void {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
+            $this->guardPrivilegedRoles($validator, null);
             if ($validator->errors()->isNotEmpty()) {
                 return;
             }

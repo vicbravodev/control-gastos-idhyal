@@ -366,6 +366,46 @@ class ExpenseRequestApprovalWorkflowTest extends TestCase
         ));
     }
 
+    public function test_coordinators_only_see_requests_in_their_territory(): void
+    {
+        $this->seedRoles();
+        $north = Region::query()->create(['code' => 'N', 'name' => 'Norte']);
+        $south = Region::query()->create(['code' => 'S', 'name' => 'Sur']);
+        $northA = State::query()->create(['code' => 'NA', 'name' => 'Norte A', 'region_id' => $north->id]);
+        $southA = State::query()->create(['code' => 'SA', 'name' => 'Sur A', 'region_id' => $south->id]);
+
+        $make = function (State $state): ExpenseRequest {
+            $requester = User::factory()->forRole('asesor')->create(['region_id' => $state->region_id, 'state_id' => $state->id]);
+            $expense = ExpenseRequest::factory()->create([
+                'user_id' => $requester->id,
+                'status' => ExpenseRequestStatus::SettlementPending,
+                'requested_amount_cents' => 10_000,
+            ]);
+            \App\Models\Settlement::query()->create([
+                'expense_request_id' => $expense->id,
+                'status' => \App\Enums\SettlementStatus::PendingUserReturn,
+                'basis_amount_cents' => 10_000,
+                'reported_amount_cents' => 5_000,
+                'difference_cents' => 5_000,
+            ]);
+
+            return $expense;
+        };
+        $inNorth = $make($northA);
+        $inSouth = $make($southA);
+
+        $coordNorth = User::factory()->forRole('coord_regional')->create(['region_id' => $north->id]);
+        $this->assertTrue($coordNorth->can('view', $inNorth));
+        $this->assertFalse($coordNorth->can('view', $inSouth));
+        $this->assertTrue(User::factory()->forRole('contabilidad')->create()->can('view', $inSouth));
+
+        $this->actingAs($coordNorth)
+            ->get(route('expense-requests.settlements.pending-balances'))
+            ->assertInertia(fn ($page) => $page
+                ->has('expenseRequests.data', 1)
+                ->where('expenseRequests.data.0.id', $inNorth->id));
+    }
+
     public function test_fallback_approver_can_act_on_any_step_but_not_their_own_request(): void
     {
         $this->seedRoles();

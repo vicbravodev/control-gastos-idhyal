@@ -24,7 +24,8 @@ class VacationRequestPolicy
             return true;
         }
 
-        if ($user->hasVacationRequestOversight()) {
+        // Supervisión: solo dentro de su territorio (coordinadores); sin territorio, todo.
+        if ($user->hasVacationRequestOversight() && ApprovalTerritory::coversDocument($user, $vacationRequest)) {
             return true;
         }
 

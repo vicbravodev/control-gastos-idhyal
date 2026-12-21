@@ -31,7 +31,8 @@ class ExpenseRequestPolicy
             return true;
         }
 
-        if ($user->hasExpenseRequestOversight()) {
+        // Supervisión: solo dentro de su territorio (coordinadores); sin territorio, todo.
+        if ($user->hasExpenseRequestOversight() && ApprovalTerritory::coversDocument($user, $expenseRequest)) {
             return true;
         }
 

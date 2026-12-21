@@ -9,6 +9,7 @@ use App\Http\Requests\ExpenseRequests\CloseSettlementRequest;
 use App\Http\Requests\ExpenseRequests\StoreSettlementLiquidationRequest;
 use App\Models\ExpenseRequest;
 use App\Models\Settlement;
+use App\Services\Approvals\ApprovalTerritory;
 use App\Services\Settlements\CloseSettlement;
 use App\Services\Settlements\Exceptions\InvalidSettlementException;
 use App\Services\Settlements\RecordSettlementLiquidation;
@@ -31,6 +32,7 @@ class ExpenseRequestSettlementController extends Controller
                     SettlementStatus::PendingCompanyPayment,
                 ]);
             })
+            ->tap(fn ($q) => ApprovalTerritory::scopeExpenseRequests($q, $request->user()))
             ->with(['user', 'expenseConcept', 'settlement'])
             ->when($request->query('search'), fn ($q, $search) => $q->where(fn ($sub) => $sub->where('folio', 'like', "%{$search}%")->orWhereHas('user', fn ($u) => $u->where('name', 'like', "%{$search}%"))))
             ->latest()

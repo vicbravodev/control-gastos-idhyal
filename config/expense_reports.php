@@ -57,4 +57,43 @@ return [
 
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Verificación de facturas con el SAT (materialidad, fase 1)
+    |--------------------------------------------------------------------------
+    |
+    | Solo corre en marcas con `verifies_cfdi_with_sat` en config/brand.php.
+    | Al subir una factura se consulta su estado en el servicio público del
+    | SAT y se cruza al emisor con la lista del artículo 69-B del CFF. Una
+    | factura cancelada o de un emisor definitivo en 69-B no se acepta. Si el
+    | SAT no responde, la factura entra y se revisa después con
+    | `sat:recheck-cfdis --pending`.
+    |
+    */
+
+    'sat' => [
+
+        'verify' => (bool) env('EXPENSE_REPORT_SAT_VERIFY', true),
+
+        'consulta_url' => env(
+            'EXPENSE_REPORT_SAT_CONSULTA_URL',
+            'https://consultaqr.facturaelectronica.sat.gob.mx/ConsultaCFDIService.svc',
+        ),
+
+        'timeout_seconds' => max(1, (int) env('EXPENSE_REPORT_SAT_TIMEOUT_SECONDS', 8)),
+
+        'list_69b_url' => env(
+            'EXPENSE_REPORT_SAT_69B_URL',
+            // Liga del portal de Datos Abiertos del SAT; la vieja de omawww.sat.gob.mx dejó de actualizarse.
+            'https://wu1agsprosta001.blob.core.windows.net/agsc-publicaciones/Datos_abiertos/Documents_AGAFF/Listado_completo_69-B.csv',
+        ),
+
+        // Si la descarga trae menos filas, se descarta para no vaciar la lista por un archivo roto.
+        'list_69b_min_rows' => max(1, (int) env('EXPENSE_REPORT_SAT_69B_MIN_ROWS', 1000)),
+
+        // Antigüedad máxima (por fecha del CFDI) de lo que se vuelve a revisar cada semana.
+        'recheck_months' => max(1, (int) env('EXPENSE_REPORT_SAT_RECHECK_MONTHS', 12)),
+
+    ],
+
 ];

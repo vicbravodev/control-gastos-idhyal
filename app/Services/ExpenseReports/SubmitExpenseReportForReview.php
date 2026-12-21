@@ -80,13 +80,17 @@ final class SubmitExpenseReportForReview
             'cfdi_metodo_pago' => null,
             'cfdi_uso_cfdi' => null,
             'cfdi_conceptos' => null,
+            'sat_estado' => null,
+            'sat_efos' => null,
+            'sat_emisor_69b' => null,
+            'sat_checked_at' => null,
         ];
 
         $cfdiDto = null;
         if ($xml !== null) {
             $ingestion = $this->cfdiIngestor->ingest($xml, $reportedAmountCents, $report);
             $resolvedAmount = $ingestion->resolvedAmountCents;
-            $cfdiAttributes = $this->cfdiIngestor->metadataAttributes($ingestion->cfdi);
+            $cfdiAttributes = $this->cfdiIngestor->metadataAttributes($ingestion->cfdi, $ingestion->sat);
             $cfdiDto = $ingestion->cfdi;
         }
 

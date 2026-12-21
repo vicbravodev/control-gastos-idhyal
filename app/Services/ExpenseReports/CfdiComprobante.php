@@ -71,5 +71,9 @@ final class CfdiComprobante
         public readonly array $retenciones = [],
         public readonly array $impuestosLocales = [],
         public readonly bool $hasHidrocarburosComplement = false,
+        // Últimos 8 caracteres del sello digital y Total tal como viene en el XML:
+        // los pide la consulta de estado del SAT.
+        public readonly ?string $selloTail = null,
+        public readonly ?string $totalRaw = null,
     ) {}
 }

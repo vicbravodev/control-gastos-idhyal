@@ -51,6 +51,8 @@ El primer administrador se crea aparte. `DatabaseSeeder` ya no carga datos de de
 ## Colas y tareas programadas
 
 Cada instancia necesita su propio Horizon y su propio scheduler; sin ellos no salen correos ni corren los recordatorios diarios.
+En IDHYAL el scheduler también actualiza la lista 69-B del SAT y vuelve a revisar las facturas (`sat:sync-69b`, `sat:recheck-cfdis`).
+Tras el primer despliegue, correr una vez `php artisan sat:sync-69b` para no esperar al lunes.
 
 Supervisor, `/etc/supervisor/conf.d/gastos-idhyal.conf` (igual para Conasim cambiando la carpeta y el nombre):
 

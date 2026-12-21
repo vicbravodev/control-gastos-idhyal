@@ -80,6 +80,17 @@ final class InAppNotificationPresenter
                 ]),
                 'expense_request_id' => $expenseRequestId,
             ],
+            'expense_request.sat_alert' => [
+                'title' => __('Alerta del SAT en una factura comprobada'),
+                'body_lines' => self::filterLines([
+                    isset($data['reason']) && is_string($data['reason']) ? $data['reason'] : null,
+                    $folio !== null ? __('Folio: :folio', ['folio' => $folio]) : null,
+                    isset($data['cfdi_uuid']) && is_string($data['cfdi_uuid'])
+                        ? __('UUID: :uuid', ['uuid' => $data['cfdi_uuid']])
+                        : null,
+                ]),
+                'expense_request_id' => $expenseRequestId,
+            ],
             'expense_request.expense_report_approved' => [
                 'title' => __('Comprobación aprobada'),
                 'body_lines' => self::filterLines([

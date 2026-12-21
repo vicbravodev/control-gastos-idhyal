@@ -211,4 +211,20 @@ class SyndicateReceiptTest extends TestCase
         $asesor = $this->asesorOf($this->fesil);
         $this->actingAs($asesor)->get(route('admin.syndicates.index'))->assertForbidden();
     }
+
+    public function test_super_admin_secretary_and_accounting_see_every_syndicate(): void
+    {
+        foreach (['super_admin', 'secretario_general', 'contabilidad'] as $role) {
+            $user = User::factory()->forRole($role)->create();
+            $this->assertSame(2, Syndicate::query()->visibleTo($user)->count(), $role);
+        }
+
+        $this->assertSame(1, Syndicate::query()->visibleTo($this->asesorOf($this->fesil))->count());
+    }
+
+    public function test_syndicates_are_never_deleted(): void
+    {
+        $this->assertFalse(\Illuminate\Support\Facades\Route::has('admin.syndicates.destroy'));
+        $this->assertFalse(\Illuminate\Support\Facades\Route::has('companies.destroy'));
+    }
 }

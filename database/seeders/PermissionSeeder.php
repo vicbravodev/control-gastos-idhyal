@@ -82,6 +82,7 @@ class PermissionSeeder extends Seeder
             ],
             'syndicates' => [
                 'syndicate.manage' => 'Gestionar el catálogo de sindicatos',
+                'syndicate.view_all' => 'Ver y usar todos los sindicatos, no solo los asignados',
                 'syndicate_receipt.cancel' => 'Cancelar recibos sindicales',
             ],
             'system' => [

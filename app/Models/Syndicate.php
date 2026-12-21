@@ -23,14 +23,14 @@ class Syndicate extends Model
     }
 
     /**
-     * Sindicatos que la persona ve (recibos, empresas, PDFs): todos con acceso total, si no los asignados,
-     * aunque ya estén inactivos.
+     * Sindicatos que la persona ve (recibos, empresas, PDFs): todos con `syndicate.view_all` (super admin,
+     * secretario general y contabilidad); los demás, los asignados, aunque ya estén inactivos.
      *
      * @param  Builder<Syndicate>  $query
      */
     public function scopeVisibleTo(Builder $query, User $user): void
     {
-        if (! $user->hasPermission(User::PERMISSION_BYPASS_ALL)) {
+        if (! $user->hasPermission('syndicate.view_all')) {
             $query->whereHas('users', fn ($q) => $q->whereKey($user->id));
         }
     }

@@ -46,9 +46,38 @@ export function TableToolbar({
     const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const isFirstRender = useRef(true);
 
+    function applyFilters(overrides: Record<string, string | undefined>) {
+        const params: Record<string, string> = {};
+
+        if (filters[searchKey] && !Object.hasOwn(overrides, searchKey)) {
+            params[searchKey] = filters[searchKey];
+        }
+
+        if (overrides[searchKey]) {
+            params[searchKey] = overrides[searchKey];
+        }
+
+        for (const def of filterDefinitions) {
+            if (Object.hasOwn(overrides, def.key)) {
+                if (overrides[def.key]) {
+                    params[def.key] = overrides[def.key];
+                }
+            } else if (filters[def.key]) {
+                params[def.key] = filters[def.key];
+            }
+        }
+
+        router.get(currentUrl, params, {
+            preserveState: true,
+            replace: true,
+            preserveScroll: true,
+        });
+    }
+
     useEffect(() => {
         if (isFirstRender.current) {
             isFirstRender.current = false;
+
             return;
         }
 
@@ -67,44 +96,21 @@ export function TableToolbar({
         };
     }, [search]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    function applyFilters(overrides: Record<string, string | undefined>) {
-        const params: Record<string, string> = {};
-
-        if (filters[searchKey] && !overrides.hasOwnProperty(searchKey)) {
-            params[searchKey] = filters[searchKey];
-        }
-        if (overrides[searchKey]) {
-            params[searchKey] = overrides[searchKey];
-        }
-
-        for (const def of filterDefinitions) {
-            if (overrides.hasOwnProperty(def.key)) {
-                if (overrides[def.key]) {
-                    params[def.key] = overrides[def.key];
-                }
-            } else if (filters[def.key]) {
-                params[def.key] = filters[def.key];
-            }
-        }
-
-        router.get(currentUrl, params, {
-            preserveState: true,
-            replace: true,
-            preserveScroll: true,
-        });
-    }
-
     function handleFilterChange(key: string, value: string) {
         applyFilters({ [key]: value === '__all__' ? undefined : value });
     }
 
     function clearAll() {
         setSearch('');
-        router.get(currentUrl, {}, {
-            preserveState: true,
-            replace: true,
-            preserveScroll: true,
-        });
+        router.get(
+            currentUrl,
+            {},
+            {
+                preserveState: true,
+                replace: true,
+                preserveScroll: true,
+            },
+        );
     }
 
     const hasActiveFilters =
@@ -114,7 +120,7 @@ export function TableToolbar({
     return (
         <div className="flex flex-wrap items-center gap-2">
             <div className="relative max-w-xs flex-1">
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}

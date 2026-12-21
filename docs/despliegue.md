@@ -8,7 +8,7 @@ Un VPS, dos instancias del mismo código, cada una con su carpeta, `.env`, base 
 | Dominio | gastos.idhyal.com | gastos.conasim.com |
 | Base de datos | `gastos_idhyal` | `gastos_conasim` |
 
-Requisitos en el VPS: PHP 8.3 o más con FPM (pgsql, redis, gd, intl, zip, bcmath), PostgreSQL, Redis, Nginx, Supervisor, Composer, Node 22 y certificados con Certbot.
+Requisitos en el VPS: PHP 8.4 o más con FPM (pgsql, redis, gd, intl, zip, bcmath), PostgreSQL, Redis, Nginx, Supervisor, Composer, Node 22 y certificados con Certbot.
 
 ## `.env` de cada instancia
 

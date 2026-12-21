@@ -242,17 +242,7 @@ export default function ExpenseReportsSection({
             return;
         }
 
-        setOpenIds((prev) => {
-            if (prev.has(hashId)) {
-                return prev;
-            }
-
-            const next = new Set(prev);
-            next.add(hashId);
-
-            return next;
-        });
-
+        // El estado inicial ya abre la comprobación del enlace; aquí solo se desplaza.
         const element = document.getElementById(reportAnchorId(hashId));
         element?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, [reports]);

@@ -60,10 +60,11 @@ export default function AdminUsersCreate({
         department_id: NONE,
     });
 
+    // Sin región no hay estados que elegir.
+    const visibleStateOptions = data.region_id === NONE ? [] : stateOptions;
+
     useEffect(() => {
         if (data.region_id === NONE) {
-            setStateOptions([]);
-
             return;
         }
 
@@ -120,7 +121,7 @@ export default function AdminUsersCreate({
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Nuevo usuario" />
-            <div className="relative mx-auto flex w-full max-w-3xl flex-col gap-4 p-4 animate-fade-in">
+            <div className="relative mx-auto flex w-full max-w-3xl animate-fade-in flex-col gap-4 p-4">
                 <Heading
                     title="Nuevo usuario"
                     description="Contraseña inicial obligatoria. Región y estado deben ser coherentes."
@@ -132,10 +133,7 @@ export default function AdminUsersCreate({
                         </CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <form
-                            onSubmit={submit}
-                            className="flex flex-col gap-5"
-                        >
+                        <form onSubmit={submit} className="flex flex-col gap-5">
                             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                                 <div className="grid gap-2">
                                     <Label htmlFor="name">Nombre</Label>
@@ -264,9 +262,7 @@ export default function AdminUsersCreate({
                             </div>
                             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                                 <div className="grid gap-2">
-                                    <Label htmlFor="password">
-                                        Contraseña
-                                    </Label>
+                                    <Label htmlFor="password">Contraseña</Label>
                                     <Input
                                         id="password"
                                         type="password"
@@ -336,7 +332,7 @@ export default function AdminUsersCreate({
                                         }
                                         disabled={
                                             data.region_id === NONE ||
-                                            stateOptions.length === 0
+                                            visibleStateOptions.length === 0
                                         }
                                     >
                                         <SelectTrigger>
@@ -346,7 +342,7 @@ export default function AdminUsersCreate({
                                             <SelectItem value={NONE}>
                                                 Sin estado
                                             </SelectItem>
-                                            {stateOptions.map((s) => (
+                                            {visibleStateOptions.map((s) => (
                                                 <SelectItem
                                                     key={s.id}
                                                     value={String(s.id)}

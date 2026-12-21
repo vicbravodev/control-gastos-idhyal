@@ -20,14 +20,13 @@ import {
     Users,
     Wallet,
 } from 'lucide-react';
-import { useMemo } from 'react';
 import DepartmentController from '@/actions/App/Http/Controllers/Admin/DepartmentController';
 import HolidayController from '@/actions/App/Http/Controllers/Admin/HolidayController';
-import VacationReportController from '@/actions/App/Http/Controllers/Admin/VacationReportController';
 import RegionController from '@/actions/App/Http/Controllers/Admin/RegionController';
 import RoleController from '@/actions/App/Http/Controllers/Admin/RoleController';
 import StaffUserController from '@/actions/App/Http/Controllers/Admin/StaffUserController';
 import StateController from '@/actions/App/Http/Controllers/Admin/StateController';
+import VacationReportController from '@/actions/App/Http/Controllers/Admin/VacationReportController';
 import ApprovalPolicyController from '@/actions/App/Http/Controllers/ApprovalPolicies/ApprovalPolicyController';
 import BudgetController from '@/actions/App/Http/Controllers/Budgets/BudgetController';
 import ExpenseConceptController from '@/actions/App/Http/Controllers/ExpenseConcepts/ExpenseConceptController';
@@ -60,7 +59,7 @@ export function AppSidebar() {
     const permissions = auth.user?.permissions ?? [];
     const has = (slug: string) => permissions.includes(slug);
 
-    const mainNavGroups = useMemo((): NavGroup[] => {
+    const mainNavGroups = ((): NavGroup[] => {
         const inicio: NavItem[] = [
             {
                 title: 'Dashboard',
@@ -229,10 +228,12 @@ export function AppSidebar() {
             { label: 'Inicio', items: inicio },
             { label: 'Gastos', items: gastos },
             { label: 'Vacaciones', items: vacaciones },
-            ...(reportes.length > 0 ? [{ label: 'Reportes', items: reportes }] : []),
+            ...(reportes.length > 0
+                ? [{ label: 'Reportes', items: reportes }]
+                : []),
             { label: 'Administración', items: administracion },
         ];
-    }, [permissions.join(',')]);
+    })();
 
     return (
         <Sidebar collapsible="icon" variant="inset">

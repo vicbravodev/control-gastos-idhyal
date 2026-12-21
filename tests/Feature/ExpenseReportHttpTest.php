@@ -420,6 +420,34 @@ class ExpenseReportHttpTest extends TestCase
         $this->assertSame('recibo', $report->document_type->value);
     }
 
+    public function test_recibo_photo_is_accepted_only_where_the_brand_allows_it(): void
+    {
+        $this->seedRoles();
+        Notification::fake();
+        Storage::fake('local');
+
+        [$requester, $expenseRequest] = $this->awaitingReportSetup(50_000);
+        $accounting = User::factory()->forRole('contabilidad')->create();
+        $expenseRequest->update(['status' => ExpenseRequestStatus::PendingPayment]);
+        $this->recordPaymentForRequest($expenseRequest, $accounting, 50_000);
+        $send = fn (string $type) => $this->actingAs($requester)
+            ->post(route('expense-requests.expense-report.submit', $expenseRequest), [
+                'reported_amount_cents' => 50_000,
+                'document_type' => $type,
+                'pdf' => UploadedFile::fake()->image('nota.jpg'),
+            ]);
+
+        config(['brand.key' => 'idhyal']);
+        $send('recibo')->assertSessionHasErrors('pdf');
+
+        config(['brand.key' => 'conasim']);
+        $send('factura')->assertSessionHasErrors('pdf');
+        $send('recibo')->assertSessionHasNoErrors()->assertRedirect(route('expense-requests.show', $expenseRequest));
+
+        $report = $expenseRequest->fresh()->expenseReport;
+        $this->assertNotNull(app(\App\Services\ExpenseReports\ExpenseReportAttachmentWriter::class)->findVerificationAttachment($report, 'pdf'));
+    }
+
     public function test_submit_factura_without_xml_is_rejected(): void
     {
         $this->seedRoles();

@@ -63,7 +63,7 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'name' => config('app.name'),
-            'brand' => Arr::only(Brand::current(), ['key', 'name', 'logo', 'logo_alt', 'modules', 'default_document_type']),
+            'brand' => Arr::only(Brand::current(), ['key', 'name', 'logo', 'logo_alt', 'modules', 'default_document_type', 'receipt_photos']),
             'auth' => [
                 'user' => $authUser,
             ],

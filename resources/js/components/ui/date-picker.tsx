@@ -121,7 +121,7 @@ export function DatePicker({
                     variant="outline"
                     disabled={disabled}
                     className={cn(
-                        'w-full justify-start text-left font-normal',
+                        'w-full justify-start bg-transparent px-3 text-left font-normal',
                         !value && 'text-muted-foreground',
                         className,
                     )}

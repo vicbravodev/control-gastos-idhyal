@@ -45,7 +45,7 @@ final class ExpenseRequestList
     ];
 
     /**
-     * @return array{search: string, group: string, region: string, from: string, to: string}
+     * @return array{search: string, group: string, region: string, state: string, from: string, to: string}
      */
     public static function filters(Request $request): array
     {
@@ -56,6 +56,7 @@ final class ExpenseRequestList
             'search' => trim((string) $request->query('search', '')),
             'group' => array_key_exists($group, self::GROUPS) ? $group : '',
             'region' => ctype_digit((string) $request->query('region')) ? (string) $request->query('region') : '',
+            'state' => ctype_digit((string) $request->query('state')) ? (string) $request->query('state') : '',
             'from' => $date('from'),
             'to' => $date('to'),
         ];
@@ -64,7 +65,7 @@ final class ExpenseRequestList
     /**
      * Todo menos la ficha de estado, para poder contar cada ficha.
      *
-     * @param  array{search: string, group: string, region: string, from: string, to: string}  $f
+     * @param  array{search: string, group: string, region: string, state: string, from: string, to: string}  $f
      * @return Builder<ExpenseRequest>
      */
     public static function base(User $user, array $f): Builder
@@ -90,6 +91,9 @@ final class ExpenseRequestList
                     ->orWhere(fn ($q) => $q->whereNull('state_id')
                         ->whereHas('user.state', fn ($s) => $s->where('region_id', $f['region']))));
             })
+            ->when($f['state'] !== '', fn ($q) => $q->where(fn ($q) => $q->where('state_id', $f['state'])
+                ->orWhere(fn ($q) => $q->whereNull('state_id')
+                    ->whereHas('user', fn ($u) => $u->where('state_id', $f['state'])))))
             ->when($f['from'] !== '', fn ($q) => $q->whereDate('created_at', '>=', $f['from']))
             ->when($f['to'] !== '', fn ($q) => $q->whereDate('created_at', '<=', $f['to']));
     }

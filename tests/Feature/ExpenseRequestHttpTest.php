@@ -249,6 +249,29 @@ class ExpenseRequestHttpTest extends TestCase
                 ->where('supervises', true));
     }
 
+    public function test_expense_request_index_filters_by_state(): void
+    {
+        $this->seed(RoleSeeder::class);
+        $norte = Region::query()->create(['code' => 'N', 'name' => 'Norte']);
+        $a = State::query()->create(['code' => 'NA', 'name' => 'Norte A', 'region_id' => $norte->id]);
+        $b = State::query()->create(['code' => 'NB', 'name' => 'Norte B', 'region_id' => $norte->id]);
+        ExpenseRequest::factory()->create(['state_id' => $a->id]);
+        ExpenseRequest::factory()->create(['state_id' => $b->id]);
+        // Sin estado en la solicitud cuenta el de quien la pide.
+        ExpenseRequest::factory()->create([
+            'user_id' => User::factory()->create(['state_id' => $a->id])->id,
+            'state_id' => null,
+        ]);
+        $admin = User::factory()->forRole('super_admin')->create(['region_id' => null, 'state_id' => null]);
+
+        $this->actingAs($admin)
+            ->get(route('expense-requests.index', ['state' => $a->id]))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('expenseRequests.data', 2)
+                ->where('filters.state', (string) $a->id)
+                ->has('states', 2));
+    }
+
     public function test_expense_request_export_downloads_only_visible_requests(): void
     {
         $user = User::factory()->create();

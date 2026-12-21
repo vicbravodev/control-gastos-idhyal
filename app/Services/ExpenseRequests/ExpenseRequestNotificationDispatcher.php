@@ -185,6 +185,7 @@ final class ExpenseRequestNotificationDispatcher
     private function usersWithPermission(string $slug): Collection
     {
         return User::query()
+            ->whereNull('deactivated_at')
             ->whereHas('role.permissions', fn ($q) => $q->where('slug', $slug))
             ->get();
     }

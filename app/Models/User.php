@@ -55,6 +55,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
             'hire_date' => 'date',
+            'deactivated_at' => 'datetime',
             'gender' => UserGender::class,
         ];
     }

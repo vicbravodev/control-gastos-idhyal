@@ -17,5 +17,8 @@ Route::middleware(['auth', 'verified'])->prefix('admin')->name('admin.')->group(
     Route::resource('roles', RoleController::class)->except(['show']);
     Route::resource('users', StaffUserController::class)->except(['show', 'destroy']);
 
+    Route::post('users/{user}/deactivate', [StaffUserController::class, 'deactivate'])->name('users.deactivate');
+    Route::post('users/{user}/reactivate', [StaffUserController::class, 'reactivate'])->name('users.reactivate');
+
     Route::get('users-search', UserSearchController::class)->name('users.search');
 });

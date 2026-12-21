@@ -21,6 +21,20 @@ class InAppNotificationPresenterTest extends TestCase
         $this->assertNotEmpty($presented['body_lines']);
     }
 
+    public function test_presents_every_type_the_app_sends(): void
+    {
+        foreach ([
+            'expense_request.pending_payment',
+            'expense_request.over_cap_extension_requested',
+            'expense_request.over_cap_extension_approved',
+            'expense_request.over_cap_extension_rejected',
+        ] as $type) {
+            $presented = InAppNotificationPresenter::present(['type' => $type, 'folio' => 'F-1']);
+
+            $this->assertNotSame('Notificación', $presented['title'], $type);
+        }
+    }
+
     public function test_presents_unknown_type_without_crashing(): void
     {
         $presented = InAppNotificationPresenter::present([

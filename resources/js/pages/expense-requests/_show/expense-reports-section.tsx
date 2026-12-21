@@ -1,8 +1,11 @@
-import { AlertCircle, ChevronRight, FileText } from 'lucide-react';
+import { router } from '@inertiajs/react';
+import { AlertCircle, ChevronRight, FileText, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
+import ExpenseReportController from '@/actions/App/Http/Controllers/ExpenseRequests/ExpenseReportController';
 import { StatusBadge } from '@/components/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 import {
     Collapsible,
     CollapsibleContent,
@@ -70,6 +73,7 @@ function CollapsibleReport({
     canDownloadPdf,
     canDownloadXml,
     canReview,
+    canRemove,
     index,
     open,
     onOpenChange,
@@ -79,6 +83,7 @@ function CollapsibleReport({
     canDownloadPdf: boolean;
     canDownloadXml: boolean;
     canReview: boolean;
+    canRemove: boolean;
     index: number;
     open: boolean;
     onOpenChange: (next: boolean) => void;
@@ -119,7 +124,13 @@ function CollapsibleReport({
                         </span>
                     ) : null}
                 </div>
-                <StatusBadge status={report.status} />
+                <StatusBadge
+                    status={
+                        report.status === 'submitted'
+                            ? 'expense_report_draft'
+                            : report.status
+                    }
+                />
                 {needsReview && canReview ? (
                     <span className="rounded-full bg-warning px-2 py-0.5 text-[11px] font-semibold text-warning-foreground">
                         Te toca decidir
@@ -137,6 +148,28 @@ function CollapsibleReport({
                     canDownloadXml={canDownloadXml}
                     canReview={canReview}
                 />
+                {canRemove &&
+                (report.status === 'submitted' ||
+                    report.status === 'rejected') ? (
+                    <div className="mt-3 flex justify-end">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() =>
+                                router.delete(
+                                    ExpenseReportController.destroy.url({
+                                        expenseRequest: expenseRequestId,
+                                        expenseReport: report.id,
+                                    }),
+                                    { preserveScroll: true },
+                                )
+                            }
+                        >
+                            <Trash2 />
+                            Quitar factura
+                        </Button>
+                    </div>
+                ) : null}
             </CollapsibleContent>
         </Collapsible>
     );
@@ -148,6 +181,7 @@ function readReportHash(): number | null {
     }
 
     const match = window.location.hash.match(/^#report-(\d+)$/);
+
     return match ? Number(match[1]) : null;
 }
 
@@ -156,12 +190,14 @@ function computeInitialOpen(
     canReview: boolean,
 ): Set<number> {
     const hashId = readReportHash();
+
     if (hashId != null && reports.some((r) => r.id === hashId)) {
         return new Set([hashId]);
     }
 
     if (canReview) {
         const firstInReview = reports.find((r) => r.status === REVIEW_STATUS);
+
         if (firstInReview) {
             return new Set([firstInReview.id]);
         }
@@ -180,12 +216,14 @@ export default function ExpenseReportsSection({
     canDownloadPdf,
     canDownloadXml,
     canReview,
+    canRemove,
 }: {
     reports: ExpenseReportSummary[];
     expenseRequestId: number;
     canDownloadPdf: boolean;
     canDownloadXml: boolean;
     canReview: boolean;
+    canRemove: boolean;
 }) {
     const [openIds, setOpenIds] = useState<Set<number>>(() =>
         computeInitialOpen(reports, canReview),
@@ -193,19 +231,25 @@ export default function ExpenseReportsSection({
 
     useEffect(() => {
         const hashId = readReportHash();
+
         if (hashId == null) {
             return;
         }
 
         const exists = reports.some((r) => r.id === hashId);
+
         if (!exists) {
             return;
         }
 
         setOpenIds((prev) => {
-            if (prev.has(hashId)) return prev;
+            if (prev.has(hashId)) {
+                return prev;
+            }
+
             const next = new Set(prev);
             next.add(hashId);
+
             return next;
         });
 
@@ -224,11 +268,13 @@ export default function ExpenseReportsSection({
     const toggleOpen = (reportId: number, next: boolean) => {
         setOpenIds((prev) => {
             const out = new Set(prev);
+
             if (next) {
                 out.add(reportId);
             } else {
                 out.delete(reportId);
             }
+
             return out;
         });
     };
@@ -314,6 +360,7 @@ export default function ExpenseReportsSection({
                         canDownloadPdf={canDownloadPdf}
                         canDownloadXml={canDownloadXml}
                         canReview={canReview}
+                        canRemove={canRemove}
                         index={index}
                         open={openIds.has(report.id)}
                         onOpenChange={(next) => toggleOpen(report.id, next)}

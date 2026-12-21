@@ -324,7 +324,6 @@ class ExpenseRequestPolicy
         return in_array($expenseRequest->status, [
             ExpenseRequestStatus::AwaitingExpenseReport,
             ExpenseRequestStatus::ExpenseReportRejected,
-            ExpenseRequestStatus::ExpenseReportInReview,
         ], true);
     }
 

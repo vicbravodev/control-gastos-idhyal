@@ -11,6 +11,7 @@ use App\Enums\ExpenseRequestApprovalReason;
 use App\Enums\ExpenseRequestStatus;
 use App\Models\ApprovalPolicy;
 use App\Models\ApprovalPolicyStep;
+use App\Models\AppSetting;
 use App\Models\Budget;
 use App\Models\BudgetLedgerEntry;
 use App\Models\ExpenseReport;
@@ -21,6 +22,8 @@ use App\Models\Settlement;
 use App\Models\User;
 use App\Notifications\ExpenseRequests\ExpenseRequestOverCapExtensionRequestedNotification;
 use App\Services\Approvals\ExpenseRequestApprovalService;
+use App\Services\ExpenseReports\ApproveExpenseReport;
+use App\Services\ExpenseReports\RejectExpenseReport;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -91,6 +94,14 @@ class ExpenseRequestMultiReceiptTest extends TestCase
             ->firstOrFail();
     }
 
+    private function finishReporting(User $requester, ExpenseRequest $expenseRequest): void
+    {
+        $this->actingAs($requester)
+            ->post(route('expense-requests.expense-reports.finish', $expenseRequest))
+            ->assertRedirect(route('expense-requests.show', $expenseRequest))
+            ->assertSessionHasNoErrors();
+    }
+
     public function test_can_attach_multiple_receipts_under_one_request(): void
     {
         Storage::fake('local');
@@ -100,6 +111,7 @@ class ExpenseRequestMultiReceiptTest extends TestCase
         $this->submitReceipt($requester, $expenseRequest, 10_000_000, 'Hotel');
         $this->submitReceipt($requester, $expenseRequest, 10_000_000, 'Vuelo');
         $this->submitReceipt($requester, $expenseRequest, 10_000_000, 'Viáticos');
+        $this->finishReporting($requester, $expenseRequest);
 
         $expenseRequest->refresh();
         $this->assertSame(3, $expenseRequest->expenseReports()->count());
@@ -150,6 +162,7 @@ class ExpenseRequestMultiReceiptTest extends TestCase
 
         $this->submitReceipt($requester, $expenseRequest, 20_000_000, 'Hotel');
         $this->submitReceipt($requester, $expenseRequest, 15_000_000, 'Vuelo');
+        $this->finishReporting($requester, $expenseRequest);
 
         $expenseRequest->refresh();
         $overCap = $expenseRequest->approvals()
@@ -181,6 +194,7 @@ class ExpenseRequestMultiReceiptTest extends TestCase
 
         $hotel = $this->submitReceipt($requester, $expenseRequest, 10_000_000, 'Hotel');
         $vuelo = $this->submitReceipt($requester, $expenseRequest, 10_000_000, 'Vuelo');
+        $this->finishReporting($requester, $expenseRequest);
 
         // Approve hotel
         $this->actingAs($accounting)
@@ -204,9 +218,8 @@ class ExpenseRequestMultiReceiptTest extends TestCase
 
         $this->assertSame(ExpenseReportStatus::Approved, $hotel->status);
         $this->assertSame(ExpenseReportStatus::Rejected, $vuelo->status);
-        // Not all rejected → request stays in review status.
-        $this->assertSame(ExpenseRequestStatus::ExpenseReportInReview, $expenseRequest->status);
-        // No settlement until all reports approved.
+        // Todo revisado y algo rechazado: vuelve al solicitante, sin liquidación.
+        $this->assertSame(ExpenseRequestStatus::ExpenseReportRejected, $expenseRequest->status);
         $this->assertNull($expenseRequest->settlement);
     }
 
@@ -219,6 +232,7 @@ class ExpenseRequestMultiReceiptTest extends TestCase
         $hotel = $this->submitReceipt($requester, $expenseRequest, 10_000_000, 'Hotel');
         $vuelo = $this->submitReceipt($requester, $expenseRequest, 10_000_000, 'Vuelo');
         $viaticos = $this->submitReceipt($requester, $expenseRequest, 10_000_000, 'Viáticos');
+        $this->finishReporting($requester, $expenseRequest);
 
         // Approve first two — settlement should not appear yet.
         $this->actingAs($accounting)
@@ -311,6 +325,7 @@ class ExpenseRequestMultiReceiptTest extends TestCase
         ]);
 
         $this->submitReceipt($requester, $expenseRequest, 32_000, 'Gas');
+        $this->finishReporting($requester, $expenseRequest);
 
         $expenseRequest->refresh();
         $this->assertSame(ExpenseRequestStatus::ExpenseReportInReview, $expenseRequest->status);
@@ -328,6 +343,100 @@ class ExpenseRequestMultiReceiptTest extends TestCase
                 ->component('expense-requests/approvals/pending')
                 ->has('items', 1)
                 ->where('items.0.expense_request_id', $expenseRequest->id));
+    }
+
+    public function test_uploads_stay_with_requester_until_finished(): void
+    {
+        Storage::fake('local');
+        Notification::fake();
+        [$requester, $accounting, $expenseRequest] = $this->awaitingReportSetup(30_000_000);
+
+        $hotel = $this->submitReceipt($requester, $expenseRequest, 10_000_000, 'Hotel');
+
+        $this->assertSame(ExpenseReportStatus::Submitted, $hotel->status);
+        $this->assertSame(ExpenseRequestStatus::AwaitingExpenseReport, $expenseRequest->fresh()->status);
+        $this->actingAs($accounting)
+            ->get(route('expense-requests.expense-reports.pending-review'))
+            ->assertInertia(fn (AssertableInertia $page) => $page->has('expenseReports.data', 0));
+        Notification::assertNothingSentTo($accounting);
+
+        $this->finishReporting($requester, $expenseRequest);
+
+        $this->assertSame(ExpenseReportStatus::AccountingReview, $hotel->fresh()->status);
+        $this->assertSame(ExpenseRequestStatus::ExpenseReportInReview, $expenseRequest->fresh()->status);
+
+        // En revisión ya no se cargan facturas.
+        $this->actingAs($requester)
+            ->post(route('expense-requests.expense-reports.store', $expenseRequest), [
+                'reported_amount_cents' => 100,
+                'document_type' => 'recibo',
+                'pdf' => UploadedFile::fake()->create('r.pdf', 10, 'application/pdf'),
+            ])
+            ->assertForbidden();
+    }
+
+    public function test_requester_can_drop_a_rejected_receipt_and_close(): void
+    {
+        Storage::fake('local');
+        Notification::fake();
+        [$requester, $accounting, $expenseRequest] = $this->awaitingReportSetup(30_000_000);
+
+        $hotel = $this->submitReceipt($requester, $expenseRequest, 10_000_000, 'Hotel');
+        $vuelo = $this->submitReceipt($requester, $expenseRequest, 10_000_000, 'Vuelo');
+        $this->finishReporting($requester, $expenseRequest);
+        app(ApproveExpenseReport::class)->approve($expenseRequest->fresh(), $hotel->fresh(), $accounting, null);
+        app(RejectExpenseReport::class)->reject($expenseRequest->fresh(), $vuelo->fresh(), $accounting, 'No es deducible');
+
+        $this->actingAs($requester)
+            ->delete(route('expense-requests.expense-reports.destroy', [$expenseRequest, $hotel]))
+            ->assertSessionHasErrors('expense_report');
+        $this->actingAs($requester)
+            ->delete(route('expense-requests.expense-reports.destroy', [$expenseRequest, $vuelo]))
+            ->assertSessionHasNoErrors();
+        $this->finishReporting($requester, $expenseRequest);
+
+        $settlement = $expenseRequest->fresh()->settlement;
+        $this->assertNotNull($settlement);
+        $this->assertSame(10_000_000, $settlement->reported_amount_cents);
+        $this->assertSame(20_000_000, $settlement->difference_cents);
+    }
+
+    public function test_excess_within_tolerance_skips_extra_approval(): void
+    {
+        Storage::fake('local');
+        Notification::fake();
+        $this->createOneStepPolicy('contabilidad');
+        AppSetting::put(AppSetting::OVER_CAP_TOLERANCE_PERCENT, '10');
+        [$requester, $accounting, $expenseRequest] = $this->awaitingReportSetup(10_000_000);
+
+        $receipt = $this->submitReceipt($requester, $expenseRequest, 11_000_000, 'Hotel');
+        $this->finishReporting($requester, $expenseRequest);
+
+        $this->assertSame(0, $expenseRequest->approvals()->where('reason', ExpenseRequestApprovalReason::OverCapExtension)->count());
+        app(ApproveExpenseReport::class)->approve($expenseRequest->fresh(), $receipt->fresh(), $accounting, null);
+        $this->assertSame(-1_000_000, $expenseRequest->fresh()->settlement->difference_cents);
+    }
+
+    public function test_refused_extension_settles_up_to_the_approved_amount(): void
+    {
+        Storage::fake('local');
+        Notification::fake();
+        $this->createOneStepPolicy('contabilidad');
+        AppSetting::put(AppSetting::OVER_CAP_TOLERANCE_PERCENT, '10');
+        [$requester, $accounting, $expenseRequest] = $this->awaitingReportSetup(10_000_000);
+
+        $receipt = $this->submitReceipt($requester, $expenseRequest, 12_000_000, 'Hotel');
+        $this->finishReporting($requester, $expenseRequest);
+        app(ApproveExpenseReport::class)->approve($expenseRequest->fresh(), $receipt->fresh(), $accounting, null);
+        $this->assertNull($expenseRequest->fresh()->settlement);
+
+        $extension = $expenseRequest->approvals()->where('reason', ExpenseRequestApprovalReason::OverCapExtension)->firstOrFail();
+        $approver = User::factory()->forRole('contabilidad')->create();
+        app(ExpenseRequestApprovalService::class)->reject($extension, $approver, 'Sin autorización previa');
+
+        $settlement = $expenseRequest->fresh()->settlement;
+        $this->assertSame(10_000_000, $settlement->reported_amount_cents);
+        $this->assertSame(0, $settlement->difference_cents);
     }
 
     private function createOneStepPolicy(string $approverRoleSlug): void

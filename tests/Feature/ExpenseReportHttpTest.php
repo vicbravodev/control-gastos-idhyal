@@ -101,6 +101,9 @@ class ExpenseReportHttpTest extends TestCase
                 'xml' => $xml,
             ])
             ->assertRedirect(route('expense-requests.show', $expenseRequest));
+        $this->actingAs($requester)
+            ->post(route('expense-requests.expense-reports.finish', $expenseRequest))
+            ->assertSessionHasNoErrors();
 
         $this->actingAs($accounting)
             ->get(route('expense-requests.expense-reports.pending-review'))
@@ -134,6 +137,9 @@ class ExpenseReportHttpTest extends TestCase
                 'xml' => $xml,
             ])
             ->assertRedirect(route('expense-requests.show', $expenseRequest));
+        $this->actingAs($requester)
+            ->post(route('expense-requests.expense-reports.finish', $expenseRequest))
+            ->assertSessionHasNoErrors();
 
         $expenseRequest->refresh();
         $report = ExpenseReport::query()->where('expense_request_id', $expenseRequest->id)->firstOrFail();
@@ -170,6 +176,9 @@ class ExpenseReportHttpTest extends TestCase
                 'pdf' => $pdf,
                 'xml' => $xml,
             ]);
+        $this->actingAs($requester)
+            ->post(route('expense-requests.expense-reports.finish', $expenseRequest))
+            ->assertSessionHasNoErrors();
 
         $this->actingAs($accounting)
             ->post(route('expense-requests.expense-report.approve', $expenseRequest), [
@@ -215,6 +224,9 @@ class ExpenseReportHttpTest extends TestCase
                 'pdf' => $pdf,
                 'xml' => $xml,
             ]);
+        $this->actingAs($requester)
+            ->post(route('expense-requests.expense-reports.finish', $expenseRequest))
+            ->assertSessionHasNoErrors();
 
         $this->actingAs($accounting)
             ->post(route('expense-requests.expense-report.approve', $expenseRequest), [])
@@ -249,6 +261,9 @@ class ExpenseReportHttpTest extends TestCase
                 'pdf' => $pdf,
                 'xml' => $xml,
             ]);
+        $this->actingAs($requester)
+            ->post(route('expense-requests.expense-reports.finish', $expenseRequest))
+            ->assertSessionHasNoErrors();
 
         $this->actingAs($accounting)
             ->post(route('expense-requests.expense-report.approve', $expenseRequest), [])
@@ -280,6 +295,9 @@ class ExpenseReportHttpTest extends TestCase
                 'pdf' => $pdf,
                 'xml' => $xml,
             ]);
+        $this->actingAs($requester)
+            ->post(route('expense-requests.expense-reports.finish', $expenseRequest))
+            ->assertSessionHasNoErrors();
 
         $this->actingAs($accounting)
             ->post(route('expense-requests.expense-report.reject', $expenseRequest), [
@@ -391,6 +409,9 @@ class ExpenseReportHttpTest extends TestCase
                 'pdf' => $pdf,
             ])
             ->assertRedirect(route('expense-requests.show', $expenseRequest));
+        $this->actingAs($requester)
+            ->post(route('expense-requests.expense-reports.finish', $expenseRequest))
+            ->assertSessionHasNoErrors();
 
         $expenseRequest->refresh();
         $this->assertSame(ExpenseRequestStatus::ExpenseReportInReview, $expenseRequest->status);

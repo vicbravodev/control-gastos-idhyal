@@ -65,7 +65,7 @@ final class ExpenseRequestBudgetLedgerWriter
             return;
         }
 
-        $totalReported = (int) $expenseRequest->expenseReports()->sum('reported_amount_cents');
+        $totalReported = $expenseRequest->recognizedReportedCents();
         $delta = $totalReported - $approved;
         if ($delta <= 0) {
             return;

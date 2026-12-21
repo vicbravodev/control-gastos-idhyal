@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\DeliveryMethod;
+use App\Enums\ExpenseReportStatus;
 use App\Enums\ExpenseRequestStatus;
 use Database\Factories\ExpenseRequestFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -118,7 +119,17 @@ class ExpenseRequest extends Model
 
     public function getReportedAmountCentsAttribute(): int
     {
-        return (int) $this->expenseReports()->sum('reported_amount_cents');
+        return $this->recognizedReportedCents();
+    }
+
+    /**
+     * Lo comprobado que cuenta: sin facturas rechazadas ni quitadas.
+     */
+    public function recognizedReportedCents(): int
+    {
+        return (int) $this->expenseReports()
+            ->whereNotIn('status', [ExpenseReportStatus::Rejected, ExpenseReportStatus::Cancelled])
+            ->sum('reported_amount_cents');
     }
 
     /**

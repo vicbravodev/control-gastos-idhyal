@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Services\Approvals\Exceptions\InvalidApprovalStateException;
 use App\Services\Approvals\Exceptions\NoActiveApprovalPolicyException;
 use App\Services\Budgets\ExpenseRequestBudgetLedgerWriter;
+use App\Services\ExpenseReports\ExpenseRequestSettler;
 use App\Services\ExpenseRequests\ExpenseRequestNotificationDispatcher;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -27,6 +28,7 @@ class ExpenseRequestApprovalService
         private readonly ApprovalPolicyResolver $resolver,
         private readonly ExpenseRequestNotificationDispatcher $notifications,
         private readonly ExpenseRequestBudgetLedgerWriter $budgetLedger,
+        private readonly ExpenseRequestSettler $settler,
     ) {}
 
     public function startWorkflow(ExpenseRequest $expenseRequest): void
@@ -154,6 +156,7 @@ class ExpenseRequestApprovalService
                 $this->budgetLedger->recordCommitIfApplicable($expenseRequest);
             } elseif ($allDone && $reason === ExpenseRequestApprovalReason::OverCapExtension) {
                 $this->budgetLedger->recordCommitForApprovalReasonIfApplicable($expenseRequest, $reason);
+                $this->settler->settleIfReady($expenseRequest, $actor);
             }
 
             $notifications = $this->notifications;
@@ -408,6 +411,13 @@ class ExpenseRequestApprovalService
                 $expenseRequest->update([
                     'status' => ExpenseRequestStatus::Rejected,
                 ]);
+            } else {
+                // Ampliación negada: los pasos restantes ya no hacen falta.
+                foreach ($approvals as $peer) {
+                    if ($peer->id !== $approval->id && $peer->status === ApprovalInstanceStatus::Pending) {
+                        $peer->update(['status' => ApprovalInstanceStatus::Skipped]);
+                    }
+                }
             }
 
             DocumentEvent::query()->create([
@@ -417,6 +427,10 @@ class ExpenseRequestApprovalService
                 'actor_user_id' => $actor->id,
                 'note' => $note,
             ]);
+
+            if ($reason === ExpenseRequestApprovalReason::OverCapExtension) {
+                $this->settler->settleIfReady($expenseRequest, $actor);
+            }
 
             $notifications = $this->notifications;
             DB::afterCommit(function () use ($expenseRequest, $note, $notifications, $reason): void {

@@ -1,4 +1,5 @@
 import { useForm } from '@inertiajs/react';
+import { Send } from 'lucide-react';
 import ExpenseReportController from '@/actions/App/Http/Controllers/ExpenseRequests/ExpenseReportController';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -19,6 +20,9 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { formatCentsMx } from '@/lib/money';
+
+import type { ExpenseReportSummary } from './types';
 
 type DocumentType = 'factura' | 'recibo';
 
@@ -35,11 +39,22 @@ export default function ExpenseReportSubmitCard({
     expenseRequestId,
     defaultReportedCents,
     canSubmit,
+    reports,
 }: {
     expenseRequestId: number;
     defaultReportedCents: number;
     canSubmit: boolean;
+    reports: ExpenseReportSummary[];
 }) {
+    const pending = reports.filter((r) => r.status === 'submitted');
+    const pendingCount = pending.length;
+    const pendingCents = pending.reduce(
+        (sum, r) => sum + r.reported_amount_cents,
+        0,
+    );
+    const hasRejected = reports.some((r) => r.status === 'rejected');
+    const canFinishWithoutNew = reports.some((r) => r.status === 'approved');
+
     const submitForm = useForm<ReportFormState>({
         reported_amount_cents: defaultReportedCents,
         document_type: 'factura',
@@ -57,11 +72,11 @@ export default function ExpenseReportSubmitCard({
     return (
         <Card className="border-primary/30">
             <CardHeader>
-                <CardTitle>Presentar comprobación</CardTitle>
+                <CardTitle>Cargar factura</CardTitle>
                 <CardDescription>
-                    Adjunta el PDF (y XML cuando sea factura) y envía a
-                    contabilidad. No se guardan borradores: si la comprobación
-                    aún no está lista, vuelve más tarde.
+                    Carga cada factura o recibo con su PDF (y el XML si es
+                    factura). Contabilidad no las ve hasta que pulses “Terminé
+                    de comprobar”.
                 </CardDescription>
             </CardHeader>
             <CardContent>
@@ -78,6 +93,7 @@ export default function ExpenseReportSubmitCard({
                             {
                                 forceFormData: true,
                                 preserveScroll: true,
+                                onSuccess: () => submitForm.reset(),
                             },
                         );
                     }}
@@ -127,20 +143,17 @@ export default function ExpenseReportSubmitCard({
                                 </SelectItem>
                             </SelectContent>
                         </Select>
-                        <InputError
-                            message={submitForm.errors.document_type}
-                        />
+                        <InputError message={submitForm.errors.document_type} />
                     </div>
                     <div className="grid gap-2">
-                        <Label htmlFor="submit-reported">Monto comprobado</Label>
+                        <Label htmlFor="submit-reported">
+                            Monto comprobado
+                        </Label>
                         <CurrencyInput
                             id="submit-reported"
                             value={submitForm.data.reported_amount_cents}
                             onChange={(v) =>
-                                submitForm.setData(
-                                    'reported_amount_cents',
-                                    v,
-                                )
+                                submitForm.setData('reported_amount_cents', v)
                             }
                             required
                         />
@@ -188,12 +201,71 @@ export default function ExpenseReportSubmitCard({
                     )}
                     <InputError message={submitForm.errors.expense_report} />
                     <Button type="submit" disabled={submitForm.processing}>
-                        {submitForm.processing
-                            ? 'Enviando…'
-                            : 'Enviar a contabilidad'}
+                        {submitForm.processing ? 'Cargando…' : 'Cargar factura'}
                     </Button>
                 </form>
+
+                <FinishReporting
+                    expenseRequestId={expenseRequestId}
+                    pendingCount={pendingCount}
+                    pendingCents={pendingCents}
+                    hasRejected={hasRejected}
+                    canFinishWithoutNew={canFinishWithoutNew}
+                />
             </CardContent>
         </Card>
+    );
+}
+
+/** "Terminé de comprobar": manda a contabilidad lo cargado. */
+function FinishReporting({
+    expenseRequestId,
+    pendingCount,
+    pendingCents,
+    hasRejected,
+    canFinishWithoutNew,
+}: {
+    expenseRequestId: number;
+    pendingCount: number;
+    pendingCents: number;
+    hasRejected: boolean;
+    canFinishWithoutNew: boolean;
+}) {
+    const form = useForm<{ expense_report?: string }>({});
+
+    if (pendingCount === 0 && !canFinishWithoutNew) {
+        return null;
+    }
+
+    return (
+        <div className="mt-6 flex flex-col gap-3 border-t border-border pt-5">
+            <p className="text-sm text-muted-foreground">
+                {pendingCount === 0
+                    ? 'No tienes facturas nuevas. Si ya no vas a cargar más, envía lo aprobado para cerrar.'
+                    : `${pendingCount === 1 ? '1 factura sin enviar' : `${pendingCount} facturas sin enviar`} por ${formatCentsMx(pendingCents)}. Cuando tengas todas, envíalas.`}
+            </p>
+            {hasRejected ? (
+                <p className="text-sm text-destructive">
+                    Antes de enviar, vuelve a cargar o quita las facturas
+                    rechazadas.
+                </p>
+            ) : null}
+            <InputError message={form.errors.expense_report} />
+            <Button
+                variant="default"
+                disabled={form.processing || hasRejected}
+                onClick={() =>
+                    form.post(
+                        ExpenseReportController.finish.url({
+                            expenseRequest: expenseRequestId,
+                        }),
+                        { preserveScroll: true },
+                    )
+                }
+            >
+                <Send />
+                {form.processing ? 'Enviando…' : 'Terminé de comprobar'}
+            </Button>
+        </div>
     );
 }

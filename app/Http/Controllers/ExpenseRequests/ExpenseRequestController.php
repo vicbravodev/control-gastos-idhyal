@@ -4,6 +4,7 @@ namespace App\Http\Controllers\ExpenseRequests;
 
 use App\Enums\ApprovalInstanceStatus;
 use App\Enums\DocumentEventType;
+use App\Enums\ExpenseReportStatus;
 use App\Enums\ExpenseRequestApprovalReason;
 use App\Enums\ExpenseRequestStatus;
 use App\Http\Controllers\Controller;
@@ -12,6 +13,7 @@ use App\Http\Requests\ExpenseRequests\StoreExpenseRequestRequest;
 use App\Http\Requests\ExpenseRequests\StoreExpenseRequestSubmissionAttachmentsRequest;
 use App\Http\Requests\ExpenseRequests\StoreReimbursementExpenseRequest;
 use App\Http\Requests\ExpenseRequests\UpdateExpenseRequestRequest;
+use App\Models\AppSetting;
 use App\Models\Attachment;
 use App\Models\DocumentEvent;
 use App\Models\ExpenseConcept;
@@ -702,7 +704,9 @@ class ExpenseRequestController extends Controller
         $reports = $expenseRequest->relationLoaded('expenseReports')
             ? $expenseRequest->expenseReports
             : $expenseRequest->expenseReports()->get();
-        $reported = (int) $reports->sum('reported_amount_cents');
+        $reported = (int) $reports
+            ->reject(fn ($r) => in_array($r->status, [ExpenseReportStatus::Rejected, ExpenseReportStatus::Cancelled], true))
+            ->sum('reported_amount_cents');
 
         $approvals = $expenseRequest->relationLoaded('approvals')
             ? $expenseRequest->approvals
@@ -717,6 +721,8 @@ class ExpenseRequestController extends Controller
             'reported_cents' => $reported,
             'remaining_cents' => $approved - $reported,
             'over_cap' => $approved > 0 && $reported > $approved,
+            'over_cap_within_tolerance' => $approved > 0 && $reported > $approved
+                && $reported - $approved <= AppSetting::overCapToleranceCents($approved),
             'over_cap_pending_extra_approval' => $overCapPending,
         ];
     }

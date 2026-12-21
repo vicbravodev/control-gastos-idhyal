@@ -8,10 +8,12 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\ExpenseRequests\ApproveExpenseReportRequest;
 use App\Http\Requests\ExpenseRequests\RejectExpenseReportRequest;
 use App\Http\Requests\ExpenseRequests\SubmitExpenseReportRequest;
+use App\Models\AppSetting;
 use App\Models\ExpenseReport;
 use App\Models\ExpenseRequest;
 use App\Services\ExpenseReports\ApproveExpenseReport;
 use App\Services\ExpenseReports\Exceptions\InvalidExpenseReportException;
+use App\Services\ExpenseReports\FinishExpenseReporting;
 use App\Services\ExpenseReports\RejectExpenseReport;
 use App\Services\ExpenseReports\SubmitExpenseReportForReview;
 use Illuminate\Http\RedirectResponse;
@@ -59,6 +61,8 @@ class ExpenseReportController extends Controller
 
         return Inertia::render('expense-requests/expense-reports/pending-review', [
             'expenseReports' => $reports,
+            'overCapTolerancePercent' => AppSetting::overCapTolerancePercent(),
+            'canEditTolerance' => $request->user()->hasPermission('expense_request.review_accounting'),
             'filters' => [
                 'search' => $request->query('search', ''),
             ],
@@ -100,7 +104,57 @@ class ExpenseReportController extends Controller
 
         return redirect()
             ->route('expense-requests.show', $expenseRequest)
+            ->with('status', __('Factura cargada. Cuando tengas todas, envíalas a contabilidad.'));
+    }
+
+    public function finish(
+        Request $request,
+        ExpenseRequest $expenseRequest,
+        FinishExpenseReporting $finisher,
+    ): RedirectResponse {
+        $this->authorize('submitExpenseReport', $expenseRequest);
+
+        try {
+            $finisher->finish($expenseRequest, $request->user());
+        } catch (InvalidExpenseReportException $e) {
+            return redirect()->back()->withErrors(['expense_report' => $e->getMessage()]);
+        }
+
+        return redirect()
+            ->route('expense-requests.show', $expenseRequest)
             ->with('status', __('Comprobación enviada a contabilidad.'));
+    }
+
+    /**
+     * Quita una factura que aún no se envía o que contabilidad rechazó.
+     */
+    public function destroy(ExpenseRequest $expenseRequest, ExpenseReport $expenseReport): RedirectResponse
+    {
+        $this->authorize('submitExpenseReport', $expenseRequest);
+        abort_unless((int) $expenseReport->expense_request_id === (int) $expenseRequest->id, 404);
+
+        if (! in_array($expenseReport->status, [ExpenseReportStatus::Submitted, ExpenseReportStatus::Rejected], true)) {
+            return redirect()->back()->withErrors(['expense_report' => __('Esta factura ya no se puede quitar.')]);
+        }
+
+        $expenseReport->update(['status' => ExpenseReportStatus::Cancelled]);
+
+        return redirect()
+            ->route('expense-requests.show', $expenseRequest)
+            ->with('status', __('Factura quitada.'));
+    }
+
+    public function updateTolerance(Request $request): RedirectResponse
+    {
+        abort_unless($request->user()->hasPermission('expense_request.review_accounting'), 403);
+
+        $data = $request->validate([
+            'over_cap_tolerance_percent' => ['required', 'numeric', 'min:0', 'max:100'],
+        ]);
+
+        AppSetting::put(AppSetting::OVER_CAP_TOLERANCE_PERCENT, (string) $data['over_cap_tolerance_percent']);
+
+        return redirect()->back()->with('status', __('Tolerancia guardada.'));
     }
 
     public function approve(

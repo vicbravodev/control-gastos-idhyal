@@ -67,6 +67,22 @@ class Account extends Authenticatable implements OAuthenticatable
         $this->notify(new Invitation);
     }
 
+    /**
+     * Lo que un sistema sabe de la persona al entrar.
+     *
+     * @return array{cuentas_id: string, nombre: string, correo: string, activo: bool, version: int}
+     */
+    public function toPerson(): array
+    {
+        return [
+            'cuentas_id' => $this->uuid,
+            'nombre' => $this->name,
+            'correo' => $this->email,
+            'activo' => true,
+            'version' => $this->version,
+        ];
+    }
+
     public function canEnter(Client $client): bool
     {
         return $this->isActive() && $this->systems()->whereKey($client->getKey())->exists();

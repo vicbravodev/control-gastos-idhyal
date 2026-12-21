@@ -16,7 +16,7 @@ class HomeController
             'sistemas' => $account->isActive()
                 ? $account->systems()->where('revoked', false)->orderBy('name')->get()->map(fn ($c) => [
                     'nombre' => $c->name,
-                    'url' => $c->homeUrl(),
+                    'url' => $c->entryUrl(),
                     'logo' => config('brand.brands.'.$c->brandKey().'.logo'),
                 ])
                 : [],

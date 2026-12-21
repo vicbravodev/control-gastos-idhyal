@@ -8,6 +8,7 @@ use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RolePermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\URL;
@@ -48,10 +49,8 @@ class CuentasClientTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_login_goes_to_cuentas_with_state_and_pkce(): void
+    public function test_coming_from_cuentas_uses_state_and_pkce(): void
     {
-        $this->get('/login')->assertRedirect(route('cuentas.redirect'));
-
         $location = $this->get('/auth/cuentas/redirect')->headers->get('Location');
         parse_str((string) parse_url($location, PHP_URL_QUERY), $q);
 
@@ -107,8 +106,9 @@ class CuentasClientTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_the_password_form_does_not_let_anyone_in(): void
+    public function test_a_local_password_does_not_let_anyone_in(): void
     {
+        Http::fake(['cuentas.test/api/entrar' => Http::response(['errors' => ['email' => ['No coincide.']]], 422)]);
         $user = User::factory()->forRole('super_admin')->create(['password' => 'contrasena-larga-1']);
 
         $this->post('/login', ['email' => $user->email, 'password' => 'contrasena-larga-1']);
@@ -161,8 +161,93 @@ class CuentasClientTest extends TestCase
         $this->actingAs($admin)->withSession(['cuentas.signed_in_at' => now()->timestamp]);
 
         $this->get('/dashboard')->assertInertia(fn ($p) => $p->where('cuentas.url', 'https://cuentas.test/'));
-        $this->get('/settings/security')->assertRedirect('https://cuentas.test/settings/security');
+        $this->get('/settings/security')->assertInertia(fn ($p) => $p->component('settings/security')->where('twoFactorUrl', 'https://cuentas.test/settings/security'));
         $this->get(route('admin.users.create'))->assertRedirect('https://cuentas.test/usuarios/nuevo');
+    }
+
+    public function test_signing_in_happens_on_this_domain(): void
+    {
+        $this->get('/')->assertRedirect(route('login'));
+        $this->get('/login')->assertOk()->assertInertia(fn ($p) => $p->component('auth/login')->where('canResetPassword', true));
+
+        Http::fake(['cuentas.test/api/entrar' => Http::response(['persona' => $this->ana()])]);
+        $this->post('/login', ['email' => 'ana@idhyal.test', 'password' => 'secreta'])->assertRedirect(route('dashboard'));
+
+        $this->assertAuthenticatedAs(User::where('email', 'ana@idhyal.test')->firstOrFail());
+        Http::assertSent(fn (HttpRequest $r) => $r->header('X-Cuentas-Actor') === ['cliente-1'] && $r['password'] === 'secreta' && $r['ip'] === '127.0.0.1');
+        $this->post('/logout')->assertRedirect(route('login')); // sin pasar por cuentas
+        $this->assertGuest();
+    }
+
+    public function test_two_factor_code_is_asked_on_this_domain(): void
+    {
+        $this->get('/two-factor-challenge')->assertRedirect(route('login'));
+
+        Http::fake([
+            'cuentas.test/api/entrar' => Http::response(['reto' => 'r1']),
+            'cuentas.test/api/entrar/codigo' => Http::sequence()
+                ->push(['errors' => ['code' => ['El código no es correcto.']]], 422)
+                ->push(['persona' => $this->ana()]),
+        ]);
+        $this->post('/login', ['email' => 'ana@idhyal.test', 'password' => 'secreta'])->assertRedirect(route('two-factor.login'));
+        $this->assertGuest();
+        $this->get('/two-factor-challenge')->assertInertia(fn ($p) => $p->component('auth/two-factor-challenge'));
+
+        $this->post('/two-factor-challenge', ['code' => '000000'])->assertSessionHasErrors('code');
+        $this->assertGuest();
+        $this->post('/two-factor-challenge', ['code' => '123456'])->assertRedirect(route('dashboard'));
+        $this->assertAuthenticated();
+        Http::assertSent(fn (HttpRequest $r) => ($r['reto'] ?? null) === 'r1' && $r['code'] === '123456');
+    }
+
+    public function test_an_expired_challenge_goes_back_to_the_password(): void
+    {
+        Http::fake(['cuentas.test/api/entrar/codigo' => Http::response('', 410)]);
+
+        $this->withSession(['cuentas.reto' => 'viejo'])->post('/two-factor-challenge', ['code' => '123456'])
+            ->assertRedirect(route('login'))->assertSessionHasErrors('email')->assertSessionMissing('cuentas.reto');
+    }
+
+    public function test_no_access_or_no_answer_is_explained_in_the_form(): void
+    {
+        Http::fake(['cuentas.test/api/entrar' => Http::sequence()->push(['message' => 'x'], 403)->push('', 500)->pushFailedConnection()]);
+
+        $this->post('/login', ['email' => 'a@b.test', 'password' => 'x'])->assertSessionHasErrors(['email' => 'Tu cuenta no tiene acceso a este sistema. Pídelo a quien administra los usuarios.']);
+        foreach (range(1, 2) as $_) {
+            $this->post('/login', ['email' => 'a@b.test', 'password' => 'x'])->assertSessionHasErrors(['email' => 'No se pudo confirmar tu cuenta. Intenta de nuevo en un momento.']);
+        }
+        $this->assertGuest();
+    }
+
+    public function test_forgotten_and_new_password_happen_on_this_domain(): void
+    {
+        Http::fake(['cuentas.test/api/contrasena/*' => Http::response('', 204)]);
+
+        $this->get('/forgot-password')->assertInertia(fn ($p) => $p->component('auth/forgot-password'));
+        $this->post('/forgot-password', ['email' => 'ana@idhyal.test'])->assertSessionHas('status', __('passwords.sent'));
+
+        $this->get('/reset-password/t1?email=ana@idhyal.test')
+            ->assertInertia(fn ($p) => $p->component('auth/reset-password')->where('token', 't1')->where('email', 'ana@idhyal.test'));
+        $this->post('/reset-password', ['email' => 'ana@idhyal.test', 'token' => 't1', 'password' => 'nueva-larga-1', 'password_confirmation' => 'nueva-larga-1'])
+            ->assertRedirect(route('login'))->assertSessionHas('status', __('passwords.reset'));
+    }
+
+    public function test_changing_the_password_saves_it_in_cuentas(): void
+    {
+        Http::fake(['cuentas.test/api/contrasena/cambio' => Http::response('', 204)]);
+        $user = User::factory()->forRole('asesor')->create(['cuentas_id' => (string) Str::uuid()]);
+
+        $this->actingAs($user)->withSession(['cuentas.signed_in_at' => now()->timestamp])->from('/settings/security')
+            ->put('/settings/password', ['current_password' => 'vieja', 'password' => 'nueva-larga-1', 'password_confirmation' => 'nueva-larga-1'])
+            ->assertRedirect('/settings/security')->assertSessionHasNoErrors();
+        Http::assertSent(fn (HttpRequest $r) => $r['cuentas_id'] === $user->cuentas_id && $r['current_password'] === 'vieja');
+    }
+
+    public function test_who_came_from_cuentas_also_signs_out_there(): void
+    {
+        $this->fakeCuentas($this->ana());
+        $this->signIn()->assertRedirect(route('dashboard'));
+
         $this->post('/logout')->assertRedirect('https://cuentas.test/salir?client_id=cliente-1');
     }
 
@@ -176,6 +261,12 @@ class CuentasClientTest extends TestCase
 
         auth()->logout();
         $this->get($url)->assertForbidden();
+    }
+
+    /** @return array<string, mixed> */
+    private function ana(): array
+    {
+        return ['cuentas_id' => (string) Str::uuid(), 'nombre' => 'Ana', 'correo' => 'ana@idhyal.test', 'activo' => true, 'version' => 1];
     }
 
     /** @param  array<string, mixed>  $me */

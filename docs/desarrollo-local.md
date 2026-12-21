@@ -1,7 +1,7 @@
 # Desarrollo local: IDHYAL, CONASIM y cuentas juntos
 
 Las tres apps corren con Sail sobre el mismo código, cada una con su base, y se hablan entre sí:
-gastos manda a cuentas para entrar y cuentas les avisa cuando cambia una persona.
+gastos le pregunta a cuentas al entrar y cuentas les avisa cuando cambia una persona.
 
 | App | Dirección | Servicio | Base |
 |---|---|---|---|
@@ -34,8 +34,8 @@ Para empezar de cero: borra `.cuentas-local/`, borra la base `cuentas` y vuelve 
 
 ## Probar de punta a punta
 
-1. Abre http://localhost:8090: te manda a cuentas, entras y regresas a IDHYAL.
-2. Abre http://127.0.0.1:8091: entras directo, con la misma sesión.
+1. Abre http://localhost:8090: entras ahí mismo; IDHYAL comprueba tu contraseña con cuentas.
+2. Abre http://127.0.0.1:8091: entras con la misma contraseña. O abre cuentas y pasa a cualquiera de los dos sin repetirla.
 3. En cuentas, **Usuarios** (pide activar el doble factor) da de alta a alguien con acceso a un sistema.
    La invitación llega a Mailpit. Al entrar por primera vez a un gastos ve «acceso pendiente» hasta que
    alguien le da rol ahí.

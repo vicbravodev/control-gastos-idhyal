@@ -16,12 +16,15 @@ type Props = {
     canManageTwoFactor?: boolean;
     requiresConfirmation?: boolean;
     twoFactorEnabled?: boolean;
+    /** Con cuentas: dónde se activa la verificación en dos pasos. */
+    twoFactorUrl?: string;
 };
 
 export default function Security({
     canManageTwoFactor = false,
     requiresConfirmation = false,
     twoFactorEnabled = false,
+    twoFactorUrl,
 }: Props) {
     const passwordInput = useRef<HTMLInputElement>(null);
     const currentPasswordInput = useRef<HTMLInputElement>(null);
@@ -127,6 +130,22 @@ export default function Security({
                     </Hoja>
                 )}
             </Form>
+
+            {twoFactorUrl ? (
+                <Hoja
+                    title="Verificación en dos pasos"
+                    footer={
+                        <Button asChild variant="outline">
+                            <a href={twoFactorUrl}>Configurar en Cuentas</a>
+                        </Button>
+                    }
+                >
+                    <p className="text-sm text-ink-2">
+                        Tu contraseña y la verificación en dos pasos son las
+                        mismas en todos los sistemas a los que entras.
+                    </p>
+                </Hoja>
+            ) : null}
 
             {canManageTwoFactor ? (
                 <Hoja

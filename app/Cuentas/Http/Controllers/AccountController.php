@@ -83,7 +83,7 @@ class AccountController
                     // Informes da su propio rol y alcance: aquí solo el enlace.
                     ...($client->manages_access
                         ? [...$this->readAccess($client, $request->user(), $account), 'enlace' => null]
-                        : ['datos' => null, 'error' => null, 'enlace' => $client->homeUrl()]),
+                        : ['datos' => null, 'error' => null, 'enlace' => $client->entryUrl()]),
                 ])
                 ->values(),
         ]);

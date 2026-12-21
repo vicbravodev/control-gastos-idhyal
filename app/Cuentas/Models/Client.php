@@ -5,7 +5,9 @@ namespace App\Cuentas\Models;
 use App\Support\CuentasSignature;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Client\Response;
+use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Laravel\Passport\Client as PassportClient;
 
@@ -23,7 +25,6 @@ class Client extends PassportClient
         return true;
     }
 
-    /** Página de inicio del sistema, sacada de su URL de regreso. */
     /**
      * Lee (GET) o cambia (PUT) el rol, la región, el área y los sindicatos de una persona en este gastos.
      * Firmado en nombre de quien actúa: el gastos aplica los permisos que esa persona tiene allá.
@@ -49,6 +50,30 @@ class Client extends PassportClient
         ) ?? collect(config('brand.brands'))->keys()->first(fn (string $key) => str_contains(Str::after($from, '@'), $key));
     }
 
+    /** Entrar al sistema con la sesión de cuentas, sin volver a escribir la contraseña allá. */
+    public function entryUrl(): string
+    {
+        return $this->homeUrl().'/auth/cuentas/redirect';
+    }
+
+    /** Enlace para crear la contraseña en el dominio del sistema. */
+    public function passwordUrl(Account $account): string
+    {
+        return $this->homeUrl().'/reset-password/'.Password::broker()->createToken($account).'?'.http_build_query(['email' => $account->email]);
+    }
+
+    /** Remitente, logo y colores del sistema; los colores vuelven a los de siempre al enviarse (CuentasServiceProvider). */
+    public function brandMail(MailMessage $mail): MailMessage
+    {
+        $key = $this->brandKey();
+        if ($key !== null) {
+            config(['brand.key' => $key]);
+        }
+
+        return $this->mail_from !== null ? $mail->from($this->mail_from, $this->name) : $mail;
+    }
+
+    /** Página de inicio del sistema, sacada de su URL de regreso. */
     public function homeUrl(): string
     {
         $uri = parse_url($this->redirect_uris[0] ?? '');

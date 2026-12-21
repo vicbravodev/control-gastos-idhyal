@@ -31,7 +31,8 @@ Sin `compose.cuentas.yaml`, cada gastos sigue con su login propio.
 `cuentas` es este mismo código desplegado una tercera vez con `APP_MODE=cuentas`, en cuentas.idhyal.com
 (cuentas.conasim.com redirige ahí). Guarda nombre, correo, contraseña, doble factor y a qué sistema entra
 cada persona, con un panel de usuarios. Las dos instancias de gastos (`APP_MODE=gastos`, el valor por
-defecto) inician sesión contra ella por OAuth; una sola sesión sirve para las dos. Rol, región y permisos
+defecto) comprueban contraseña y código contra ella, de servidor a servidor: cada quien entra en el dominio de su sistema y
+pasar por cuentas es opcional (desde ahí se entra por OAuth sin repetir la contraseña). Rol, región y permisos
 se quedan en cada instancia; el panel de cuentas los edita vía `/cuentas/acceso` de cada gastos, que aplica
 los permisos que el admin tiene ahí. Se enciende en cada gastos con `CUENTAS_URL`; sin ella, cada instancia tiene sus propios usuarios.
 

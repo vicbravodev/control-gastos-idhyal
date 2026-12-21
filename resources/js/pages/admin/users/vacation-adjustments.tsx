@@ -55,7 +55,10 @@ export default function AdminUsersVacationAdjustments({
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'Dashboard', href: dashboard() },
         { title: 'Usuarios', href: StaffUserController.index.url() },
-        { title: staffUser.name, href: StaffUserController.edit.url(staffUser.id) },
+        {
+            title: staffUser.name,
+            href: StaffUserController.edit.url(staffUser.id),
+        },
         {
             title: 'Ajustes de vacaciones',
             href: UserVacationAdjustmentController.index.url(staffUser.id),
@@ -139,15 +142,10 @@ export default function AdminUsersVacationAdjustments({
                         </CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <form
-                            onSubmit={submit}
-                            className="flex flex-col gap-5"
-                        >
+                        <form onSubmit={submit} className="flex flex-col gap-5">
                             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                                 <div className="grid gap-2">
-                                    <Label htmlFor="calendar_year">
-                                        Año
-                                    </Label>
+                                    <Label htmlFor="calendar_year">Año</Label>
                                     <Input
                                         id="calendar_year"
                                         type="number"
@@ -252,10 +250,10 @@ export default function AdminUsersVacationAdjustments({
                                                 {a.calendar_year}
                                             </TableCell>
                                             <TableCell
-                                                className={`text-right tabular-nums font-semibold ${
+                                                className={`text-right font-semibold tabular-nums ${
                                                     a.days >= 0
-                                                        ? 'text-emerald-700'
-                                                        : 'text-rose-700'
+                                                        ? 'text-success-fg'
+                                                        : 'text-destructive-fg'
                                                 }`}
                                             >
                                                 {a.days > 0 ? '+' : ''}

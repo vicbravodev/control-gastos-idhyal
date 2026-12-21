@@ -10,6 +10,7 @@ import { StatusBadge } from '@/components/status-badge';
 import { TableToolbar } from '@/components/table-toolbar';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
+import { formatDate } from '@/lib/dates';
 import { formatCentsMx } from '@/lib/money';
 import { dashboard } from '@/routes';
 import type { BreadcrumbItem } from '@/types';
@@ -35,24 +36,6 @@ const breadcrumbs: BreadcrumbItem[] = [
         href: ExpenseRequestPaymentController.pending.url(),
     },
 ];
-
-const dateFormatter = new Intl.DateTimeFormat('es-MX', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-});
-
-function formatDate(iso: string | null): string {
-    if (!iso) {
-        return '—';
-    }
-
-    try {
-        return dateFormatter.format(new Date(iso));
-    } catch {
-        return '—';
-    }
-}
 
 export default function ExpenseRequestPaymentsPending({
     expenseRequests,

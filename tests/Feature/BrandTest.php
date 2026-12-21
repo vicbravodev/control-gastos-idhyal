@@ -80,6 +80,18 @@ class BrandTest extends TestCase
         $this->assertSame([], $hits);
     }
 
+    public function test_ui_uses_color_tokens_instead_of_palette_shades(): void
+    {
+        // text-red-600, bg-amber-50… se saltan los tokens (success, warning, destructive…) y no siguen la marca.
+        $palette = '/\b(?:bg|text|border|ring|fill|stroke|decoration|from|to|via|outline|divide)-(?:red|green|blue|yellow|amber|emerald|orange|gray|slate|zinc|neutral|stone|purple|indigo|sky|rose|pink|lime|teal|cyan|violet|fuchsia)-\d{2,3}\b/';
+
+        $hits = collect(File::allFiles(resource_path('js')))
+            ->filter(fn ($file) => preg_match($palette, $file->getContents()))
+            ->map->getRelativePathname()->values()->all();
+
+        $this->assertSame([], $hits);
+    }
+
     public function test_conasim_colors_cover_light_and_dark(): void
     {
         $css = File::get(resource_path('css/app.css'));

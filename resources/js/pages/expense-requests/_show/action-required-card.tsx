@@ -110,7 +110,7 @@ function Section({
 }) {
     return (
         <div className="space-y-3">
-            <p className="text-xs font-semibold tracking-wider text-amber-700 uppercase dark:text-amber-400">
+            <p className="text-xs font-semibold tracking-wider text-warning-fg uppercase">
                 {label}
             </p>
             {children}

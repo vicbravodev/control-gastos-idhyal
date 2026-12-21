@@ -2,6 +2,7 @@ import { Download, FileText } from 'lucide-react';
 import ExpenseRequestController from '@/actions/App/Http/Controllers/ExpenseRequests/ExpenseRequestController';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { formatDate } from '@/lib/dates';
 import { formatCentsMx } from '@/lib/money';
 import { DataRow } from './types';
 import type { PaymentSummary } from './types';
@@ -32,7 +33,9 @@ export default function PaymentSummaryCard({
                             ? 'Transferencia'
                             : 'Efectivo'}
                     </DataRow>
-                    <DataRow label="Fecha">{payment.paid_on}</DataRow>
+                    <DataRow label="Fecha">
+                        {formatDate(payment.paid_on)}
+                    </DataRow>
                     {payment.transfer_reference && (
                         <DataRow label="Referencia">
                             {payment.transfer_reference}

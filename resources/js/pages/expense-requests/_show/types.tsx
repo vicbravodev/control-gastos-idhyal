@@ -160,20 +160,7 @@ export type SettlementLiquidationFormState = {
     evidence: File | null;
 };
 
-export function formatDate(iso: string | null): string {
-    if (!iso) {
-        return '—';
-    }
-
-    try {
-        return new Date(iso).toLocaleString('es-MX', {
-            dateStyle: 'short',
-            timeStyle: 'short',
-        });
-    } catch {
-        return iso;
-    }
-}
+export { formatDateTime as formatDate } from '@/lib/dates';
 
 export function settlementStatusLabel(status: string): string {
     switch (status) {

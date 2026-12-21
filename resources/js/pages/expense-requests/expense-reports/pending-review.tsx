@@ -10,6 +10,7 @@ import { StatusBadge } from '@/components/status-badge';
 import { TableToolbar } from '@/components/table-toolbar';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
+import { formatDate } from '@/lib/dates';
 import { formatCentsMx } from '@/lib/money';
 import { dashboard } from '@/routes';
 import type { BreadcrumbItem } from '@/types';
@@ -42,24 +43,6 @@ const breadcrumbs: BreadcrumbItem[] = [
         href: ExpenseReportController.pendingReview.url(),
     },
 ];
-
-const dateFormatter = new Intl.DateTimeFormat('es-MX', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-});
-
-function formatSubmitted(iso: string | null): string {
-    if (!iso) {
-        return '—';
-    }
-
-    try {
-        return dateFormatter.format(new Date(iso));
-    } catch {
-        return '—';
-    }
-}
 
 export default function ExpenseReportsPendingReview({
     expenseReports,
@@ -129,7 +112,8 @@ export default function ExpenseReportsPendingReview({
                                                 )}#report-${row.id}`}
                                                 className="folio hover:underline"
                                             >
-                                                {request.folio ?? `#${request.id}`}
+                                                {request.folio ??
+                                                    `#${request.id}`}
                                             </Link>
                                             {row.label ? (
                                                 <span className="ml-2 text-xs text-muted-foreground">
@@ -149,7 +133,7 @@ export default function ExpenseReportsPendingReview({
                                         </td>
                                         <td className="text-muted-foreground">
                                             <span className="t-num">
-                                                {formatSubmitted(
+                                                {formatDate(
                                                     row.submitted_at ??
                                                         request.created_at,
                                                 )}

@@ -96,7 +96,7 @@ function CollapsibleReport({
             onOpenChange={onOpenChange}
             className={`scroll-mt-24 overflow-hidden rounded-xl border bg-card ${
                 needsReview && canReview
-                    ? 'border-amber-300 ring-1 ring-amber-200 dark:border-amber-700 dark:ring-amber-900'
+                    ? 'border-warning/60 ring-1 ring-warning/30'
                     : 'border-border'
             }`}
         >
@@ -121,7 +121,7 @@ function CollapsibleReport({
                 </div>
                 <StatusBadge status={report.status} />
                 {needsReview && canReview ? (
-                    <span className="rounded-full bg-amber-200 px-2 py-0.5 text-[11px] font-semibold text-amber-900 dark:bg-amber-800 dark:text-amber-100">
+                    <span className="rounded-full bg-warning px-2 py-0.5 text-[11px] font-semibold text-warning-foreground">
                         Te toca decidir
                     </span>
                 ) : null}
@@ -161,9 +161,7 @@ function computeInitialOpen(
     }
 
     if (canReview) {
-        const firstInReview = reports.find(
-            (r) => r.status === REVIEW_STATUS,
-        );
+        const firstInReview = reports.find((r) => r.status === REVIEW_STATUS);
         if (firstInReview) {
             return new Set([firstInReview.id]);
         }
@@ -251,7 +249,7 @@ export default function ExpenseReportsSection({
             </header>
 
             {pendingForMe.length > 0 && (
-                <Alert className="border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
+                <Alert className="border-warning/50 bg-warning-bg text-warning-fg">
                     <AlertCircle className="size-4" />
                     <AlertTitle>
                         {pendingForMe.length === 1
@@ -289,7 +287,7 @@ export default function ExpenseReportsSection({
                                                 {report.label ??
                                                     `Comprobación ${reports.indexOf(report) + 1}`}
                                             </a>{' '}
-                                            <span className="text-xs text-amber-800/80 dark:text-amber-300/80">
+                                            <span className="text-xs text-warning-fg/80">
                                                 ·{' '}
                                                 {formatCentsMx(
                                                     report.reported_amount_cents,

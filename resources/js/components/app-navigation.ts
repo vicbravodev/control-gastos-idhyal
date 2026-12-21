@@ -7,6 +7,7 @@ import StateController from '@/actions/App/Http/Controllers/Admin/StateControlle
 import ApprovalPolicyController from '@/actions/App/Http/Controllers/ApprovalPolicies/ApprovalPolicyController';
 import BudgetController from '@/actions/App/Http/Controllers/Budgets/BudgetController';
 import ExpenseConceptController from '@/actions/App/Http/Controllers/ExpenseConcepts/ExpenseConceptController';
+import ExpenseReportController from '@/actions/App/Http/Controllers/ExpenseRequests/ExpenseReportController';
 import ExpenseRequestController from '@/actions/App/Http/Controllers/ExpenseRequests/ExpenseRequestController';
 import ExpenseAnalyticsController from '@/actions/App/Http/Controllers/Reports/ExpenseAnalyticsController';
 import { dashboard } from '@/routes';
@@ -25,16 +26,8 @@ export type Section = {
 
 /** Prefijos de URL que pertenecen a cada sección; el primero que coincide gana. */
 const OWNED: [Section['id'], string[]][] = [
-    [
-        'pendientes',
-        [
-            '/dashboard',
-            '/expense-requests/approvals',
-            '/expense-requests/payments',
-            '/expense-requests/expense-reports/pending-review',
-            '/expense-requests/settlements',
-        ],
-    ],
+    ['pendientes', ['/dashboard']],
+    ['admin', ['/expense-requests/expense-reports/tolerance']],
     ['solicitudes', ['/expense-requests']],
     ['presupuestos', ['/budgets']],
     ['reportes', ['/reports', '/admin/reports']],
@@ -104,6 +97,10 @@ export function useNavigation() {
                 has('approval_policy.view_any', 'approval_policy.manage') && {
                     label: 'Políticas de aprobación',
                     href: ApprovalPolicyController.index.url(),
+                },
+                has('expense_request.review_accounting') && {
+                    label: 'Tolerancia de excedente',
+                    href: ExpenseReportController.tolerance.url(),
                 },
             ].filter(Boolean) as NavLink[],
         },

@@ -96,7 +96,15 @@ export default function Dashboard() {
     const approveTotal = items
         .filter((i) => i.kind === 'approve')
         .reduce((a, i) => a + i.amount_cents, 0);
-    const [filter, setFilter] = useState<Kind | 'all'>('all');
+    // Las bandejas de antes llegan aquí con ?kind= puesto.
+    const [filter, setFilter] = useState<Kind | 'all'>(() => {
+        const kind =
+            typeof window === 'undefined'
+                ? null
+                : new URLSearchParams(window.location.search).get('kind');
+
+        return kinds.some((k) => k.id === kind) ? (kind as Kind) : 'all';
+    });
     const [query, setQuery] = useState('');
     const byId = Object.fromEntries(kinds.map((k) => [k.id, k])) as Record<
         Kind,
@@ -204,7 +212,13 @@ export default function Dashboard() {
                     </div>
                 ) : null}
 
-                <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+                <div
+                    className={cn(
+                        'grid items-start gap-5',
+                        (stats.active > 0 || budget) &&
+                            'lg:grid-cols-[minmax(0,1fr)_300px]',
+                    )}
+                >
                     <div className="flex min-w-0 flex-col gap-5">
                         <section
                             aria-labelledby="t-bandeja"
@@ -752,7 +766,7 @@ export default function Dashboard() {
                                 </div>
                             </section>
                         ) : null}
-                        {stats.active > 0 || !budget ? (
+                        {stats.active > 0 ? (
                             <section className="overflow-hidden rounded-md border border-line bg-sheet">
                                 <h2 className="t-h4 border-b border-line px-5 py-3">
                                     Tus gastos en números

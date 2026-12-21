@@ -57,63 +57,21 @@ class ExpenseRequestPaymentHttpTest extends TestCase
             ->assertRedirect(route('login'));
     }
 
-    public function test_non_accounting_user_forbidden_from_pending_payments_tray(): void
+    public function test_old_pending_payments_tray_redirects_to_dashboard(): void
     {
         $this->seedRoles();
-        $user = User::factory()->forRole('asesor')->create();
-
-        $this->actingAs($user)
+        $this->actingAs(User::factory()->forRole('contabilidad')->create())
             ->get(route('expense-requests.payments.pending'))
-            ->assertForbidden();
+            ->assertRedirect('/dashboard?kind=pay');
     }
 
-    public function test_accounting_user_can_view_pending_payments_tray(): void
+    public function test_only_accounting_sees_pending_payments_in_dashboard(): void
     {
         $this->seedRoles();
         [, $expenseRequest] = $this->pendingPaymentSetup();
-        $accounting = User::factory()->forRole('contabilidad')->create();
 
-        $this->actingAs($accounting)
-            ->get(route('expense-requests.payments.pending'))
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->component('expense-requests/payments/pending')
-                ->has('expenseRequests.data', 1)
-                ->has('filters')
-                ->where('expenseRequests.data.0.id', $expenseRequest->id));
-    }
-
-    public function test_pending_payments_tray_search_filters_by_folio_or_requester_name(): void
-    {
-        $this->seedRoles();
-        $requesterA = User::factory()->create(['name' => 'Unique Payer Alpha']);
-        $requesterB = User::factory()->create(['name' => 'Other Person Beta']);
-        $match = ExpenseRequest::factory()->create([
-            'user_id' => $requesterA->id,
-            'status' => ExpenseRequestStatus::PendingPayment,
-            'folio' => 'EXP-PAY-FILTER-1',
-        ]);
-        ExpenseRequest::factory()->create([
-            'user_id' => $requesterB->id,
-            'status' => ExpenseRequestStatus::PendingPayment,
-            'folio' => 'EXP-PAY-OTHER-2',
-        ]);
-        $accounting = User::factory()->forRole('contabilidad')->create();
-
-        $this->actingAs($accounting)
-            ->get(route('expense-requests.payments.pending', ['search' => 'FILTER-1']))
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->has('expenseRequests.data', 1)
-                ->where('expenseRequests.data.0.id', $match->id)
-                ->where('filters.search', 'FILTER-1'));
-
-        $this->actingAs($accounting)
-            ->get(route('expense-requests.payments.pending', ['search' => 'Unique Payer']))
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->has('expenseRequests.data', 1)
-                ->where('expenseRequests.data.0.id', $match->id));
+        $this->assertSame([], $this->pendingIds(User::factory()->forRole('asesor')->create(), 'pay'));
+        $this->assertSame([$expenseRequest->id], $this->pendingIds(User::factory()->forRole('contabilidad')->create(), 'pay'));
     }
 
     public function test_accounting_can_record_payment_and_notifies_requester(): void

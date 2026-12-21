@@ -675,19 +675,8 @@ class ExpenseRequestHttpTest extends TestCase
                 'delivery_method' => 'cash',
             ]);
 
-        $this->actingAs($conta)
-            ->get(route('expense-requests.approvals.pending'))
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->component('expense-requests/approvals/pending')
-                ->where('items', []));
-
-        $this->actingAs($coord)
-            ->get(route('expense-requests.approvals.pending'))
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->component('expense-requests/approvals/pending')
-                ->has('items', 1));
+        $this->assertSame([], $this->pendingIds($conta, 'approve'));
+        $this->assertCount(1, $this->pendingIds($coord, 'approve'));
     }
 
     public function test_is_pending_step_active_false_before_prior_step_completes(): void

@@ -38,7 +38,7 @@ los permisos que el admin tiene ahí. Se enciende en cada gastos con `CUENTAS_UR
 ## Base de datos en producción
 No correr `migrate --seed` ni `db:seed` sin clase: incluye datos de demo con un super admin de contraseña
 conocida. Correr `migrate --force` y luego, uno por uno con `db:seed --class=`: `RoleSeeder`,
-`PermissionSeeder`, `RolePermissionSeeder`, `ApprovalPolicySeeder`, `SyndicateSeeder` (solo hace algo en Conasim).
+`PermissionSeeder`, `RolePermissionSeeder`, `ApprovalPolicySeeder`, `SyndicateSeeder` (solo hace algo en Conasim), `RegionSeeder` (8 regiones y 32 estados, en las dos).
 El primer administrador se crea aparte.
 Despliegue en Dokploy (imagen, Horizon, scheduler, dominios): `docs/despliegue.md`.
 

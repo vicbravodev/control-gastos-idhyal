@@ -79,6 +79,7 @@ php artisan db:seed --class=PermissionSeeder --force
 php artisan db:seed --class=RolePermissionSeeder --force
 php artisan db:seed --class=ApprovalPolicySeeder --force
 php artisan db:seed --class=SyndicateSeeder --force   # solo hace algo en Conasim
+php artisan db:seed --class=RegionSeeder --force      # 8 regiones y 32 estados del informe mensual
 ```
 
 Nunca `db:seed` sin clase ni `migrate --seed`: el seeder general trae datos de demo.

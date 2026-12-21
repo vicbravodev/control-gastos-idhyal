@@ -36,19 +36,6 @@ final class RecordExpenseRequestPayment
         ?string $transferReference,
         UploadedFile $evidence,
     ): Payment {
-        if ($expenseRequest->status !== ExpenseRequestStatus::PendingPayment) {
-            throw new InvalidExpenseRequestPaymentException(__('La solicitud no está pendiente de pago.'));
-        }
-
-        if ($expenseRequest->payments()->exists()) {
-            throw new InvalidExpenseRequestPaymentException(__('Esta solicitud ya tiene un pago registrado.'));
-        }
-
-        $approved = $expenseRequest->approved_amount_cents;
-        if ($approved === null || $amountCents !== $approved) {
-            throw new InvalidExpenseRequestPaymentException(__('El monto debe coincidir con el monto aprobado.'));
-        }
-
         $payment = DB::transaction(function () use (
             $expenseRequest,
             $actor,
@@ -58,6 +45,22 @@ final class RecordExpenseRequestPayment
             $transferReference,
             $evidence,
         ): Payment {
+            // Bloquea la fila: dos pagos simultáneos no pueden pasar ambos los chequeos.
+            $locked = ExpenseRequest::query()->whereKey($expenseRequest->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($locked->status !== ExpenseRequestStatus::PendingPayment) {
+                throw new InvalidExpenseRequestPaymentException(__('La solicitud no está pendiente de pago.'));
+            }
+
+            if ($locked->payments()->exists()) {
+                throw new InvalidExpenseRequestPaymentException(__('Esta solicitud ya tiene un pago registrado.'));
+            }
+
+            $approved = $locked->approved_amount_cents;
+            if ($approved === null || $amountCents !== $approved) {
+                throw new InvalidExpenseRequestPaymentException(__('El monto debe coincidir con el monto aprobado.'));
+            }
+
             $payment = Payment::query()->create([
                 'expense_request_id' => $expenseRequest->id,
                 'recorded_by_user_id' => $actor->id,

@@ -20,7 +20,10 @@ enum DocumentEventType: string
     /** Pago registrado por contabilidad con evidencia (transición a comprobación). */
     case ExpenseRequestPaid = 'expense_request_paid';
 
-    /** Comprobación enviada a revisión de contabilidad (PDF/XML). */
+    /** Factura cargada por el solicitante; aún no va a contabilidad. */
+    case ExpenseReportUploaded = 'expense_report_uploaded';
+
+    /** El solicitante terminó de comprobar y envió todo a contabilidad. */
     case ExpenseReportSubmitted = 'expense_report_submitted';
 
     case ExpenseReportApproved = 'expense_report_approved';

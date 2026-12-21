@@ -9,11 +9,16 @@ use App\Models\DocumentEvent;
 use App\Models\ExpenseRequest;
 use App\Models\User;
 use App\Services\Approvals\Exceptions\InvalidApprovalStateException;
+use App\Services\Budgets\ExpenseRequestBudgetLedgerWriter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 final class CancelExpenseRequest
 {
+    public function __construct(
+        private readonly ExpenseRequestBudgetLedgerWriter $budgetLedger,
+    ) {}
+
     public function cancel(ExpenseRequest $expenseRequest, User $actor, string $note): void
     {
         $note = trim($note);
@@ -30,10 +35,7 @@ final class CancelExpenseRequest
                 ->with('approvals')
                 ->firstOrFail();
 
-            if (! in_array($locked->status, [
-                ExpenseRequestStatus::Submitted,
-                ExpenseRequestStatus::ApprovalInProgress,
-            ], true)) {
+            if (! in_array($locked->status, ExpenseRequestStatus::cancellable(), true) || $locked->payments()->exists()) {
                 throw new InvalidApprovalStateException('This expense request cannot be cancelled in its current state.');
             }
 
@@ -42,6 +44,9 @@ final class CancelExpenseRequest
                     $approval->update(['status' => ApprovalInstanceStatus::Skipped]);
                 }
             }
+
+            // Si ya estaba aprobada, libera lo apartado en el presupuesto.
+            $this->budgetLedger->releaseCommits($locked);
 
             $locked->update([
                 'status' => ExpenseRequestStatus::Cancelled,

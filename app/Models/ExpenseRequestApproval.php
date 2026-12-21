@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\ApprovalApproverType;
 use App\Enums\ApprovalInstanceStatus;
+use App\Enums\ApprovalStepMode;
 use App\Enums\ExpenseRequestApprovalReason;
 use Database\Factories\ExpenseRequestApprovalFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -24,6 +25,7 @@ class ExpenseRequestApproval extends Model
         'step_order',
         'approver_type',
         'approver_id',
+        'step_mode',
         'reason',
         'status',
         'approver_user_id',
@@ -38,6 +40,7 @@ class ExpenseRequestApproval extends Model
     {
         return [
             'approver_type' => ApprovalApproverType::class,
+            'step_mode' => ApprovalStepMode::class,
             'status' => ApprovalInstanceStatus::class,
             'reason' => ExpenseRequestApprovalReason::class,
             'acted_at' => 'datetime',

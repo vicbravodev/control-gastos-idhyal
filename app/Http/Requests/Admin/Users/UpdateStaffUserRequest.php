@@ -12,6 +12,8 @@ use Illuminate\Validation\Validator;
 
 class UpdateStaffUserRequest extends FormRequest
 {
+    use GuardsPrivilegedRoles;
+
     public function authorize(): bool
     {
         return $this->user()?->can('manageStaffDirectory', User::class) ?? false;
@@ -67,22 +69,13 @@ class UpdateStaffUserRequest extends FormRequest
 
             /** @var User $target */
             $target = $this->route('user');
-            $actor = $this->user();
 
             $regionId = $this->input('region_id');
             $stateId = $this->input('state_id');
-            $roleId = $this->input('role_id');
 
-            if ($actor !== null && $actor->id === $target->id && $target->hasPermission(User::PERMISSION_BYPASS_ALL)) {
-                $newRoleId = $roleId === null || $roleId === '' ? null : (int) $roleId;
-                if ($newRoleId !== $target->role_id) {
-                    $validator->errors()->add(
-                        'role_id',
-                        __('No puede cambiar su propio rol desde este panel.'),
-                    );
-
-                    return;
-                }
+            $this->guardPrivilegedRoles($validator, $target);
+            if ($validator->errors()->isNotEmpty()) {
+                return;
             }
 
             if ($stateId !== null && $stateId !== '' && ($regionId === null || $regionId === '')) {

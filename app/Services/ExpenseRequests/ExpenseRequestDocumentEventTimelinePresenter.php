@@ -37,6 +37,7 @@ class ExpenseRequestDocumentEventTimelinePresenter
             DocumentEventType::ExpenseRequestSubmitted => 'Envío a aprobación',
             DocumentEventType::ExpenseRequestChainApproved => 'Cadena de aprobación completada',
             DocumentEventType::ExpenseRequestPaid => 'Pago registrado',
+            DocumentEventType::ExpenseReportUploaded => 'Factura cargada',
             DocumentEventType::ExpenseReportSubmitted => 'Comprobación enviada a revisión',
             DocumentEventType::ExpenseReportApproved => 'Comprobación aprobada',
             DocumentEventType::ExpenseReportRejected => 'Comprobación rechazada',

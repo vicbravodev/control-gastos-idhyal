@@ -4,6 +4,7 @@ namespace App\Http\Controllers\ExpenseRequests;
 
 use App\Enums\ApprovalInstanceStatus;
 use App\Enums\DocumentEventType;
+use App\Enums\ExpenseReportStatus;
 use App\Enums\ExpenseRequestApprovalReason;
 use App\Enums\ExpenseRequestStatus;
 use App\Http\Controllers\Controller;
@@ -12,6 +13,7 @@ use App\Http\Requests\ExpenseRequests\StoreExpenseRequestRequest;
 use App\Http\Requests\ExpenseRequests\StoreExpenseRequestSubmissionAttachmentsRequest;
 use App\Http\Requests\ExpenseRequests\StoreReimbursementExpenseRequest;
 use App\Http\Requests\ExpenseRequests\UpdateExpenseRequestRequest;
+use App\Models\AppSetting;
 use App\Models\Attachment;
 use App\Models\DocumentEvent;
 use App\Models\ExpenseConcept;
@@ -22,6 +24,7 @@ use App\Models\User;
 use App\Services\Approvals\Exceptions\InvalidApprovalStateException;
 use App\Services\Approvals\Exceptions\NoActiveApprovalPolicyException;
 use App\Services\Approvals\ExpenseRequestApprovalService;
+use App\Services\Budgets\ExpenseRequestBudgetCheck;
 use App\Services\ExpenseReports\CreateReimbursement;
 use App\Services\ExpenseReports\Exceptions\InvalidExpenseReportException;
 use App\Services\ExpenseReports\ExpenseReportAttachmentWriter;
@@ -153,7 +156,10 @@ class ExpenseRequestController extends Controller
             $expenseRequest = DB::transaction(function () use ($request, $folioGenerator, $approvalService, $submissionAttachments): ExpenseRequest {
                 $expenseRequest = ExpenseRequest::query()->create([
                     'user_id' => $request->user()->id,
-                    'state_id' => $request->filled('state_id') ? $request->integer('state_id') : null,
+                    // Solo quien cubre varios estados elige; los demás cargan a su propio estado.
+                    'state_id' => StoreExpenseRequestRequest::requiresStatePick($request->user())
+                        ? $request->integer('state_id')
+                        : null,
                     'status' => ExpenseRequestStatus::Submitted,
                     'folio' => null,
                     'requested_amount_cents' => $request->integer('requested_amount_cents'),
@@ -223,6 +229,7 @@ class ExpenseRequestController extends Controller
         ExpenseRequestApprovalProgressResolver $approvalProgress,
         ExpenseReportAttachmentWriter $expenseReportAttachments,
         ExpenseRequestDocumentEventTimelinePresenter $documentEventTimeline,
+        ExpenseRequestBudgetCheck $budgetCheck,
     ): InertiaResponse {
         $this->authorize('view', $expenseRequest);
 
@@ -258,6 +265,10 @@ class ExpenseRequestController extends Controller
             ? $expenseReportAttachments->findVerificationAttachment($latestReport, 'xml')
             : null;
 
+        $activeApprovalId = $user instanceof User
+            ? $this->activeApprovalIdForUser($expenseRequest, $user, $approvalService)
+            : null;
+
         return Inertia::render('expense-requests/show', [
             'expenseRequest' => array_merge($this->toDetail($expenseRequest), [
                 'approval_progress' => $approvalProgress->snapshot($expenseRequest),
@@ -288,9 +299,9 @@ class ExpenseRequestController extends Controller
             'canCancel' => $user?->can('cancel', $expenseRequest) ?? false,
             'canAddSubmissionAttachments' => $user?->can('addSubmissionAttachments', $expenseRequest) ?? false,
             'canRebuildWorkflow' => $user?->can('rebuildWorkflow', $expenseRequest) ?? false,
-            'activeApprovalId' => $user instanceof User
-                ? $this->activeApprovalIdForUser($expenseRequest, $user, $approvalService)
-                : null,
+            'activeApprovalId' => $activeApprovalId,
+            // Solo quien tiene que aprobar ve cómo queda el presupuesto.
+            'budgetCheck' => $activeApprovalId !== null ? $budgetCheck->check($expenseRequest) : null,
         ]);
     }
 
@@ -693,7 +704,9 @@ class ExpenseRequestController extends Controller
         $reports = $expenseRequest->relationLoaded('expenseReports')
             ? $expenseRequest->expenseReports
             : $expenseRequest->expenseReports()->get();
-        $reported = (int) $reports->sum('reported_amount_cents');
+        $reported = (int) $reports
+            ->reject(fn ($r) => in_array($r->status, [ExpenseReportStatus::Rejected, ExpenseReportStatus::Cancelled], true))
+            ->sum('reported_amount_cents');
 
         $approvals = $expenseRequest->relationLoaded('approvals')
             ? $expenseRequest->approvals
@@ -708,6 +721,8 @@ class ExpenseRequestController extends Controller
             'reported_cents' => $reported,
             'remaining_cents' => $approved - $reported,
             'over_cap' => $approved > 0 && $reported > $approved,
+            'over_cap_within_tolerance' => $approved > 0 && $reported > $approved
+                && $reported - $approved <= AppSetting::overCapToleranceCents($approved),
             'over_cap_pending_extra_approval' => $overCapPending,
         ];
     }

@@ -257,4 +257,76 @@ class AdminTerritoryAndStaffHttpTest extends TestCase
 
         $this->assertTrue($user->can('manageStaffDirectory', User::class));
     }
+
+    public function test_non_super_admin_cannot_create_user_with_super_admin_role(): void
+    {
+        $actor = User::factory()->forRole('secretario_general')->create();
+        $superRole = User::factory()->forRole('super_admin')->create()->role;
+
+        $this->actingAs($actor)
+            ->post(route('admin.users.store'), [
+                'name' => 'X',
+                'email' => 'escala@example.com',
+                'password' => 'password',
+                'password_confirmation' => 'password',
+                'hire_date' => '2024-01-01',
+                'role_id' => $superRole->id,
+            ])
+            ->assertSessionHasErrors('role_id');
+
+        $this->assertDatabaseMissing('users', ['email' => 'escala@example.com']);
+    }
+
+    public function test_non_super_admin_cannot_give_themselves_another_role(): void
+    {
+        $actor = User::factory()->forRole('secretario_general')->create();
+        $superRole = Role::query()->where('slug', 'super_admin')->firstOrFail();
+        $originalRoleId = $actor->role_id;
+
+        $this->actingAs($actor)
+            ->patch(route('admin.users.update', $actor), [
+                'name' => $actor->name,
+                'email' => $actor->email,
+                'hire_date' => '2024-01-01',
+                'role_id' => $superRole->id,
+            ])
+            ->assertSessionHasErrors('role_id');
+
+        $this->assertSame($originalRoleId, $actor->refresh()->role_id);
+    }
+
+    public function test_non_super_admin_cannot_edit_a_super_admin(): void
+    {
+        $actor = User::factory()->forRole('secretario_general')->create();
+        $admin = User::factory()->forRole('super_admin')->create();
+
+        $this->actingAs($actor)
+            ->patch(route('admin.users.update', $admin), [
+                'name' => $admin->name,
+                'email' => 'tomado@example.com',
+                'hire_date' => '2024-01-01',
+                'role_id' => $admin->role_id,
+            ])
+            ->assertSessionHasErrors('role_id');
+
+        $this->assertNotSame('tomado@example.com', $admin->refresh()->email);
+    }
+
+    public function test_non_super_admin_can_still_assign_regular_roles(): void
+    {
+        $actor = User::factory()->forRole('secretario_general')->create();
+        $target = User::factory()->forRole('asesor')->create();
+        $coordRole = Role::query()->where('slug', 'coord_estatal')->firstOrFail();
+
+        $this->actingAs($actor)
+            ->patch(route('admin.users.update', $target), [
+                'name' => $target->name,
+                'email' => $target->email,
+                'hire_date' => '2024-01-01',
+                'role_id' => $coordRole->id,
+            ])
+            ->assertRedirect(route('admin.users.index'));
+
+        $this->assertSame($coordRole->id, $target->refresh()->role_id);
+    }
 }

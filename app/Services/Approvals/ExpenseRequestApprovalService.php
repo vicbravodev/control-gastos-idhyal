@@ -8,6 +8,7 @@ use App\Enums\ApprovalPolicyDocumentType;
 use App\Enums\DocumentEventType;
 use App\Enums\ExpenseRequestApprovalReason;
 use App\Enums\ExpenseRequestStatus;
+use App\Models\ApprovalPolicyStep;
 use App\Models\DocumentEvent;
 use App\Models\ExpenseRequest;
 use App\Models\ExpenseRequestApproval;
@@ -15,7 +16,9 @@ use App\Models\User;
 use App\Services\Approvals\Exceptions\InvalidApprovalStateException;
 use App\Services\Approvals\Exceptions\NoActiveApprovalPolicyException;
 use App\Services\Budgets\ExpenseRequestBudgetLedgerWriter;
+use App\Services\ExpenseReports\ExpenseRequestSettler;
 use App\Services\ExpenseRequests\ExpenseRequestNotificationDispatcher;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
@@ -25,6 +28,7 @@ class ExpenseRequestApprovalService
         private readonly ApprovalPolicyResolver $resolver,
         private readonly ExpenseRequestNotificationDispatcher $notifications,
         private readonly ExpenseRequestBudgetLedgerWriter $budgetLedger,
+        private readonly ExpenseRequestSettler $settler,
     ) {}
 
     public function startWorkflow(ExpenseRequest $expenseRequest): void
@@ -47,6 +51,7 @@ class ExpenseRequestApprovalService
                     'step_order' => $step->step_order,
                     'approver_type' => $step->approver_type,
                     'approver_id' => $step->approver_id,
+                    'step_mode' => $step->step_mode,
                     'reason' => ExpenseRequestApprovalReason::Initial,
                     'status' => ApprovalInstanceStatus::Pending,
                 ]);
@@ -79,24 +84,13 @@ class ExpenseRequestApprovalService
                 throw new InvalidApprovalStateException('This approval step is not pending.');
             }
 
-            $policy = $this->resolver->resolve(
-                ApprovalPolicyDocumentType::ExpenseRequest,
-                $expenseRequest->user,
-            );
-
             // Filter approvals to this reason so we can support multiple chains on one request.
             $approvals = $expenseRequest->approvals
                 ->filter(fn (ExpenseRequestApproval $a) => ($a->reason ?? ExpenseRequestApprovalReason::Initial) === $reason)
                 ->sortBy('step_order')
                 ->values();
 
-            $orderedSteps = $policy->steps->sortBy('step_order')->values();
-
-            // For over-cap chains the persisted step_orders are offset from the policy.
-            // Compute the offset so we can reuse the grouper/validator on virtual orders.
-            $orderOffset = (int) ($approvals->first()?->step_order ?? 0) - (int) ($orderedSteps->first()?->step_order ?? 0);
-            $virtualApprovals = $approvals->map(fn (ExpenseRequestApproval $a) => $this->virtualizeApproval($a, $orderOffset));
-            ApprovalChainValidator::assertApprovalsMatchPolicy($virtualApprovals, $policy);
+            [$orderedSteps, $orderOffset, $virtualApprovals] = $this->chainFor($expenseRequest, $approvals);
 
             $groups = ApprovalStepGrouper::stepOrderGroups($orderedSteps);
             $activeIndex = ApprovalStepGrouper::firstIncompleteGroupIndex($virtualApprovals, $groups, $orderedSteps);
@@ -161,7 +155,11 @@ class ExpenseRequestApprovalService
 
                 $this->budgetLedger->recordCommitIfApplicable($expenseRequest);
             } elseif ($allDone && $reason === ExpenseRequestApprovalReason::OverCapExtension) {
+                $expenseRequest->update([
+                    'over_cap_approved_cents' => max(0, $expenseRequest->recognizedReportedCents() - (int) $expenseRequest->approved_amount_cents),
+                ]);
                 $this->budgetLedger->recordCommitForApprovalReasonIfApplicable($expenseRequest, $reason);
+                $this->settler->settleIfReady($expenseRequest, $actor);
             }
 
             $notifications = $this->notifications;
@@ -205,6 +203,7 @@ class ExpenseRequestApprovalService
                     'step_order' => $step->step_order,
                     'approver_type' => $step->approver_type,
                     'approver_id' => $step->approver_id,
+                    'step_mode' => $step->step_mode,
                     'reason' => ExpenseRequestApprovalReason::Initial,
                     'status' => ApprovalInstanceStatus::Pending,
                 ]);
@@ -231,7 +230,10 @@ class ExpenseRequestApprovalService
         });
     }
 
-    public function requestOverCapExtension(ExpenseRequest $expenseRequest): void
+    /**
+     * @return bool si se creó la ampliación
+     */
+    public function requestOverCapExtension(ExpenseRequest $expenseRequest): bool
     {
         $created = DB::transaction(function () use ($expenseRequest): bool {
             $expenseRequest->refresh();
@@ -258,6 +260,7 @@ class ExpenseRequestApprovalService
                     'step_order' => $maxStepOrder + $idx + 1,
                     'approver_type' => $step->approver_type,
                     'approver_id' => $step->approver_id,
+                    'step_mode' => $step->step_mode,
                     'reason' => ExpenseRequestApprovalReason::OverCapExtension,
                     'status' => ApprovalInstanceStatus::Pending,
                 ]);
@@ -267,7 +270,7 @@ class ExpenseRequestApprovalService
         });
 
         if (! $created) {
-            return;
+            return false;
         }
 
         $notifications = $this->notifications;
@@ -277,6 +280,8 @@ class ExpenseRequestApprovalService
                 $notifications->notifyApproversOnOverCapRequested($fresh);
             }
         });
+
+        return true;
     }
 
     /**
@@ -299,18 +304,11 @@ class ExpenseRequestApprovalService
         }
 
         try {
-            $policy = $this->resolver->resolve(
-                ApprovalPolicyDocumentType::ExpenseRequest,
-                $expenseRequest->user,
-            );
             $approvals = $expenseRequest->approvals
                 ->filter(fn (ExpenseRequestApproval $a) => ($a->reason ?? ExpenseRequestApprovalReason::Initial) === $reason)
                 ->sortBy('step_order')
                 ->values();
-            $orderedSteps = $policy->steps->sortBy('step_order')->values();
-            $orderOffset = (int) ($approvals->first()?->step_order ?? 0) - (int) ($orderedSteps->first()?->step_order ?? 0);
-            $virtualApprovals = $approvals->map(fn (ExpenseRequestApproval $a) => $this->virtualizeApproval($a, $orderOffset));
-            ApprovalChainValidator::assertApprovalsMatchPolicy($virtualApprovals, $policy);
+            [$orderedSteps, $orderOffset, $virtualApprovals] = $this->chainFor($expenseRequest, $approvals);
             $groups = ApprovalStepGrouper::stepOrderGroups($orderedSteps);
             $activeIndex = ApprovalStepGrouper::firstIncompleteGroupIndex($virtualApprovals, $groups, $orderedSteps);
             if ($activeIndex === null) {
@@ -322,6 +320,36 @@ class ExpenseRequestApprovalService
         } catch (InvalidApprovalStateException|NoActiveApprovalPolicyException) {
             return false;
         }
+    }
+
+    /**
+     * Pasos, desfase de step_order y filas virtuales de una cadena. Usa la copia
+     * guardada en las filas; las filas viejas sin copia se validan contra la política vigente.
+     *
+     * @param  Collection<int, ExpenseRequestApproval>  $approvals
+     * @return array{0: Collection<int, ApprovalPolicyStep>, 1: int, 2: Collection<int, ExpenseRequestApproval>}
+     *
+     * @throws InvalidApprovalStateException
+     * @throws NoActiveApprovalPolicyException
+     */
+    private function chainFor(ExpenseRequest $expenseRequest, Collection $approvals): array
+    {
+        $snapshot = ApprovalChainSnapshot::steps($approvals);
+        if ($snapshot !== null) {
+            return [$snapshot, 0, $approvals];
+        }
+
+        $policy = $this->resolver->resolve(
+            ApprovalPolicyDocumentType::ExpenseRequest,
+            $expenseRequest->user,
+        );
+        $orderedSteps = $policy->steps->sortBy('step_order')->values();
+        // For over-cap chains the persisted step_orders are offset from the policy.
+        $orderOffset = (int) ($approvals->first()?->step_order ?? 0) - (int) ($orderedSteps->first()?->step_order ?? 0);
+        $virtualApprovals = $approvals->map(fn (ExpenseRequestApproval $a) => $this->virtualizeApproval($a, $orderOffset));
+        ApprovalChainValidator::assertApprovalsMatchPolicy($virtualApprovals, $policy);
+
+        return [$orderedSteps, $orderOffset, $virtualApprovals];
     }
 
     private function virtualizeApproval(ExpenseRequestApproval $a, int $orderOffset): ExpenseRequestApproval
@@ -363,19 +391,11 @@ class ExpenseRequestApprovalService
                 throw new InvalidApprovalStateException('This approval step is not pending.');
             }
 
-            $policy = $this->resolver->resolve(
-                ApprovalPolicyDocumentType::ExpenseRequest,
-                $expenseRequest->user,
-            );
-
             $approvals = $expenseRequest->approvals
                 ->filter(fn (ExpenseRequestApproval $a) => ($a->reason ?? ExpenseRequestApprovalReason::Initial) === $reason)
                 ->sortBy('step_order')
                 ->values();
-            $orderedSteps = $policy->steps->sortBy('step_order')->values();
-            $orderOffset = (int) ($approvals->first()?->step_order ?? 0) - (int) ($orderedSteps->first()?->step_order ?? 0);
-            $virtualApprovals = $approvals->map(fn (ExpenseRequestApproval $a) => $this->virtualizeApproval($a, $orderOffset));
-            ApprovalChainValidator::assertApprovalsMatchPolicy($virtualApprovals, $policy);
+            [$orderedSteps, $orderOffset, $virtualApprovals] = $this->chainFor($expenseRequest, $approvals);
 
             $groups = ApprovalStepGrouper::stepOrderGroups($orderedSteps);
             $activeIndex = ApprovalStepGrouper::firstIncompleteGroupIndex($virtualApprovals, $groups, $orderedSteps);
@@ -399,6 +419,13 @@ class ExpenseRequestApprovalService
                 $expenseRequest->update([
                     'status' => ExpenseRequestStatus::Rejected,
                 ]);
+            } else {
+                // Ampliación negada: los pasos restantes ya no hacen falta.
+                foreach ($approvals as $peer) {
+                    if ($peer->id !== $approval->id && $peer->status === ApprovalInstanceStatus::Pending) {
+                        $peer->update(['status' => ApprovalInstanceStatus::Skipped]);
+                    }
+                }
             }
 
             DocumentEvent::query()->create([
@@ -408,6 +435,10 @@ class ExpenseRequestApprovalService
                 'actor_user_id' => $actor->id,
                 'note' => $note,
             ]);
+
+            if ($reason === ExpenseRequestApprovalReason::OverCapExtension) {
+                $this->settler->settleIfReady($expenseRequest, $actor);
+            }
 
             $notifications = $this->notifications;
             DB::afterCommit(function () use ($expenseRequest, $note, $notifications, $reason): void {

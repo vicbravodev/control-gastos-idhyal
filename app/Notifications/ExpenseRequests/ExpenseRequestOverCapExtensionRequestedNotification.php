@@ -28,7 +28,7 @@ class ExpenseRequestOverCapExtensionRequestedNotification extends Notification i
 
         $folio = $this->expenseRequest->folio ?? (string) $this->expenseRequest->id;
         $approved = (int) ($this->expenseRequest->approved_amount_cents ?? 0);
-        $reported = (int) $this->expenseRequest->expenseReports()->sum('reported_amount_cents');
+        $reported = $this->expenseRequest->recognizedReportedCents();
 
         return (new MailMessage)
             ->subject(__('Re-autorización requerida por comprobación que excede el monto aprobado'))
@@ -56,7 +56,7 @@ class ExpenseRequestOverCapExtensionRequestedNotification extends Notification i
             'concept' => $this->expenseRequest->conceptLabel(),
             'requester_name' => $this->expenseRequest->user?->name,
             'approved_amount_cents' => (int) ($this->expenseRequest->approved_amount_cents ?? 0),
-            'reported_amount_cents' => (int) $this->expenseRequest->expenseReports()->sum('reported_amount_cents'),
+            'reported_amount_cents' => $this->expenseRequest->recognizedReportedCents(),
         ];
     }
 }

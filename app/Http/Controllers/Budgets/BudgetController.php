@@ -275,19 +275,6 @@ class BudgetController extends Controller
      */
     private function presentBudgetSummary(Budget $budget): array
     {
-        $commitTotal = (int) $budget->ledgerEntries()
-            ->where('entry_type', BudgetLedgerEntryType::Commit)
-            ->sum('amount_cents');
-
-        $commitIds = $budget->ledgerEntries()
-            ->where('entry_type', BudgetLedgerEntryType::Commit)
-            ->pluck('id');
-
-        $reversedCommit = (int) $budget->ledgerEntries()
-            ->where('entry_type', BudgetLedgerEntryType::Reverse)
-            ->whereIn('reverses_ledger_entry_id', $commitIds)
-            ->sum('amount_cents');
-
         $spendTotal = (int) $budget->ledgerEntries()
             ->where('entry_type', BudgetLedgerEntryType::Spend)
             ->sum('amount_cents');
@@ -301,7 +288,7 @@ class BudgetController extends Controller
             ->whereIn('reverses_ledger_entry_id', $spendIds)
             ->sum('amount_cents');
 
-        $netCommitted = max(0, $commitTotal - $reversedCommit);
+        $netCommitted = $budget->netCommittedCents();
         $netSpent = max(0, $spendTotal - $reversedSpend);
 
         return [
@@ -311,39 +298,13 @@ class BudgetController extends Controller
             'amount_limit_cents' => (int) $budget->amount_limit_cents,
             'priority' => $budget->priority,
             'scope_kind' => $budget->budgetable_type,
-            'scope_label' => $this->budgetableLabel($budget),
+            'scope_label' => $budget->budgetableLabel(),
             'committed_cents' => $netCommitted,
             'spent_cents' => $netSpent,
             'remaining_after_spend_cents' => max(0, (int) $budget->amount_limit_cents - $netSpent),
             'status' => $budget->status->value,
             'status_label' => $budget->status->label(),
         ];
-    }
-
-    private function budgetableLabel(Budget $budget): string
-    {
-        $model = $budget->budgetable;
-        if ($model === null) {
-            return '(sin asignar)';
-        }
-
-        if ($model instanceof User) {
-            return $model->name;
-        }
-
-        if ($model instanceof Role) {
-            return $model->name;
-        }
-
-        if ($model instanceof Region) {
-            return $model->name ?? $model->code ?? 'Región #'.$model->id;
-        }
-
-        if ($model instanceof State) {
-            return $model->name;
-        }
-
-        return 'ID '.$model->getKey();
     }
 
     /**

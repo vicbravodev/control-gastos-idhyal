@@ -8,6 +8,7 @@ use App\Enums\VacationRequestStatus;
 use App\Models\User;
 use App\Models\VacationRequest;
 use App\Models\VacationRequestApproval;
+use App\Services\Approvals\ApprovalTerritory;
 use App\Services\Approvals\CanUserActOnApproval;
 
 class VacationRequestPolicy
@@ -23,7 +24,8 @@ class VacationRequestPolicy
             return true;
         }
 
-        if ($user->hasVacationRequestOversight()) {
+        // Supervisión: solo dentro de su territorio (coordinadores); sin territorio, todo.
+        if ($user->hasVacationRequestOversight() && ApprovalTerritory::coversDocument($user, $vacationRequest)) {
             return true;
         }
 
@@ -52,7 +54,8 @@ class VacationRequestPolicy
                         ->where('approver_id', $user->id);
                 });
             })
-            ->exists();
+            ->get()
+            ->contains(fn ($approval): bool => ApprovalTerritory::covers($user, $approval));
     }
 
     public function create(User $user): bool

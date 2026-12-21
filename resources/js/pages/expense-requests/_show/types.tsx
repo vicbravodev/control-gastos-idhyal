@@ -90,6 +90,7 @@ export type BalanceSummary = {
     reported_cents: number;
     remaining_cents: number;
     over_cap: boolean;
+    over_cap_within_tolerance: boolean;
     over_cap_pending_extra_approval: boolean;
 };
 

@@ -17,6 +17,7 @@ final class RejectExpenseReport
 {
     public function __construct(
         private readonly ExpenseRequestNotificationDispatcher $notifications,
+        private readonly ExpenseRequestSettler $settler,
     ) {}
 
     /**
@@ -47,20 +48,6 @@ final class RejectExpenseReport
                 'reviewed_at' => now(),
             ]);
 
-            $expenseRequest->refresh();
-            $expenseRequest->load('expenseReports');
-
-            $allRejected = $expenseRequest->expenseReports->isNotEmpty()
-                && $expenseRequest->expenseReports->every(
-                    fn (ExpenseReport $r) => $r->status === ExpenseReportStatus::Rejected,
-                );
-
-            if ($allRejected) {
-                $expenseRequest->update([
-                    'status' => ExpenseRequestStatus::ExpenseReportRejected,
-                ]);
-            }
-
             DocumentEvent::query()->create([
                 'subject_type' => $expenseRequest->getMorphClass(),
                 'subject_id' => $expenseRequest->getKey(),
@@ -71,6 +58,8 @@ final class RejectExpenseReport
                     'expense_report_id' => $report->id,
                 ],
             ]);
+
+            $this->settler->settleIfReady($expenseRequest, $actor);
         });
 
         DB::afterCommit(function () use ($expenseRequest, $note): void {

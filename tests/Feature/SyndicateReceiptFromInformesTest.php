@@ -159,4 +159,17 @@ class SyndicateReceiptFromInformesTest extends TestCase
             DB::table('informes_syndicates')->orderBy('informes_id')->pluck('syndicate_id', 'informes_id')->all(),
         );
     }
+
+    public function test_whoever_sees_every_syndicate_here_gets_every_informes_company(): void
+    {
+        $admin = User::factory()->forRole('super_admin')->create();
+        Http::fake(['informes.test/gastos/empresas/todas' => Http::response([
+            ['id' => 41, 'name' => 'Bimbo', 'branch' => null, 'syndicate_id' => 7],
+        ])]);
+
+        $this->actingAs($admin)->get(route('syndicate-receipts.create'))
+            ->assertInertia(fn (Assert $page) => $page->where('informesError', null)->has('syndicates.0.companies', 1));
+
+        Http::assertSent(fn (HttpRequest $r) => $r->header('X-Cuentas-Actor') === [''] || ! $r->hasHeader('X-Cuentas-Actor'));
+    }
 }

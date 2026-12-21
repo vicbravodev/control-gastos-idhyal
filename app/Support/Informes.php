@@ -18,7 +18,8 @@ class Informes
     }
 
     /**
-     * Empresas activas que la persona ve en informes.
+     * Empresas activas que la persona ve en informes. Quien aquí ve todos los sindicatos (super admin,
+     * secretario general, contabilidad) ve todas, sin importar su rol allá.
      *
      * @return list<array{id: int, name: string, branch: ?string, syndicate_id: int}>
      *
@@ -26,6 +27,10 @@ class Informes
      */
     public static function companies(User $user): array
     {
+        if ($user->hasPermission('syndicate.view_all')) {
+            return self::get('gastos/empresas/todas', '');
+        }
+
         if ($user->cuentas_id === null) {
             throw new InformesException('Tu usuario no está enlazado a cuentas, así que Informes no sabe quién eres.');
         }

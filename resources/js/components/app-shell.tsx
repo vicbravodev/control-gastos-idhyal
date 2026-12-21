@@ -337,13 +337,13 @@ function Tabs({ links, path }: { links: NavLink[]; path: string }) {
 
     return (
         <nav aria-label="Sección" className="border-b border-line bg-sheet">
-            <div className="mx-auto flex max-w-[1240px] gap-1 overflow-x-auto px-4 lg:px-7">
+            <div className="mx-auto -mb-px flex max-w-[1240px] gap-1 overflow-x-auto px-4 lg:px-7">
                 {links.map((l) => (
                     <Link
                         key={l.href}
                         href={l.href}
                         aria-current={current(on === l.href)}
-                        className="-mb-px flex min-h-11 items-center border-b-2 border-transparent px-3 font-medium whitespace-nowrap text-ink-3 hover:text-ink aria-[current=page]:border-brand aria-[current=page]:text-ink"
+                        className="flex min-h-11 items-center border-b-2 border-transparent px-3 font-medium whitespace-nowrap text-ink-3 hover:text-ink aria-[current=page]:border-brand aria-[current=page]:text-ink"
                     >
                         {l.label}
                     </Link>

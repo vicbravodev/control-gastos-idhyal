@@ -91,6 +91,13 @@ class ExpenseRequestController extends Controller
             'regions' => $user->hasExpenseRequestOversight() && ! ExpenseRequestList::hasTerritory($user)
                 ? Region::query()->orderBy('name')->get(['id', 'name'])
                 : [],
+            // Estados: todo el país sin territorio, los de su región si solo tiene región.
+            'states' => $user->hasExpenseRequestOversight() && $user->state_id === null
+                ? State::query()
+                    ->when($user->region_id !== null, fn ($q) => $q->where('region_id', $user->region_id))
+                    ->orderBy('name')
+                    ->get(['id', 'name', 'region_id'])
+                : [],
         ]);
     }
 

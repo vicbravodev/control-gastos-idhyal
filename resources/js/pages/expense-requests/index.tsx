@@ -53,6 +53,7 @@ type Filters = {
     search: string;
     group: string;
     region: string;
+    state: string;
     from: string;
     to: string;
 };
@@ -63,6 +64,7 @@ type Props = {
     filters: Filters;
     groups: { id: string; label: string; count: number }[];
     regions: { id: number; name: string }[];
+    states: { id: number; name: string; region_id: number }[];
     supervises: boolean;
 };
 
@@ -77,13 +79,17 @@ export default function ExpenseRequestsIndex({
     filters,
     groups,
     regions,
+    states,
     supervises,
 }: Props) {
     const [search, setSearch] = useState(filters.search);
     const [showFilters, setShowFilters] = useState(false);
-    const activeExtra = [filters.region, filters.from, filters.to].filter(
-        Boolean,
-    ).length;
+    const activeExtra = [
+        filters.region,
+        filters.state,
+        filters.from,
+        filters.to,
+    ].filter(Boolean).length;
     const first = useRef(true);
 
     const apply = (next: Partial<Filters>) => {
@@ -120,6 +126,7 @@ export default function ExpenseRequestsIndex({
         filters.search ||
         filters.group ||
         filters.region ||
+        filters.state ||
         filters.from ||
         filters.to;
 
@@ -172,120 +179,143 @@ export default function ExpenseRequestsIndex({
                         Lista de solicitudes
                     </h2>
                     <div className="flex flex-col gap-3 border-b border-line px-4 py-3 sm:px-5">
-                        <div className="flex flex-wrap items-center justify-between gap-3">
-                            <div className="flex w-full min-w-0 flex-wrap items-center gap-3 sm:w-auto">
-                                <label
-                                    className={cn(
-                                        control,
-                                        'flex min-w-0 flex-1 items-center gap-2 sm:w-64 sm:flex-none',
-                                    )}
-                                >
-                                    <Search
-                                        className="size-4 text-ink-3"
-                                        aria-hidden
-                                    />
-                                    <input
-                                        value={search}
-                                        onChange={(e) =>
-                                            setSearch(e.target.value)
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+                            <label
+                                className={cn(
+                                    control,
+                                    'flex min-w-0 flex-1 items-center gap-2 sm:w-64 sm:flex-none',
+                                )}
+                            >
+                                <Search
+                                    className="size-4 text-ink-3"
+                                    aria-hidden
+                                />
+                                <input
+                                    value={search}
+                                    onChange={(e) => setSearch(e.target.value)}
+                                    aria-label="Buscar solicitudes"
+                                    placeholder="Folio, persona o concepto"
+                                    className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-ink-3"
+                                />
+                            </label>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                className="sm:hidden"
+                                aria-expanded={showFilters}
+                                onClick={() => setShowFilters((v) => !v)}
+                            >
+                                <SlidersHorizontal />
+                                Filtros
+                                {activeExtra > 0 ? (
+                                    <span className="text-ink-3 tabular-nums">
+                                        {activeExtra}
+                                    </span>
+                                ) : null}
+                            </Button>
+                            <Button
+                                variant="outline"
+                                className="hidden sm:ml-auto sm:inline-flex"
+                                asChild
+                            >
+                                {/* Descarga normal, no visita de Inertia. */}
+                                <a href={exportHref}>
+                                    <Download />
+                                    Exportar a Excel
+                                </a>
+                            </Button>
+                            <div
+                                className={cn(
+                                    'w-full flex-col gap-3 sm:flex sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-5',
+                                    showFilters ? 'flex' : 'hidden',
+                                )}
+                            >
+                                {regions.length > 0 ? (
+                                    <FilterSelect
+                                        id="f-region"
+                                        label="Región"
+                                        value={filters.region}
+                                        all="Todas"
+                                        options={regions}
+                                        onChange={(v) =>
+                                            apply({
+                                                region: v,
+                                                // Un estado de otra región ya no aplica.
+                                                state:
+                                                    v &&
+                                                    states.find(
+                                                        (s) =>
+                                                            String(s.id) ===
+                                                            filters.state,
+                                                    )?.region_id !== Number(v)
+                                                        ? ''
+                                                        : filters.state,
+                                            })
                                         }
-                                        aria-label="Buscar solicitudes"
-                                        placeholder="Folio, persona o concepto"
-                                        className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-ink-3"
                                     />
-                                </label>
+                                ) : null}
+                                {states.length > 0 ? (
+                                    <FilterSelect
+                                        id="f-estado"
+                                        label="Estado"
+                                        value={filters.state}
+                                        all="Todos"
+                                        options={
+                                            filters.region
+                                                ? states.filter(
+                                                      (s) =>
+                                                          s.region_id ===
+                                                          Number(
+                                                              filters.region,
+                                                          ),
+                                                  )
+                                                : states
+                                        }
+                                        onChange={(v) => apply({ state: v })}
+                                    />
+                                ) : null}
+                                <div className="flex items-center gap-2">
+                                    <label
+                                        htmlFor="f-del"
+                                        className="w-14 shrink-0 text-xs text-ink-3 sm:w-auto"
+                                    >
+                                        Creada
+                                    </label>
+                                    <DatePicker
+                                        id="f-del"
+                                        value={filters.from}
+                                        max={filters.to || undefined}
+                                        onChange={(v) => apply({ from: v })}
+                                        clearable
+                                        placeholder="Desde"
+                                        className="h-9 min-w-0 flex-1 sm:w-[170px] sm:flex-none"
+                                    />
+                                    <label
+                                        htmlFor="f-al"
+                                        className="text-xs text-ink-3"
+                                    >
+                                        a
+                                    </label>
+                                    <DatePicker
+                                        id="f-al"
+                                        value={filters.to}
+                                        min={filters.from || undefined}
+                                        onChange={(v) => apply({ to: v })}
+                                        clearable
+                                        placeholder="Hasta"
+                                        className="h-9 min-w-0 flex-1 sm:w-[170px] sm:flex-none"
+                                    />
+                                </div>
                                 <Button
-                                    type="button"
                                     variant="outline"
                                     className="sm:hidden"
-                                    aria-expanded={showFilters}
-                                    onClick={() => setShowFilters((v) => !v)}
+                                    asChild
                                 >
-                                    <SlidersHorizontal />
-                                    Filtros
-                                    {activeExtra > 0 ? (
-                                        <span className="text-ink-3 tabular-nums">
-                                            {activeExtra}
-                                        </span>
-                                    ) : null}
+                                    <a href={exportHref}>
+                                        <Download />
+                                        Exportar a Excel
+                                    </a>
                                 </Button>
-                                <div
-                                    className={cn(
-                                        'w-full flex-wrap items-center gap-3 sm:flex sm:w-auto',
-                                        showFilters ? 'flex' : 'hidden',
-                                    )}
-                                >
-                                    {regions.length > 0 ? (
-                                        <div className="flex items-center gap-2 text-xs text-ink-3">
-                                            <span id="l-region">Región</span>
-                                            <Select
-                                                value={filters.region || 'all'}
-                                                onValueChange={(v) =>
-                                                    apply({
-                                                        region:
-                                                            v === 'all'
-                                                                ? ''
-                                                                : v,
-                                                    })
-                                                }
-                                            >
-                                                <SelectTrigger
-                                                    aria-labelledby="l-region"
-                                                    className="h-9 w-[180px]"
-                                                >
-                                                    <SelectValue />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    <SelectItem value="all">
-                                                        Todas
-                                                    </SelectItem>
-                                                    {regions.map((r) => (
-                                                        <SelectItem
-                                                            key={r.id}
-                                                            value={String(r.id)}
-                                                        >
-                                                            {r.name}
-                                                        </SelectItem>
-                                                    ))}
-                                                </SelectContent>
-                                            </Select>
-                                        </div>
-                                    ) : null}
-                                    <div className="flex w-full items-center gap-2 text-xs text-ink-3 sm:w-auto">
-                                        <label
-                                            htmlFor="f-del"
-                                            className="shrink-0"
-                                        >
-                                            Creada del
-                                        </label>
-                                        <DatePicker
-                                            id="f-del"
-                                            value={filters.from}
-                                            max={filters.to || undefined}
-                                            onChange={(v) => apply({ from: v })}
-                                            clearable
-                                            placeholder="Cualquier fecha"
-                                            className="h-9 w-full min-w-0 sm:w-[190px]"
-                                        />
-                                        <label htmlFor="f-al">al</label>
-                                        <DatePicker
-                                            id="f-al"
-                                            value={filters.to}
-                                            min={filters.from || undefined}
-                                            onChange={(v) => apply({ to: v })}
-                                            clearable
-                                            placeholder="Cualquier fecha"
-                                            className="h-9 w-full min-w-0 sm:w-[190px]"
-                                        />
-                                    </div>
-                                    <Button variant="outline" asChild>
-                                        {/* Descarga normal, no visita de Inertia. */}
-                                        <a href={exportHref}>
-                                            <Download />
-                                            Exportar a Excel
-                                        </a>
-                                    </Button>
-                                </div>
                             </div>
                         </div>
                         <div
@@ -544,5 +574,48 @@ function Pager({ href, children }: { href: string | null; children: string }) {
         <Button variant="outline" size="sm" disabled>
             {children}
         </Button>
+    );
+}
+
+function FilterSelect({
+    id,
+    label,
+    value,
+    all,
+    options,
+    onChange,
+}: {
+    id: string;
+    label: string;
+    value: string;
+    all: string;
+    options: { id: number; name: string }[];
+    onChange: (v: string) => void;
+}) {
+    return (
+        <div className="flex items-center gap-2">
+            <label
+                htmlFor={id}
+                className="w-14 shrink-0 text-xs text-ink-3 sm:w-auto"
+            >
+                {label}
+            </label>
+            <Select
+                value={value || 'all'}
+                onValueChange={(v) => onChange(v === 'all' ? '' : v)}
+            >
+                <SelectTrigger id={id} className="h-9 flex-1 sm:w-[170px]">
+                    <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem value="all">{all}</SelectItem>
+                    {options.map((o) => (
+                        <SelectItem key={o.id} value={String(o.id)}>
+                            {o.name}
+                        </SelectItem>
+                    ))}
+                </SelectContent>
+            </Select>
+        </div>
     );
 }

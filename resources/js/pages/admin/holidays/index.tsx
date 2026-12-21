@@ -59,6 +59,7 @@ export default function AdminHolidaysIndex({
         if (!deleteTarget) {
             return;
         }
+
         setDeleting(true);
         router.delete(HolidayController.destroy.url(deleteTarget.id), {
             preserveScroll: true,
@@ -167,7 +168,9 @@ export default function AdminHolidaysIndex({
             <ConfirmationDialog
                 open={deleteTarget !== null}
                 onOpenChange={(open) => {
-                    if (!open) setDeleteTarget(null);
+                    if (!open) {
+setDeleteTarget(null);
+}
                 }}
                 title="Eliminar día festivo"
                 description="¿Eliminar este festivo? El cálculo de vacaciones dejará de descontarlo."

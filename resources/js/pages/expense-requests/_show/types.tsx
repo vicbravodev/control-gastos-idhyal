@@ -132,6 +132,7 @@ export type Detail = {
     concept_description: string | null;
     delivery_method: string;
     created_at: string | null;
+    region: string;
     user: { id: number; name: string };
     approvals: ApprovalRow[];
     approval_progress: ApprovalProgress | null;

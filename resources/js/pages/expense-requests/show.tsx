@@ -1,21 +1,12 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
-import {
-    ArrowLeft,
-    CheckCircle2,
-    EllipsisVertical,
-    GitBranch,
-    Info,
-    MessageSquare,
-    Paperclip,
-    Pencil,
-    XCircle,
-} from 'lucide-react';
+import { CheckCircle2, EllipsisVertical, Pencil, XCircle } from 'lucide-react';
 import { useState } from 'react';
 
 import ExpenseRequestController from '@/actions/App/Http/Controllers/ExpenseRequests/ExpenseRequestController';
 import { ApprovalTimeline, DetailRow } from '@/components/idhyal';
 import type { ApprovalTimelineStep } from '@/components/idhyal';
 import InputError from '@/components/input-error';
+import { Monto } from '@/components/monto';
 import { StatusBadge } from '@/components/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -37,7 +28,6 @@ import { Textarea } from '@/components/ui/textarea';
 import AppLayout from '@/layouts/app-layout';
 import { formatDate, formatDateTime } from '@/lib/dates';
 import { formatCentsMx } from '@/lib/money';
-import { dashboard } from '@/routes';
 import type { ApprovalRow, BreadcrumbItem } from '@/types';
 import ActionRequiredCard from './_show/action-required-card';
 import { BudgetCheckNotice } from './_show/budget-check-notice';
@@ -48,16 +38,9 @@ import ExpenseReportsSection from './_show/expense-reports-section';
 import PaymentSummaryCard from './_show/payment-summary-card';
 import type { BalanceSummary, Detail } from './_show/types';
 
-const breadcrumbs = (id: number): BreadcrumbItem[] => [
-    { title: 'Dashboard', href: dashboard() },
-    {
-        title: 'Solicitudes de gasto',
-        href: ExpenseRequestController.index.url(),
-    },
-    {
-        title: 'Detalle',
-        href: ExpenseRequestController.show.url(id),
-    },
+const breadcrumbs = (id: number, folio: string | null): BreadcrumbItem[] => [
+    { title: 'Solicitudes', href: ExpenseRequestController.index.url() },
+    { title: folio ?? `#${id}`, href: ExpenseRequestController.show.url(id) },
 ];
 
 function buildApprovalSteps(
@@ -254,7 +237,9 @@ export default function ExpenseRequestsShow({
     ].filter((b) => b.show);
 
     return (
-        <AppLayout breadcrumbs={breadcrumbs(expenseRequest.id)}>
+        <AppLayout
+            breadcrumbs={breadcrumbs(expenseRequest.id, expenseRequest.folio)}
+        >
             <Head
                 title={
                     expenseRequest.folio
@@ -262,64 +247,60 @@ export default function ExpenseRequestsShow({
                         : 'Solicitud de gasto'
                 }
             />
-            <div className="flex animate-fade-in flex-col gap-5 p-4 pb-16 sm:p-6">
+            <div className="flex flex-col gap-5 p-4 pb-16 sm:p-6">
                 {flash?.status && (
-                    <Alert className="border-[var(--success-bg)] bg-[var(--success-bg)] text-[var(--success-fg)]">
+                    <Alert className="border-done-soft bg-done-soft text-done-ink">
                         <CheckCircle2 className="size-4" />
                         <AlertTitle>Listo</AlertTitle>
                         <AlertDescription>{flash.status}</AlertDescription>
                     </Alert>
                 )}
 
-                {/* ── Hero ─────────────────────────────────── */}
-                <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
-                    <div className="flex flex-wrap items-start justify-between gap-4">
-                        <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                                <span className="t-folio font-semibold text-[var(--brand-blue-700)]">
-                                    {expenseRequest.folio ??
-                                        `#${expenseRequest.id}`}
-                                </span>
-                                <span aria-hidden>·</span>
-                                <span>Solicitud de gasto</span>
-                                <span aria-hidden>·</span>
+                <header className="flex flex-wrap items-end justify-between gap-4">
+                    <div className="flex min-w-0 flex-col gap-2">
+                        <div className="flex flex-wrap items-center gap-3">
+                            <span className="t-folio text-ink-2">
+                                {expenseRequest.folio ??
+                                    `#${expenseRequest.id}`}
+                            </span>
+                            <StatusBadge status={expenseRequest.status} />
+                        </div>
+                        <h1 className="t-h1">{expenseRequest.concept_label}</h1>
+                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-3">
+                            <span>
+                                {expenseRequest.user.name} ·{' '}
+                                {expenseRequest.region}
+                            </span>
+                            {expenseRequest.created_at ? (
                                 <span>
-                                    Solicitante: {expenseRequest.user.name}
+                                    Creada{' '}
+                                    {formatDate(expenseRequest.created_at)}
                                 </span>
-                                {expenseRequest.created_at ? (
-                                    <>
-                                        <span aria-hidden>·</span>
-                                        <span>
-                                            Creada{' '}
-                                            {formatDate(
-                                                expenseRequest.created_at,
-                                            )}
-                                        </span>
-                                    </>
-                                ) : null}
-                            </div>
-                            <h1 className="mt-2 text-2xl font-bold tracking-[-0.02em]">
-                                {expenseRequest.concept_label}
-                            </h1>
-                            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-                                <StatusBadge
-                                    status={expenseRequest.status}
-                                    size="lg"
-                                />
-                                <div className="t-num text-2xl font-bold tracking-[-0.02em]">
-                                    {formatCentsMx(primaryCents)}
-                                </div>
-                                {showApproved ? (
-                                    <span className="text-sm text-muted-foreground">
-                                        · solicitado{' '}
-                                        <span className="t-num font-semibold text-foreground">
-                                            {formatCentsMx(
-                                                expenseRequest.requested_amount_cents,
-                                            )}
-                                        </span>
-                                    </span>
-                                ) : null}
-                            </div>
+                            ) : null}
+                            <span>
+                                Entrega por {deliveryLabel.toLowerCase()}
+                            </span>
+                        </div>
+                    </div>
+                    <div className="flex items-start gap-3">
+                        <div className="flex flex-col items-end">
+                            <span className="t-overline">
+                                {showApproved ? 'Aprobado' : 'Solicitado'}
+                            </span>
+                            <Monto
+                                cents={primaryCents}
+                                className="text-[28px] leading-9 font-semibold"
+                            />
+                            {showApproved &&
+                            expenseRequest.requested_amount_cents !==
+                                primaryCents ? (
+                                <span className="text-sm text-ink-3">
+                                    solicitado{' '}
+                                    {formatCentsMx(
+                                        expenseRequest.requested_amount_cents,
+                                    )}
+                                </span>
+                            ) : null}
                         </div>
                         <HeaderActions
                             expenseRequestId={expenseRequest.id}
@@ -327,41 +308,47 @@ export default function ExpenseRequestsShow({
                             canCancel={canCancel}
                         />
                     </div>
-                </section>
+                </header>
 
-                <div className="grid gap-5 lg:grid-cols-[2fr_1fr]">
-                    {/* ── Left column ──────────────────────── */}
-                    <div className="flex flex-col gap-5">
+                {hasAction && (
+                    <ActionRequiredCard
+                        expenseRequest={expenseRequest}
+                        canRecordPayment={canRecordPayment}
+                        canSubmitExpenseReport={canSubmitExpenseReport}
+                        canRecordSettlementLiquidation={
+                            canRecordSettlementLiquidation
+                        }
+                        canCloseSettlement={canCloseSettlement}
+                        canDownloadSettlementLiquidationReceipt={
+                            canDownloadSettlementLiquidationReceipt
+                        }
+                        activeApproval={activeApproval}
+                    />
+                )}
+
+                <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+                    <div className="flex min-w-0 flex-col gap-5">
                         {budgetCheck && (
                             <BudgetCheckNotice check={budgetCheck} />
                         )}
 
-                        {hasAction && (
-                            <ActionRequiredCard
-                                expenseRequest={expenseRequest}
-                                canRecordPayment={canRecordPayment}
-                                canSubmitExpenseReport={canSubmitExpenseReport}
-                                canRecordSettlementLiquidation={
-                                    canRecordSettlementLiquidation
+                        {visibleReports.length > 0 && (
+                            <ExpenseReportsSection
+                                reports={visibleReports}
+                                expenseRequestId={expenseRequest.id}
+                                canDownloadPdf={
+                                    canDownloadExpenseReportVerificationPdf
                                 }
-                                canCloseSettlement={canCloseSettlement}
-                                canDownloadSettlementLiquidationReceipt={
-                                    canDownloadSettlementLiquidationReceipt
+                                canDownloadXml={
+                                    canDownloadExpenseReportVerificationXml
                                 }
-                                activeApproval={activeApproval}
+                                canReview={canReviewExpenseReport}
+                                canRemove={canSubmitExpenseReport}
                             />
                         )}
 
-                        <CardSection
-                            icon={
-                                <Info className="size-4 text-[var(--brand-blue-600)]" />
-                            }
-                            title="Datos de la solicitud"
-                        >
+                        <Hoja title="Datos">
                             <div className="px-5 py-2">
-                                <DetailRow label="Solicitante">
-                                    {expenseRequest.user.name}
-                                </DetailRow>
                                 <DetailRow label="Concepto">
                                     {expenseRequest.concept_label}
                                 </DetailRow>
@@ -372,38 +359,36 @@ export default function ExpenseRequestsShow({
                                         </span>
                                     </DetailRow>
                                 ) : null}
+                                <DetailRow label="Solicitante">
+                                    {expenseRequest.user.name}
+                                </DetailRow>
+                                <DetailRow label="Región">
+                                    {expenseRequest.region}
+                                </DetailRow>
                                 <DetailRow label="Forma de entrega">
                                     {deliveryLabel}
                                 </DetailRow>
-                                <DetailRow label="Fecha de creación">
-                                    {formatDate(expenseRequest.created_at)}
-                                </DetailRow>
                                 <DetailRow label="Monto solicitado">
-                                    <span className="t-num font-semibold">
-                                        {formatCentsMx(
-                                            expenseRequest.requested_amount_cents,
-                                        )}
-                                    </span>
+                                    <Monto
+                                        cents={
+                                            expenseRequest.requested_amount_cents
+                                        }
+                                    />
                                 </DetailRow>
                                 {expenseRequest.approved_amount_cents !==
                                 null ? (
                                     <DetailRow label="Monto aprobado">
-                                        <span className="t-num font-semibold text-[var(--success-fg)]">
-                                            {formatCentsMx(
-                                                expenseRequest.approved_amount_cents,
-                                            )}
-                                        </span>
+                                        <Monto
+                                            cents={
+                                                expenseRequest.approved_amount_cents
+                                            }
+                                        />
                                     </DetailRow>
                                 ) : null}
                             </div>
-                        </CardSection>
+                        </Hoja>
 
-                        <CardSection
-                            icon={
-                                <Paperclip className="size-4 text-[var(--brand-blue-600)]" />
-                            }
-                            title="Evidencia y documentos"
-                        >
+                        <Hoja title="Documentos">
                             <div className="p-5">
                                 <DocumentsSection
                                     expenseRequestId={expenseRequest.id}
@@ -416,34 +401,11 @@ export default function ExpenseRequestsShow({
                                     downloads={downloadButtons}
                                 />
                             </div>
-                        </CardSection>
-
-                        {expenseRequest.document_timeline.length > 0 && (
-                            <CardSection
-                                icon={
-                                    <MessageSquare className="size-4 text-[var(--brand-blue-600)]" />
-                                }
-                                title="Bitácora del documento"
-                            >
-                                <div className="p-5">
-                                    <DocumentTimelineCard
-                                        timeline={
-                                            expenseRequest.document_timeline
-                                        }
-                                    />
-                                </div>
-                            </CardSection>
-                        )}
+                        </Hoja>
                     </div>
 
-                    {/* ── Right column ─────────────────────── */}
-                    <div className="flex flex-col gap-5">
-                        <CardSection
-                            icon={
-                                <GitBranch className="size-4 text-[var(--brand-blue-600)]" />
-                            }
-                            title="Cadena de aprobación"
-                        >
+                    <aside className="flex min-w-0 flex-col gap-5">
+                        <Hoja title="Cadena de aprobación">
                             <div className="px-5 py-5">
                                 <ApprovalTimeline steps={approvalSteps} />
                                 {canRebuildWorkflow && (
@@ -452,7 +414,7 @@ export default function ExpenseRequestsShow({
                                     />
                                 )}
                             </div>
-                        </CardSection>
+                        </Hoja>
 
                         <BalanceCard balance={expenseRequest.balance} />
 
@@ -463,28 +425,15 @@ export default function ExpenseRequestsShow({
                                 canDownloadEvidence={canDownloadPaymentEvidence}
                             />
                         ) : null}
-                    </div>
-                </div>
 
-                {visibleReports.length > 0 && (
-                    <ExpenseReportsSection
-                        reports={visibleReports}
-                        expenseRequestId={expenseRequest.id}
-                        canDownloadPdf={canDownloadExpenseReportVerificationPdf}
-                        canDownloadXml={canDownloadExpenseReportVerificationXml}
-                        canReview={canReviewExpenseReport}
-                        canRemove={canSubmitExpenseReport}
-                    />
-                )}
-
-                {/* ── Footer nav ─────────────────────────── */}
-                <div className="flex justify-center pt-2">
-                    <Button variant="outline" size="lg" asChild>
-                        <Link href={ExpenseRequestController.index.url()}>
-                            <ArrowLeft />
-                            Volver al listado
-                        </Link>
-                    </Button>
+                        {expenseRequest.document_timeline.length > 0 && (
+                            <section className="rounded-md border border-line bg-sheet px-5 py-3">
+                                <DocumentTimelineCard
+                                    timeline={expenseRequest.document_timeline}
+                                />
+                            </section>
+                        )}
+                    </aside>
                 </div>
             </div>
         </AppLayout>
@@ -495,9 +444,9 @@ function BalanceCard({ balance }: { balance: BalanceSummary }) {
     const remainingNegative = balance.remaining_cents < 0;
 
     return (
-        <section className="overflow-hidden rounded-xl border border-border bg-card">
-            <header className="flex items-center gap-2.5 border-b border-border px-5 py-3.5">
-                <h2 className="text-sm font-semibold">Balance comprobado</h2>
+        <section className="overflow-hidden rounded-md border border-line bg-sheet">
+            <header className="flex items-center border-b border-line px-5 py-3">
+                <h2 className="t-h4">Balance comprobado</h2>
             </header>
             <div className="px-5 py-3">
                 <div className="flex items-baseline justify-between gap-4 py-1">
@@ -550,20 +499,17 @@ function BalanceCard({ balance }: { balance: BalanceSummary }) {
     );
 }
 
-function CardSection({
-    icon,
+function Hoja({
     title,
     children,
 }: {
-    icon: React.ReactNode;
     title: string;
     children: React.ReactNode;
 }) {
     return (
-        <section className="overflow-hidden rounded-xl border border-border bg-card">
-            <header className="flex items-center gap-2.5 border-b border-border px-5 py-3.5">
-                {icon}
-                <h2 className="text-sm font-semibold">{title}</h2>
+        <section className="overflow-hidden rounded-md border border-line bg-sheet">
+            <header className="flex items-center border-b border-line px-5 py-3">
+                <h2 className="t-h4">{title}</h2>
             </header>
             {children}
         </section>

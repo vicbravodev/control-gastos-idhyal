@@ -14,6 +14,14 @@ import ExpenseRequestController from '@/actions/App/Http/Controllers/ExpenseRequ
 import { Monto } from '@/components/monto';
 import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
+import { DatePicker } from '@/components/ui/date-picker';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import AppLayout from '@/layouts/app-layout';
 import { formatDate } from '@/lib/dates';
 import { cn } from '@/lib/utils';
@@ -208,28 +216,40 @@ export default function ExpenseRequestsIndex({
                                     )}
                                 >
                                     {regions.length > 0 ? (
-                                        <label className="flex items-center gap-2 text-xs text-ink-3">
-                                            Región
-                                            <select
-                                                value={filters.region}
-                                                onChange={(e) =>
+                                        <div className="flex items-center gap-2 text-xs text-ink-3">
+                                            <span id="l-region">Región</span>
+                                            <Select
+                                                value={filters.region || 'all'}
+                                                onValueChange={(v) =>
                                                     apply({
-                                                        region: e.target.value,
+                                                        region:
+                                                            v === 'all'
+                                                                ? ''
+                                                                : v,
                                                     })
                                                 }
-                                                className={control}
                                             >
-                                                <option value="">Todas</option>
-                                                {regions.map((r) => (
-                                                    <option
-                                                        key={r.id}
-                                                        value={r.id}
-                                                    >
-                                                        {r.name}
-                                                    </option>
-                                                ))}
-                                            </select>
-                                        </label>
+                                                <SelectTrigger
+                                                    aria-labelledby="l-region"
+                                                    className="h-9 w-[180px]"
+                                                >
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="all">
+                                                        Todas
+                                                    </SelectItem>
+                                                    {regions.map((r) => (
+                                                        <SelectItem
+                                                            key={r.id}
+                                                            value={String(r.id)}
+                                                        >
+                                                            {r.name}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
                                     ) : null}
                                     <div className="flex w-full items-center gap-2 text-xs text-ink-3 sm:w-auto">
                                         <label
@@ -238,32 +258,24 @@ export default function ExpenseRequestsIndex({
                                         >
                                             Creada del
                                         </label>
-                                        <input
+                                        <DatePicker
                                             id="f-del"
-                                            type="date"
                                             value={filters.from}
                                             max={filters.to || undefined}
-                                            onChange={(e) =>
-                                                apply({ from: e.target.value })
-                                            }
-                                            className={cn(
-                                                control,
-                                                'w-full min-w-0 tabular-nums sm:w-[140px]',
-                                            )}
+                                            onChange={(v) => apply({ from: v })}
+                                            clearable
+                                            placeholder="Cualquier fecha"
+                                            className="h-9 w-full min-w-0 sm:w-[190px]"
                                         />
                                         <label htmlFor="f-al">al</label>
-                                        <input
+                                        <DatePicker
                                             id="f-al"
-                                            type="date"
                                             value={filters.to}
                                             min={filters.from || undefined}
-                                            onChange={(e) =>
-                                                apply({ to: e.target.value })
-                                            }
-                                            className={cn(
-                                                control,
-                                                'w-full min-w-0 tabular-nums sm:w-[140px]',
-                                            )}
+                                            onChange={(v) => apply({ to: v })}
+                                            clearable
+                                            placeholder="Cualquier fecha"
+                                            className="h-9 w-full min-w-0 sm:w-[190px]"
                                         />
                                     </div>
                                     <Button variant="outline" asChild>

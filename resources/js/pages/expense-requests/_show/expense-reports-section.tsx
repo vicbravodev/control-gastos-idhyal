@@ -49,7 +49,7 @@ function ReportBody({
                     reportedAmountCents={report.reported_amount_cents}
                 />
             )}
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 [&>*]:min-w-0">
                 <ExpenseReportSummaryCard
                     expenseRequestId={expenseRequestId}
                     report={report}
@@ -99,13 +99,13 @@ function CollapsibleReport({
             id={reportAnchorId(report.id)}
             open={open}
             onOpenChange={onOpenChange}
-            className={`scroll-mt-24 overflow-hidden rounded-xl border bg-card ${
+            className={`scroll-mt-24 overflow-hidden rounded-md border bg-sheet ${
                 needsReview && canReview
                     ? 'border-warning/60 ring-1 ring-warning/30'
                     : 'border-border'
             }`}
         >
-            <CollapsibleTrigger className="group flex w-full items-center gap-3 px-5 py-3.5 text-left transition-colors hover:bg-[var(--card-soft)]">
+            <CollapsibleTrigger className="group flex w-full flex-wrap items-center gap-3 px-5 py-3.5 text-left transition-colors hover:bg-[var(--card-soft)]">
                 <ChevronRight
                     className={`size-4 shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-90' : ''}`}
                     aria-hidden
@@ -294,13 +294,13 @@ export default function ExpenseReportsSection({
                     </AlertTitle>
                     <AlertDescription>
                         {pendingForMe.length === 1 ? (
-                            <>
+                            <p>
                                 Está marcada como{' '}
                                 <span className="font-semibold">
                                     “Te toca decidir”
                                 </span>{' '}
                                 abajo. Ábrela para aprobarla o rechazarla.
-                            </>
+                            </p>
                         ) : (
                             <>
                                 <span>

@@ -6,6 +6,7 @@ Un solo código, desplegado como varias apps de Dokploy. Cada app tiene su `.env
 |---|---|---|---|
 | gastos IDHYAL | gastos.idhyal.com | `gastos_idhyal` | `gastos-idhyal` |
 | gastos CONASIM | gastos.conasim.com | `gastos_conasim` | `gastos-conasim` |
+| cuentas | cuentas.idhyal.com (cuentas.conasim.com redirige ahí) | `cuentas` | `cuentas` |
 
 Todas usan el `Dockerfile` (PHP 8.5, Nginx y PHP-FPM sobre `serversideup/php`) y `docker-compose.dokploy.yml`,
 que levanta tres contenedores de la misma imagen: `web`, `horizon` y `scheduler`.
@@ -75,6 +76,47 @@ php artisan db:seed --class=ApprovalPolicySeeder --force
 
 Nunca `db:seed` sin clase ni `migrate --seed`: el seeder general trae datos de demo.
 El primer administrador se crea aparte.
+
+## La app cuentas
+
+Mismo repo, mismo `docker-compose.dokploy.yml`. En su Environment, lo mismo que arriba con estos cambios:
+
+```
+APP_MODE=cuentas
+APP_INSTANCE=cuentas
+APP_NAME="Cuentas"
+APP_URL=https://cuentas.idhyal.com
+DB_DATABASE=cuentas
+QUEUE_CONNECTION=redis                 # los avisos a cada gastos salen por Horizon, con reintentos
+MAIL_FROM_ADDRESS=notificaciones@idhyal.com
+PASSPORT_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----
+...
+-----END PRIVATE KEY-----"
+PASSPORT_PUBLIC_KEY="-----BEGIN PUBLIC KEY-----
+...
+-----END PUBLIC KEY-----"
+```
+
+Sin `APP_BRAND` ni `EXPENSE_REPORT_*`: cuentas no tiene marca, muestra los logos de todas.
+Las llaves de Passport se generan una vez (`php artisan passport:keys` en cualquier lugar, copiar
+`storage/oauth-*.key`) y van en el Environment: el contenedor no las guarda entre despliegues.
+Si cambian, todos tienen que volver a entrar.
+
+En Domains, `cuentas.idhyal.com` al servicio `web` puerto `8080`, y `cuentas.conasim.com` como redirección
+permanente a `cuentas.idhyal.com` (Dokploy → Domains → Redirect). Un solo dominio es lo que hace que una
+sesión sirva para los dos sistemas.
+
+Primer arranque, desde la terminal del contenedor `web` de cuentas:
+
+```
+php artisan cuentas:sistema "Gastos IDHYAL" https://gastos.idhyal.com
+php artisan cuentas:sistema "Gastos CONASIM" https://gastos.conasim.com
+php artisan cuentas:admin <correo> "<nombre>"
+```
+
+`cuentas:sistema` imprime `CUENTAS_CLIENT_ID`, `CUENTAS_CLIENT_SECRET` y `CUENTAS_WEBHOOK_SECRET`, que van
+en el Environment de ese gastos; no se vuelven a mostrar. `cuentas:admin` imprime un enlace para crear la
+contraseña; al entrar, el panel pide activar el doble factor antes de dejarlo administrar.
 
 ## Archivos
 

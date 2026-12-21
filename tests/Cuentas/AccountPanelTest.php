@@ -12,6 +12,7 @@ use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Password;
 use Laravel\Passport\ClientRepository;
 use Tests\TestCase;
 
@@ -115,6 +116,20 @@ class AccountPanelTest extends TestCase
 
         $this->expectException(RequestException::class);
         (new NotifySystem($this->idhyal->id, $ana->id))->handle();
+    }
+
+    public function test_the_invitation_link_sets_the_password_and_lets_them_in(): void
+    {
+        $ana = Account::create(['name' => 'Ana', 'email' => 'ana@idhyal.test']);
+        $token = Password::broker()->createToken($ana);
+
+        $this->post('/reset-password', [
+            'token' => $token, 'email' => 'ana@idhyal.test',
+            'password' => 'contrasena-larga-1', 'password_confirmation' => 'contrasena-larga-1',
+        ])->assertSessionHasNoErrors();
+
+        $this->post('/login', ['email' => 'ana@idhyal.test', 'password' => 'contrasena-larga-1'])->assertRedirect('/');
+        $this->assertAuthenticatedAs($ana);
     }
 
     private function makeSystem(string $name, string $url): Client

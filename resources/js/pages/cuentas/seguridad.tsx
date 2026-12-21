@@ -1,0 +1,137 @@
+import { Form } from '@inertiajs/react';
+import { ShieldCheck } from 'lucide-react';
+import { useState } from 'react';
+
+import SecurityController from '@/actions/App/Http/Controllers/Settings/SecurityController';
+import Heading from '@/components/heading';
+import InputError from '@/components/input-error';
+import PasswordInput from '@/components/password-input';
+import TwoFactorRecoveryCodes from '@/components/two-factor-recovery-codes';
+import TwoFactorSetupModal from '@/components/two-factor-setup-modal';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { useTwoFactorAuth } from '@/hooks/use-two-factor-auth';
+import CuentasLayout from '@/layouts/cuentas-layout';
+import { disable, enable } from '@/routes/two-factor';
+
+const passwordFields = [
+    {
+        name: 'current_password',
+        label: 'Contraseña actual',
+        auto: 'current-password',
+    },
+    { name: 'password', label: 'Nueva contraseña', auto: 'new-password' },
+    {
+        name: 'password_confirmation',
+        label: 'Confirmar contraseña',
+        auto: 'new-password',
+    },
+] as const;
+
+export default function CuentasSeguridad({
+    twoFactorEnabled,
+}: {
+    twoFactorEnabled: boolean;
+}) {
+    const twoFactor = useTwoFactorAuth();
+    const [showSetupModal, setShowSetupModal] = useState(false);
+
+    return (
+        <CuentasLayout title="Contraseña y doble factor">
+            <section className="max-w-md space-y-6">
+                <Heading
+                    variant="small"
+                    title="Contraseña"
+                    description="Vale para todos los sistemas a los que entras."
+                />
+                <Form
+                    {...SecurityController.update.form()}
+                    options={{ preserveScroll: true }}
+                    resetOnError
+                    resetOnSuccess
+                    className="space-y-4"
+                >
+                    {({ errors, processing, recentlySuccessful }) => (
+                        <>
+                            {passwordFields.map((f) => (
+                                <div key={f.name} className="grid gap-2">
+                                    <Label htmlFor={f.name}>{f.label}</Label>
+                                    <PasswordInput
+                                        id={f.name}
+                                        name={f.name}
+                                        autoComplete={f.auto}
+                                    />
+                                    <InputError message={errors[f.name]} />
+                                </div>
+                            ))}
+                            <div className="flex items-center gap-4">
+                                <Button disabled={processing}>
+                                    Guardar contraseña
+                                </Button>
+                                {recentlySuccessful && (
+                                    <p className="text-sm text-muted-foreground">
+                                        Guardada
+                                    </p>
+                                )}
+                            </div>
+                        </>
+                    )}
+                </Form>
+            </section>
+
+            <section className="max-w-md space-y-4">
+                <Heading
+                    variant="small"
+                    title="Doble factor"
+                    description="Además de la contraseña, un código de la app de tu teléfono. Obligatorio para administrar usuarios."
+                />
+                {twoFactorEnabled ? (
+                    <>
+                        <Form {...disable.form()}>
+                            {({ processing }) => (
+                                <Button
+                                    variant="destructive"
+                                    disabled={processing}
+                                >
+                                    Desactivar doble factor
+                                </Button>
+                            )}
+                        </Form>
+                        <TwoFactorRecoveryCodes
+                            recoveryCodesList={twoFactor.recoveryCodesList}
+                            fetchRecoveryCodes={twoFactor.fetchRecoveryCodes}
+                            errors={twoFactor.errors}
+                        />
+                    </>
+                ) : twoFactor.hasSetupData ? (
+                    <Button onClick={() => setShowSetupModal(true)}>
+                        <ShieldCheck />
+                        Continuar configuración
+                    </Button>
+                ) : (
+                    <Form
+                        {...enable.form()}
+                        onSuccess={() => setShowSetupModal(true)}
+                    >
+                        {({ processing }) => (
+                            <Button disabled={processing}>
+                                Activar doble factor
+                            </Button>
+                        )}
+                    </Form>
+                )}
+                <TwoFactorSetupModal
+                    isOpen={showSetupModal}
+                    onClose={() => setShowSetupModal(false)}
+                    requiresConfirmation
+                    twoFactorEnabled={twoFactorEnabled}
+                    qrCodeSvg={twoFactor.qrCodeSvg}
+                    manualSetupKey={twoFactor.manualSetupKey}
+                    clearSetupData={twoFactor.clearSetupData}
+                    fetchSetupData={twoFactor.fetchSetupData}
+                    errors={twoFactor.errors}
+                />
+            </section>
+        </CuentasLayout>
+    );
+}

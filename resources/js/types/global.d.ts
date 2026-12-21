@@ -9,6 +9,8 @@ declare module '@inertiajs/core' {
                 name: string;
                 logo: string;
                 logo_alt: string;
+                /** Solo en cuentas: los logos de todas las empresas. */
+                logos?: { logo: string; logo_alt: string }[];
                 modules: { syndicates: boolean; receipts: boolean };
             };
             auth: Auth;

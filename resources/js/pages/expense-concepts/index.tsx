@@ -10,6 +10,13 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import AppLayout from '@/layouts/app-layout';
 import { cn } from '@/lib/utils';
 import type { BreadcrumbItem } from '@/types';
@@ -20,6 +27,14 @@ type ConceptRow = {
     is_active: boolean;
     sort_order: number;
     expense_requests_count: number;
+    evidence_profile: string;
+    evidence_profile_label: string;
+};
+
+type EvidenceProfileOption = {
+    value: string;
+    label: string;
+    description: string;
 };
 
 type Filter = 'all' | 'active' | 'inactive';
@@ -32,17 +47,23 @@ const breadcrumbs: BreadcrumbItem[] = [
 function ConceptPanel({
     concept,
     nextSortOrder,
+    evidenceProfiles,
     onDone,
 }: {
     concept: ConceptRow | null;
     nextSortOrder: number;
+    evidenceProfiles: EvidenceProfileOption[];
     onDone: () => void;
 }) {
     const { data, setData, post, put, processing, errors, reset } = useForm({
         name: concept?.name ?? '',
         sort_order: concept?.sort_order ?? nextSortOrder,
         is_active: concept?.is_active ?? true,
+        evidence_profile: concept?.evidence_profile ?? 'ninguno',
     });
+    const profile = evidenceProfiles.find(
+        (p) => p.value === data.evidence_profile,
+    );
 
     function submit(e: FormEvent) {
         e.preventDefault();
@@ -107,6 +128,35 @@ function ConceptPanel({
                     </p>
                     <InputError message={errors.sort_order} />
                 </div>
+                {evidenceProfiles.length > 0 ? (
+                    <div className="grid gap-2">
+                        <Label htmlFor="evidence_profile">
+                            Evidencia que se pide
+                        </Label>
+                        <Select
+                            value={data.evidence_profile}
+                            onValueChange={(v) =>
+                                setData('evidence_profile', v)
+                            }
+                        >
+                            <SelectTrigger id="evidence_profile">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {evidenceProfiles.map((p) => (
+                                    <SelectItem key={p.value} value={p.value}>
+                                        {p.label}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                        <p className="text-xs text-ink-3">
+                            {profile?.description ??
+                                'Qué tiene que subir quien compruebe este gasto, además de la factura.'}
+                        </p>
+                        <InputError message={errors.evidence_profile} />
+                    </div>
+                ) : null}
                 <label className="flex items-start gap-2.5">
                     <Checkbox
                         className="mt-0.5"
@@ -140,10 +190,13 @@ function ConceptPanel({
 export default function ExpenseConceptsIndex({
     concepts,
     nextSortOrder,
+    evidenceProfiles = [],
 }: {
     concepts: ConceptRow[];
     nextSortOrder: number;
+    evidenceProfiles?: EvidenceProfileOption[];
 }) {
+    const showsEvidence = evidenceProfiles.length > 0;
     const [filter, setFilter] = useState<Filter>('all');
     const [search, setSearch] = useState('');
     const [editing, setEditing] = useState<ConceptRow | null>(null);
@@ -224,6 +277,11 @@ export default function ExpenseConceptsIndex({
                                         <th className="px-3 py-2.5 text-right font-medium">
                                             Orden
                                         </th>
+                                        {showsEvidence ? (
+                                            <th className="px-3 py-2.5 font-medium">
+                                                Evidencia
+                                            </th>
+                                        ) : null}
                                         <th className="px-3 py-2.5 font-medium">
                                             Estado
                                         </th>
@@ -251,6 +309,14 @@ export default function ExpenseConceptsIndex({
                                             <td className="px-3 py-3 text-right text-ink-2 tabular-nums">
                                                 {c.sort_order}
                                             </td>
+                                            {showsEvidence ? (
+                                                <td className="px-3 py-3 text-ink-2">
+                                                    {c.evidence_profile ===
+                                                    'ninguno'
+                                                        ? '—'
+                                                        : c.evidence_profile_label}
+                                                </td>
+                                            ) : null}
                                             <td className="px-3 py-3">
                                                 <ActivePill
                                                     active={c.is_active}
@@ -298,7 +364,7 @@ export default function ExpenseConceptsIndex({
                                     {rows.length === 0 ? (
                                         <tr>
                                             <td
-                                                colSpan={5}
+                                                colSpan={showsEvidence ? 6 : 5}
                                                 className="px-5 py-10 text-center text-ink-3"
                                             >
                                                 No hay conceptos con estos
@@ -309,7 +375,10 @@ export default function ExpenseConceptsIndex({
                                 </tbody>
                                 <tfoot className="border-t-2 border-ink font-semibold">
                                     <tr>
-                                        <td className="px-5 py-2.5" colSpan={3}>
+                                        <td
+                                            className="px-5 py-2.5"
+                                            colSpan={showsEvidence ? 4 : 3}
+                                        >
                                             {rows.length}{' '}
                                             {rows.length === 1
                                                 ? 'concepto'
@@ -334,6 +403,7 @@ export default function ExpenseConceptsIndex({
                         key={editing?.id ?? `nuevo-${nextSortOrder}`}
                         concept={editing}
                         nextSortOrder={nextSortOrder}
+                        evidenceProfiles={evidenceProfiles}
                         onDone={() => setEditing(null)}
                     />
                 </div>

@@ -90,6 +90,39 @@ export type ExpenseReportSummary = {
     /** Avisos fiscales para contabilidad; vacío si no aplica. */
     fiscal_warnings?: string[];
     cfdi: CfdiSummary | null;
+    evidence?: ReportEvidence;
+};
+
+export type EvidenceItem = {
+    id: number;
+    note: string | null;
+    original_filename: string | null;
+    has_file: boolean;
+    created_at: string | null;
+};
+
+export type EvidenceSlot = {
+    kind: string;
+    label: string;
+    required: boolean;
+    accepts_note_only: boolean;
+    satisfied: boolean;
+    items: EvidenceItem[];
+};
+
+/** Evidencia de materialidad de una comprobación (solo en la marca que deduce). */
+export type ReportEvidence = {
+    enabled: boolean;
+    can_edit: boolean;
+    missing: string[];
+    slots: EvidenceSlot[];
+};
+
+export type TripSummary = {
+    destination: string;
+    starts_on: string | null;
+    ends_on: string | null;
+    purpose: string | null;
 };
 
 export type BalanceSummary = {
@@ -137,6 +170,7 @@ export type Detail = {
     approved_amount_cents: number | null;
     concept_label: string;
     concept_description: string | null;
+    trip?: TripSummary | null;
     delivery_method: string;
     created_at: string | null;
     region: string;
@@ -149,6 +183,8 @@ export type Detail = {
     settlement: SettlementSummary | null;
     submission_attachments: SubmissionAttachmentRow[];
     document_timeline: DocumentTimelineRow[];
+    /** Avisos de límites de viáticos, solo para contabilidad. */
+    travel_warnings?: string[];
 };
 
 export type PaymentFormState = {

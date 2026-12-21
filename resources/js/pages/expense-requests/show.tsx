@@ -9,6 +9,8 @@ import {
 import { useState } from 'react';
 
 import ExpenseRequestController from '@/actions/App/Http/Controllers/ExpenseRequests/ExpenseRequestController';
+import ExpenseRequestDossierController from '@/actions/App/Http/Controllers/ExpenseRequests/ExpenseRequestDossierController';
+import { InfoAlert } from '@/components/idhyal';
 import { ApprovalTimeline } from '@/components/idhyal';
 import type { ApprovalTimelineStep } from '@/components/idhyal';
 import InputError from '@/components/input-error';
@@ -190,6 +192,7 @@ export default function ExpenseRequestsShow({
     canCancel,
     canAddSubmissionAttachments,
     canRebuildWorkflow = false,
+    canDownloadDossier = false,
     activeApprovalId,
     budgetCheck = null,
 }: {
@@ -211,6 +214,7 @@ export default function ExpenseRequestsShow({
     canCancel: boolean;
     canAddSubmissionAttachments: boolean;
     canRebuildWorkflow?: boolean;
+    canDownloadDossier?: boolean;
     activeApprovalId: number | null;
     budgetCheck?: BudgetCheck | null;
 }) {
@@ -302,6 +306,11 @@ export default function ExpenseRequestsShow({
                       })
                     : '#',
             label: 'Evidencia pago',
+        },
+        {
+            show: canDownloadDossier,
+            href: ExpenseRequestDossierController.url(expenseRequest.id),
+            label: 'Expediente (ZIP)',
         },
     ].filter((b) => b.show);
 
@@ -421,6 +430,20 @@ export default function ExpenseRequestsShow({
 
                 <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
                     <div className="flex min-w-0 flex-col gap-5">
+                        {(expenseRequest.travel_warnings ?? []).length > 0 ? (
+                            <InfoAlert
+                                tone="warning"
+                                title="Avisos de viáticos"
+                            >
+                                <ul className="mt-1 list-disc ps-4">
+                                    {expenseRequest.travel_warnings?.map(
+                                        (w) => (
+                                            <li key={w}>{w}</li>
+                                        ),
+                                    )}
+                                </ul>
+                            </InfoAlert>
+                        ) : null}
                         {visibleReports.length > 0 && (
                             <ExpenseReportsSection
                                 reports={visibleReports}
@@ -446,6 +469,21 @@ export default function ExpenseRequestsShow({
                                         <span className="whitespace-pre-wrap">
                                             {expenseRequest.concept_description}
                                         </span>
+                                    </Fila>
+                                ) : null}
+                                {expenseRequest.trip ? (
+                                    <Fila label="Viaje">
+                                        <span className="block">
+                                            {expenseRequest.trip.destination}
+                                            {expenseRequest.trip.starts_on
+                                                ? ` · ${formatDate(expenseRequest.trip.starts_on)} al ${formatDate(expenseRequest.trip.ends_on)}`
+                                                : ''}
+                                        </span>
+                                        {expenseRequest.trip.purpose ? (
+                                            <span className="block text-ink-3">
+                                                {expenseRequest.trip.purpose}
+                                            </span>
+                                        ) : null}
                                     </Fila>
                                 ) : null}
                                 <Fila label="Solicitante">

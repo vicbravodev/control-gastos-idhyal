@@ -4,6 +4,7 @@ namespace App\Http\Requests\ExpenseRequests;
 
 use App\Enums\ExpenseReportDocumentType;
 use App\Models\ExpenseRequest;
+use App\Services\Materiality\ExpenseEvidenceRequirements;
 use App\Support\Brand;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -34,6 +35,8 @@ class SubmitExpenseReportRequest extends FormRequest
             // Factura: siempre PDF. Recibo: PDF, o foto donde la empresa lo permite.
             'pdf' => ['required', 'file', 'mimes:'.(! $isFactura && Brand::current()['receipt_photos'] ? 'pdf,jpg,jpeg,png' : 'pdf'), 'max:10240'],
             'xml' => [$isFactura ? 'required' : 'nullable', 'file', 'mimes:xml', 'max:10240'],
+            // Materialidad: un recibo sin CFDI explica por qué no hay factura.
+            'no_cfdi_reason' => [! $isFactura && ExpenseEvidenceRequirements::enabled() ? 'required' : 'nullable', 'string', 'max:2000'],
             'label' => ['nullable', 'string', 'max:64'],
         ];
     }
@@ -47,6 +50,7 @@ class SubmitExpenseReportRequest extends FormRequest
             'pdf.required' => __('Debes adjuntar el PDF de la comprobación.'),
             'pdf.mimes' => __('El comprobante debe ser PDF'.(Brand::current()['receipt_photos'] && $this->documentType() !== ExpenseReportDocumentType::Factura ? ', JPG o PNG.' : '.')),
             'xml.required' => __('Debes adjuntar el XML del CFDI cuando la comprobación es una factura.'),
+            'no_cfdi_reason.required' => __('Explica por qué este gasto no tiene factura.'),
             'document_type.required' => __('Selecciona el tipo de documento.'),
         ];
     }

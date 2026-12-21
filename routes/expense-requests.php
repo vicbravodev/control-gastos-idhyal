@@ -1,8 +1,10 @@
 <?php
 
 use App\Http\Controllers\ExpenseRequests\ExpenseReportController;
+use App\Http\Controllers\ExpenseRequests\ExpenseReportEvidenceController;
 use App\Http\Controllers\ExpenseRequests\ExpenseRequestApprovalController;
 use App\Http\Controllers\ExpenseRequests\ExpenseRequestController;
+use App\Http\Controllers\ExpenseRequests\ExpenseRequestDossierController;
 use App\Http\Controllers\ExpenseRequests\ExpenseRequestPaymentController;
 use App\Http\Controllers\ExpenseRequests\ExpenseRequestSettlementController;
 use Illuminate\Support\Facades\Route;
@@ -38,6 +40,16 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::post('expense-requests/{expenseRequest}/expense-reports/{expenseReport}/reject', [ExpenseReportController::class, 'reject'])
         ->name('expense-requests.expense-reports.reject');
 
+    // Evidencia de materialidad por comprobación.
+    Route::get('expense-requests/{expenseRequest}/expediente', ExpenseRequestDossierController::class)
+        ->name('expense-requests.dossier');
+    Route::post('expense-requests/{expenseRequest}/expense-reports/{expenseReport}/evidence', [ExpenseReportEvidenceController::class, 'store'])
+        ->name('expense-requests.expense-reports.evidence.store');
+    Route::delete('expense-requests/{expenseRequest}/expense-reports/{expenseReport}/evidence/{evidence}', [ExpenseReportEvidenceController::class, 'destroy'])
+        ->name('expense-requests.expense-reports.evidence.destroy');
+    Route::get('expense-requests/{expenseRequest}/expense-reports/{expenseReport}/evidence/{evidence}', [ExpenseReportEvidenceController::class, 'download'])
+        ->name('expense-requests.expense-reports.evidence.download');
+
     // "Add a new receipt" — POST without id creates a new receipt and submits in one call.
     Route::post('expense-requests/{expenseRequest}/expense-reports', [ExpenseReportController::class, 'submit'])
         ->name('expense-requests.expense-reports.store');
@@ -58,8 +70,6 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::post('expense-requests/{expenseRequest}/settlement/close', [ExpenseRequestSettlementController::class, 'close'])
         ->name('expense-requests.settlement.close');
 
-
-
     Route::post('expense-requests/{expenseRequest}/payments', [ExpenseRequestPaymentController::class, 'store'])
         ->name('expense-requests.payments.store');
 
@@ -74,7 +84,6 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
 
     Route::get('expense-requests/{expense_request}/submission-attachments/{attachment}', [ExpenseRequestController::class, 'downloadSubmissionAttachment'])
         ->name('expense-requests.submission-attachments.download');
-
 
     Route::post('expense-requests/{expenseRequest}/approvals/{approval}/approve', [ExpenseRequestApprovalController::class, 'approve'])
         ->name('expense-requests.approvals.approve');

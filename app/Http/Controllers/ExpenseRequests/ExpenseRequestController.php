@@ -23,18 +23,17 @@ use App\Models\ExpenseRequest;
 use App\Models\Region;
 use App\Models\State;
 use App\Models\User;
+use App\Services\Approvals\ApprovalPolicyResolver;
 use App\Services\Approvals\Exceptions\InvalidApprovalStateException;
 use App\Services\Approvals\Exceptions\NoActiveApprovalPolicyException;
-use App\Services\Approvals\ApprovalPolicyResolver;
-use App\Services\Budgets\ExpenseRequestBudgetResolver;
 use App\Services\Approvals\ExpenseRequestApprovalService;
 use App\Services\Budgets\ExpenseRequestBudgetCheck;
+use App\Services\Budgets\ExpenseRequestBudgetResolver;
 use App\Services\ExpenseReports\CreateReimbursement;
 use App\Services\ExpenseReports\Exceptions\InvalidExpenseReportException;
 use App\Services\ExpenseReports\ExpenseReportAttachmentWriter;
 use App\Services\ExpenseRequests\CancelExpenseRequest;
 use App\Services\ExpenseRequests\ExpenseRequestApprovalProgressResolver;
-use App\Support\Approvals\ApprovalChainHumanSummary;
 use App\Services\ExpenseRequests\ExpenseRequestDocumentEventTimelinePresenter;
 use App\Services\ExpenseRequests\ExpenseRequestExpenseReportVerificationReceiptPdf;
 use App\Services\ExpenseRequests\ExpenseRequestExporter;
@@ -46,7 +45,13 @@ use App\Services\ExpenseRequests\ExpenseRequestPaymentReceiptPdf;
 use App\Services\ExpenseRequests\ExpenseRequestSettlementLiquidationReceiptPdf;
 use App\Services\ExpenseRequests\ExpenseRequestSubmissionAttachmentWriter;
 use App\Services\ExpenseRequests\ExpenseRequestSubmissionReceiptPdf;
+use App\Services\Materiality\ExpenseEvidencePresenter;
+use App\Services\Materiality\ExpenseEvidenceRequirements;
+use App\Services\Materiality\TravelExpenseWarnings;
+use App\Services\Materiality\TripDetails;
 use App\Services\Sat\ExpenseReportFiscalWarnings;
+use App\Support\Approvals\ApprovalChainHumanSummary;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -158,11 +163,7 @@ class ExpenseRequestController extends Controller
         $requiresStatePick = StoreExpenseRequestRequest::requiresStatePick($user);
 
         return Inertia::render('expense-requests/create', [
-            'expenseConcepts' => ExpenseConcept::query()
-                ->active()
-                ->orderBy('sort_order')
-                ->orderBy('name')
-                ->get(['id', 'name']),
+            'expenseConcepts' => $this->conceptOptions(ExpenseConcept::query()->active()),
             'availableStates' => $requiresStatePick
                 ? State::query()
                     ->where('region_id', $user->region_id)
@@ -208,6 +209,25 @@ class ExpenseRequestController extends Controller
     }
 
     /**
+     * Conceptos para elegir, con si piden datos del viaje (viáticos).
+     *
+     * @param  Builder<ExpenseConcept>  $query
+     * @return list<array{id: int, name: string, is_active: bool, requires_trip: bool}>
+     */
+    private function conceptOptions($query): array
+    {
+        $tripsEnabled = ExpenseEvidenceRequirements::enabled();
+
+        return $query->orderBy('sort_order')->orderBy('name')->get()
+            ->map(fn (ExpenseConcept $c): array => [
+                'id' => $c->id,
+                'name' => $c->name,
+                'is_active' => $c->is_active,
+                'requires_trip' => $tripsEnabled && $c->evidence_profile->requiresTrip(),
+            ])->values()->all();
+    }
+
+    /**
      * La cadena que firmaría hoy una solicitud de esta persona, para "Quién la aprueba".
      *
      * @return list<array{mode: string, steps: list<array{order: int, label: string, kind: string, min_amount_cents: int|null}>}>
@@ -228,11 +248,7 @@ class ExpenseRequestController extends Controller
         $this->authorize('create', ExpenseRequest::class);
 
         return Inertia::render('expense-requests/reimbursements/create', [
-            'expenseConcepts' => ExpenseConcept::query()
-                ->active()
-                ->orderBy('sort_order')
-                ->orderBy('name')
-                ->get(['id', 'name']),
+            'expenseConcepts' => $this->conceptOptions(ExpenseConcept::query()->active()),
         ]);
     }
 
@@ -251,6 +267,8 @@ class ExpenseRequestController extends Controller
                 $request->documentType(),
                 $request->file('pdf'),
                 $request->file('xml'),
+                TripDetails::attributes($request),
+                $request->filled('no_cfdi_reason') ? $request->string('no_cfdi_reason')->toString() : null,
             );
         } catch (InvalidExpenseReportException $e) {
             return redirect()
@@ -287,6 +305,7 @@ class ExpenseRequestController extends Controller
                     'concept_description' => $request->filled('concept_description')
                         ? $request->string('concept_description')->toString()
                         : null,
+                    ...TripDetails::attributes($request),
                     'delivery_method' => $request->input('delivery_method'),
                 ]);
 
@@ -360,6 +379,7 @@ class ExpenseRequestController extends Controller
             'payments.recordedBy',
             'payments.attachments',
             'expenseReports.attachments',
+            'expenseReports.evidence.attachment',
             'expenseReports.reviewer',
             'expenseReports.cfdiTraslados',
             'expenseReports.cfdiRetenciones',
@@ -397,7 +417,12 @@ class ExpenseRequestController extends Controller
                 'settlement' => $this->toSettlementSummary($expenseRequest),
                 'submission_attachments' => $this->toSubmissionAttachmentsPayload($expenseRequest, $user),
                 'document_timeline' => $documentEventTimeline->present(Collection::make($expenseRequest->documentEvents)),
+                // Avisos de límites de viáticos: solo para contabilidad.
+                'travel_warnings' => $user?->hasPermission('expense_request.review_accounting')
+                    ? TravelExpenseWarnings::for($expenseRequest)
+                    : [],
             ]),
+            'canDownloadDossier' => $user?->hasPermission('expense_request.review_accounting') ?? false,
             'canUpdate' => $user?->can('update', $expenseRequest) ?? false,
             'canDownloadSubmissionReceipt' => $user?->can('downloadSubmissionReceipt', $expenseRequest) ?? false,
             'canDownloadFinalApprovalReceipt' => $user?->can('downloadFinalApprovalReceipt', $expenseRequest) ?? false,
@@ -513,14 +538,11 @@ class ExpenseRequestController extends Controller
 
         return Inertia::render('expense-requests/edit', [
             'expenseRequest' => $this->toFormPayload($expenseRequest),
-            'expenseConcepts' => ExpenseConcept::query()
+            'expenseConcepts' => $this->conceptOptions(ExpenseConcept::query()
                 ->where(function ($q) use ($expenseRequest): void {
                     $q->where('is_active', true)
                         ->orWhere('id', $expenseRequest->expense_concept_id);
-                })
-                ->orderBy('sort_order')
-                ->orderBy('name')
-                ->get(['id', 'name', 'is_active']),
+                })),
         ]);
     }
 
@@ -537,6 +559,7 @@ class ExpenseRequestController extends Controller
                     ? $request->string('concept_description')->toString()
                     : null,
                 'delivery_method' => $request->input('delivery_method'),
+                ...TripDetails::attributes($request),
             ]);
 
             $files = $request->file('attachments', []);
@@ -656,6 +679,12 @@ class ExpenseRequestController extends Controller
             'approved_amount_cents' => $r->approved_amount_cents,
             'concept_label' => $r->conceptLabel(),
             'concept_description' => $r->concept_description,
+            'trip' => $r->trip_destination === null ? null : [
+                'destination' => $r->trip_destination,
+                'starts_on' => $r->trip_starts_on?->toDateString(),
+                'ends_on' => $r->trip_ends_on?->toDateString(),
+                'purpose' => $r->trip_purpose,
+            ],
             'delivery_method' => $r->delivery_method->value,
             'created_at' => $r->created_at?->toIso8601String(),
             'region' => ExpenseRequestList::region($r),
@@ -694,6 +723,10 @@ class ExpenseRequestController extends Controller
             'requested_amount_cents' => $r->requested_amount_cents,
             'expense_concept_id' => $r->expense_concept_id,
             'concept_description' => $r->concept_description,
+            'trip_destination' => $r->trip_destination,
+            'trip_starts_on' => $r->trip_starts_on?->toDateString(),
+            'trip_ends_on' => $r->trip_ends_on?->toDateString(),
+            'trip_purpose' => $r->trip_purpose,
             'delivery_method' => $r->delivery_method->value,
             'submission_attachments' => $attachments->sortBy('id')->values()->map(fn (Attachment $a) => [
                 'id' => $a->id,
@@ -773,6 +806,7 @@ class ExpenseRequestController extends Controller
             'has_pdf_and_xml' => $writer->hasPdfAndXml($report),
             'verification_pdf_attachment_id' => $writer->findVerificationAttachment($report, 'pdf')?->id,
             'verification_xml_attachment_id' => $writer->findVerificationAttachment($report, 'xml')?->id,
+            'evidence' => ExpenseEvidencePresenter::present($report, auth()->user()),
             // Los avisos fiscales son para contabilidad; quien comprueba no los ve.
             'fiscal_warnings' => auth()->user()?->hasPermission('expense_request.review_accounting')
                 ? ExpenseReportFiscalWarnings::for($report)

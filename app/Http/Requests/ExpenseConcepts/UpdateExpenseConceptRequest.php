@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\ExpenseConcepts;
 
+use App\Enums\EvidenceProfile;
 use App\Models\ExpenseConcept;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -33,6 +34,7 @@ class UpdateExpenseConceptRequest extends FormRequest
                 Rule::unique('expense_concepts', 'name')->ignore($expenseConcept->id),
             ],
             'is_active' => ['required', 'boolean'],
+            'evidence_profile' => ['nullable', 'string', Rule::enum(EvidenceProfile::class)],
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:65535'],
         ];
     }

@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Enums\EvidenceProfile;
 use Database\Factories\ExpenseConceptFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -18,6 +20,7 @@ class ExpenseConcept extends Model
     protected $fillable = [
         'name',
         'is_active',
+        'evidence_profile',
         'sort_order',
     ];
 
@@ -28,12 +31,13 @@ class ExpenseConcept extends Model
     {
         return [
             'is_active' => 'boolean',
+            'evidence_profile' => EvidenceProfile::class,
         ];
     }
 
     /**
-     * @param  \Illuminate\Database\Eloquent\Builder<ExpenseConcept>  $query
-     * @return \Illuminate\Database\Eloquent\Builder<ExpenseConcept>
+     * @param  Builder<ExpenseConcept>  $query
+     * @return Builder<ExpenseConcept>
      */
     public function scopeActive($query)
     {

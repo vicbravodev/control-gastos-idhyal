@@ -31,6 +31,10 @@ class ExpenseRequest extends Model
         'over_cap_approved_cents',
         'expense_concept_id',
         'concept_description',
+        'trip_destination',
+        'trip_starts_on',
+        'trip_ends_on',
+        'trip_purpose',
         'delivery_method',
         'is_reimbursement',
     ];
@@ -44,6 +48,8 @@ class ExpenseRequest extends Model
             'status' => ExpenseRequestStatus::class,
             'delivery_method' => DeliveryMethod::class,
             'is_reimbursement' => 'boolean',
+            'trip_starts_on' => 'date',
+            'trip_ends_on' => 'date',
         ];
     }
 

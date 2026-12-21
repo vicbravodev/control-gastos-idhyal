@@ -4,6 +4,7 @@ import ExpenseReportController from '@/actions/App/Http/Controllers/ExpenseReque
 import { documentOptions, FileDrop, Segmented } from '@/components/form-sheet';
 import InputError from '@/components/input-error';
 import { Monto } from '@/components/monto';
+import { NoCfdiReasonField } from '@/components/no-cfdi-reason-field';
 import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import { CurrencyInput } from '@/components/ui/currency-input';
@@ -20,6 +21,7 @@ type ReportFormState = {
     reported_amount_cents: number;
     document_type: DocumentType;
     label: string;
+    no_cfdi_reason: string;
     pdf: File | null;
     xml: File | null;
     expense_report?: string;
@@ -45,6 +47,7 @@ export default function ExpenseReportSubmitCard({
         reported_amount_cents: defaultReportedCents,
         document_type: brand.default_document_type,
         label: '',
+        no_cfdi_reason: '',
         pdf: null,
         xml: null,
     });
@@ -209,6 +212,16 @@ export default function ExpenseReportSubmitCard({
                             />
                         </div>
                     </div>
+                    {!isFactura && brand.requires_expense_evidence ? (
+                        <NoCfdiReasonField
+                            id="submit-no-cfdi-reason"
+                            value={submitForm.data.no_cfdi_reason}
+                            onChange={(v) =>
+                                submitForm.setData('no_cfdi_reason', v)
+                            }
+                            error={submitForm.errors.no_cfdi_reason}
+                        />
+                    ) : null}
                     <InputError message={submitForm.errors.expense_report} />
                     <Button
                         type="submit"
@@ -288,6 +301,14 @@ function ReportsTable({ reports }: { reports: ExpenseReportSummary[] }) {
                                             : r.status
                                     }
                                 />
+                                {r.evidence?.missing.length ? (
+                                    <a
+                                        href={`#report-${r.id}`}
+                                        className="mt-1 block text-xs font-medium text-danger-ink hover:underline"
+                                    >
+                                        Falta evidencia
+                                    </a>
+                                ) : null}
                             </td>
                             <td className="px-4 py-2.5 text-right">
                                 <Monto cents={r.reported_amount_cents} />

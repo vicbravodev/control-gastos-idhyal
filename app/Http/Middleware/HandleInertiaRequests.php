@@ -69,7 +69,7 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'name' => config('app.name'),
-            'brand' => Arr::only(Brand::current(), ['key', 'name', 'logo', 'logo_alt', 'modules', 'default_document_type', 'receipt_photos']),
+            'brand' => Arr::only(Brand::current(), ['key', 'name', 'logo', 'logo_alt', 'modules', 'default_document_type', 'receipt_photos', 'requires_expense_evidence']),
             // Con cuentas: nombre, correo, contraseña y altas se manejan allá.
             'cuentas' => ['url' => Cuentas::enabled() ? Cuentas::url() : null],
             'auth' => [

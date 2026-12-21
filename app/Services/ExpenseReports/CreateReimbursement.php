@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Services\ExpenseReports\Exceptions\InvalidExpenseReportException;
 use App\Services\ExpenseRequests\ExpenseRequestFolioGenerator;
 use App\Services\ExpenseRequests\ExpenseRequestNotificationDispatcher;
+use App\Services\Materiality\NoCfdiReason;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 
@@ -32,6 +33,9 @@ final class CreateReimbursement
      * usuario; al aprobarse la comprobación se genera un settlement de tipo
      * pending_company_payment con base 0.
      *
+     * @param  array<string, string|null>  $tripAttributes  Datos del viaje cuando el concepto es de viáticos.
+     * @param  string|null  $noCfdiReason  Por qué un recibo no tiene factura (evidencia de materialidad).
+     *
      * @throws InvalidExpenseReportException
      */
     public function create(
@@ -42,6 +46,8 @@ final class CreateReimbursement
         ExpenseReportDocumentType $documentType,
         UploadedFile $pdf,
         ?UploadedFile $xml,
+        array $tripAttributes = [],
+        ?string $noCfdiReason = null,
     ): ExpenseRequest {
         if ($documentType === ExpenseReportDocumentType::Factura && $xml === null) {
             throw new InvalidExpenseReportException(__('Debes adjuntar el XML del CFDI cuando la comprobación es una factura.'));
@@ -72,6 +78,8 @@ final class CreateReimbursement
             $xml,
             $cfdiAttributes,
             $cfdiDto,
+            $tripAttributes,
+            $noCfdiReason,
         ): ExpenseRequest {
             $expenseRequest = ExpenseRequest::query()->create([
                 'user_id' => $actor->id,
@@ -83,6 +91,7 @@ final class CreateReimbursement
                 'concept_description' => $conceptDescription,
                 'delivery_method' => DeliveryMethod::Transfer,
                 'is_reimbursement' => true,
+                ...$tripAttributes,
             ]);
 
             $this->folioGenerator->assign($expenseRequest);
@@ -112,6 +121,8 @@ final class CreateReimbursement
             if ($cfdiDto !== null) {
                 $this->cfdiIngestor->persistImpuestos($report->fresh(), $cfdiDto);
             }
+
+            NoCfdiReason::record($report, $actor, $documentType === ExpenseReportDocumentType::Recibo ? $noCfdiReason : null);
 
             DocumentEvent::query()->create([
                 'subject_type' => $expenseRequest->getMorphClass(),

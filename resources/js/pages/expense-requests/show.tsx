@@ -448,6 +448,21 @@ export default function ExpenseRequestsShow({
                                         </span>
                                     </Fila>
                                 ) : null}
+                                {expenseRequest.trip ? (
+                                    <Fila label="Viaje">
+                                        <span className="block">
+                                            {expenseRequest.trip.destination}
+                                            {expenseRequest.trip.starts_on
+                                                ? ` · ${formatDate(expenseRequest.trip.starts_on)} al ${formatDate(expenseRequest.trip.ends_on)}`
+                                                : ''}
+                                        </span>
+                                        {expenseRequest.trip.purpose ? (
+                                            <span className="block text-ink-3">
+                                                {expenseRequest.trip.purpose}
+                                            </span>
+                                        ) : null}
+                                    </Fila>
+                                ) : null}
                                 <Fila label="Solicitante">
                                     {expenseRequest.user.name}
                                 </Fila>

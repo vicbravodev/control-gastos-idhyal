@@ -95,6 +95,14 @@ class ExpenseReport extends Model
     }
 
     /**
+     * @return HasMany<ExpenseReportEvidence, $this>
+     */
+    public function evidence(): HasMany
+    {
+        return $this->hasMany(ExpenseReportEvidence::class);
+    }
+
+    /**
      * @return HasMany<CfdiTraslado, $this>
      */
     public function cfdiTraslados(): HasMany

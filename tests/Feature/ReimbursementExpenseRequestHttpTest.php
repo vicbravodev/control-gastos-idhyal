@@ -91,6 +91,7 @@ class ReimbursementExpenseRequestHttpTest extends TestCase
                 'reported_amount_cents' => 25_000,
                 'expense_concept_id' => $concept->id,
                 'document_type' => 'recibo',
+                'no_cfdi_reason' => 'El proveedor no factura.',
                 'pdf' => $pdf,
             ])
             ->assertRedirect();
@@ -170,6 +171,7 @@ class ReimbursementExpenseRequestHttpTest extends TestCase
                 'reported_amount_cents' => 75_000,
                 'expense_concept_id' => $this->expenseConcept()->id,
                 'document_type' => 'recibo',
+                'no_cfdi_reason' => 'El proveedor no factura.',
                 'pdf' => UploadedFile::fake()->create('r.pdf', 100, 'application/pdf'),
             ]);
         $expenseRequest = ExpenseRequest::query()->where('user_id', $employee->id)->firstOrFail();
@@ -183,6 +185,7 @@ class ReimbursementExpenseRequestHttpTest extends TestCase
             ->post(route('expense-requests.expense-report.submit', $expenseRequest), [
                 'reported_amount_cents' => 70_000,
                 'document_type' => 'recibo',
+                'no_cfdi_reason' => 'El proveedor no factura.',
                 'pdf' => UploadedFile::fake()->create('r2.pdf', 100, 'application/pdf'),
             ])
             ->assertSessionHasNoErrors()

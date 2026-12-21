@@ -11,6 +11,8 @@ import {
 import { InfoAlert } from '@/components/idhyal';
 import InputError from '@/components/input-error';
 import { Monto } from '@/components/monto';
+import { NoCfdiReasonField } from '@/components/no-cfdi-reason-field';
+import { TripFields } from '@/components/trip-fields';
 import { Button } from '@/components/ui/button';
 import { CurrencyInput } from '@/components/ui/currency-input';
 import { Label } from '@/components/ui/label';
@@ -25,7 +27,7 @@ import { Textarea } from '@/components/ui/textarea';
 import AppLayout from '@/layouts/app-layout';
 import type { BreadcrumbItem } from '@/types';
 
-type ConceptOption = { id: number; name: string };
+type ConceptOption = { id: number; name: string; requires_trip?: boolean };
 type DocumentType = 'factura' | 'recibo';
 
 type FormState = {
@@ -33,6 +35,11 @@ type FormState = {
     expense_concept_id: string;
     concept_description: string;
     document_type: DocumentType;
+    no_cfdi_reason: string;
+    trip_destination: string;
+    trip_starts_on: string;
+    trip_ends_on: string;
+    trip_purpose: string;
     pdf: File | null;
     xml: File | null;
     expense_report?: string;
@@ -62,11 +69,19 @@ export default function ReimbursementCreate({
         expense_concept_id: defaultConceptId,
         concept_description: '',
         document_type: brand.default_document_type,
+        no_cfdi_reason: '',
+        trip_destination: '',
+        trip_starts_on: '',
+        trip_ends_on: '',
+        trip_purpose: '',
         pdf: null,
         xml: null,
     });
 
     const isFactura = data.document_type === 'factura';
+    const needsTrip =
+        expenseConcepts.find((c) => String(c.id) === data.expense_concept_id)
+            ?.requires_trip === true;
 
     function submit(e: FormEvent) {
         e.preventDefault();
@@ -182,6 +197,15 @@ export default function ReimbursementCreate({
                                         message={errors.concept_description}
                                     />
                                 </div>
+                                {needsTrip ? (
+                                    <TripFields
+                                        errors={errors}
+                                        values={data}
+                                        onChange={(field, value) =>
+                                            setData(field, value)
+                                        }
+                                    />
+                                ) : null}
                             </FormSheet>
 
                             <FormSheet title="Comprobante" step="2 de 2">
@@ -271,6 +295,16 @@ export default function ReimbursementCreate({
                                         </div>
                                     ) : null}
                                 </div>
+                                {!isFactura &&
+                                brand.requires_expense_evidence ? (
+                                    <NoCfdiReasonField
+                                        value={data.no_cfdi_reason}
+                                        onChange={(v) =>
+                                            setData('no_cfdi_reason', v)
+                                        }
+                                        error={errors.no_cfdi_reason}
+                                    />
+                                ) : null}
                                 <InputError message={errors.expense_report} />
                             </FormSheet>
 

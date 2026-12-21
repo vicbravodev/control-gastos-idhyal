@@ -12,6 +12,7 @@ declare module '@inertiajs/core' {
                 modules: { syndicates: boolean; receipts: boolean };
                 default_document_type: 'factura' | 'recibo';
                 receipt_photos: boolean;
+                requires_expense_evidence: boolean;
             };
             auth: Auth;
             flash?: { status?: string | null };

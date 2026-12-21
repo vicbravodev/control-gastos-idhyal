@@ -7,6 +7,7 @@ import { FileDrop, FormSheet, Segmented } from '@/components/form-sheet';
 import { InfoAlert } from '@/components/idhyal';
 import InputError from '@/components/input-error';
 import { Monto } from '@/components/monto';
+import { TripFields } from '@/components/trip-fields';
 import { Button } from '@/components/ui/button';
 import { CurrencyInput } from '@/components/ui/currency-input';
 import { Label } from '@/components/ui/label';
@@ -98,7 +99,7 @@ function BudgetBar({
     );
 }
 
-type ConceptOption = { id: number; name: string };
+type ConceptOption = { id: number; name: string; requires_trip?: boolean };
 type StateOption = { id: number; name: string };
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -122,6 +123,12 @@ export default function ExpenseRequestsCreate({
     const [cents, setCents] = useState(0);
     const [stateId, setStateId] = useState('');
     const [delivery, setDelivery] = useState('cash');
+    const [conceptId, setConceptId] = useState(
+        expenseConcepts[0] ? String(expenseConcepts[0].id) : '',
+    );
+    const needsTrip =
+        expenseConcepts.find((c) => String(c.id) === conceptId)
+            ?.requires_trip === true;
     const askState = requiresStatePick && availableStates.length > 0;
 
     return (
@@ -170,9 +177,8 @@ export default function ExpenseRequestsCreate({
                                                 <Select
                                                     name="expense_concept_id"
                                                     required
-                                                    defaultValue={String(
-                                                        expenseConcepts[0].id,
-                                                    )}
+                                                    value={conceptId}
+                                                    onValueChange={setConceptId}
                                                 >
                                                     <SelectTrigger id="expense_concept_id">
                                                         <SelectValue placeholder="Elige un concepto" />
@@ -241,6 +247,9 @@ export default function ExpenseRequestsCreate({
                                             message={errors.concept_description}
                                         />
                                     </div>
+                                    {needsTrip ? (
+                                        <TripFields errors={errors} />
+                                    ) : null}
                                 </FormSheet>
 
                                 <FormSheet

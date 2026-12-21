@@ -30,7 +30,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
-use Inertia\Testing\AssertableInertia;
 use Tests\Support\CfdiTestFixtures;
 use Tests\TestCase;
 
@@ -363,6 +362,7 @@ class ExpenseRequestMultiReceiptTest extends TestCase
             ->post(route('expense-requests.expense-reports.store', $expenseRequest), [
                 'reported_amount_cents' => 100,
                 'document_type' => 'recibo',
+                'no_cfdi_reason' => 'El proveedor no factura.',
                 'pdf' => UploadedFile::fake()->create('r.pdf', 10, 'application/pdf'),
             ])
             ->assertForbidden();

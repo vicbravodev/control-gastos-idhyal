@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { formatDate } from '@/lib/dates';
 import { cn } from '@/lib/utils';
 import ExpenseReportCfdiCard from './expense-report-cfdi-card';
+import ExpenseReportEvidence from './expense-report-evidence';
 import type { ExpenseReportSummary } from './types';
 
 /** Una comprobación como libro: emisor, folio fiscal, fecha y monto, con total. */
@@ -219,6 +220,13 @@ export default function ExpenseReportSummaryCard({
                     </button>
                 ) : null}
             </div>
+            {report.evidence ? (
+                <ExpenseReportEvidence
+                    expenseRequestId={expenseRequestId}
+                    reportId={report.id}
+                    evidence={report.evidence}
+                />
+            ) : null}
             {cfdi && cfdiOpen ? (
                 <div className="border-t border-line p-5">
                     <ExpenseReportCfdiCard cfdi={cfdi} label={report.label} />

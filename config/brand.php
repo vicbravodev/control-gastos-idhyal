@@ -20,6 +20,8 @@ return [
             'receipt_photos' => false,
             // Consulta cada factura en el SAT y cruza al emisor con la lista 69-B (deduce gastos).
             'verifies_cfdi_with_sat' => true,
+            // Pide evidencia de materialidad por concepto (perfiles) y datos del viaje en viáticos.
+            'requires_expense_evidence' => true,
         ],
         'conasim' => [
             'name' => 'CONASIM',
@@ -34,6 +36,7 @@ return [
             'receipt_photos' => true,
             // Sin RFC propio: casi todo se comprueba con recibos y nada se deduce.
             'verifies_cfdi_with_sat' => false,
+            'requires_expense_evidence' => false,
         ],
     ],
 ];

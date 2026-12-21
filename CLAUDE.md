@@ -23,6 +23,17 @@ La primera vez, además: crear la base `conasim` (`createdb` en el servicio `pgs
     docker compose -f compose.yaml -f compose.conasim.yaml up -d --no-deps pgsql redis mailpit laravel.test conasim
     docker compose -f compose.yaml -f compose.conasim.yaml exec -u sail conasim php artisan migrate
 
+## Arquitectura: usuario único (aún no construido)
+`cuentas` será una tercera app (`../cuentas`, cuentas.idhyal.com) con su propio repo: guarda nombre,
+correo, contraseña y a qué sistema entra cada persona, con un panel de usuarios. Las dos instancias de
+gastos inician sesión contra ella. Rol, región y permisos se quedan en cada instancia.
+Hasta que exista, cada instancia tiene sus propios usuarios.
+
+## Base de datos en producción
+No correr `migrate --seed` ni `db:seed` sin clase: incluye datos de demo con un super admin de contraseña
+conocida. Correr `migrate --force` y luego, uno por uno con `db:seed --class=`: `RoleSeeder`,
+`PermissionSeeder`, `RolePermissionSeeder`, `ApprovalPolicySeeder`. El primer administrador se crea aparte.
+
 ## Partes
 1. Gemelo Conasim (hecho).
 2. Sindicatos: catálogo, solicitudes ligadas y folio con prefijo. Solo Conasim.
@@ -31,3 +42,5 @@ La primera vez, además: crear la base `conasim` (`createdb` en el servicio `pgs
 
 El catálogo real de sindicatos y empresas está en `../conasim/informes`.
 Diseños y planes en `docs/superpowers/`.
+
+Antes de tocar dinero, permisos o desplegar, leer `../PENDIENTES-control-gastos.md` (fuera del repo).

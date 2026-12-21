@@ -564,6 +564,7 @@ class ExpenseRequestController extends Controller
             'concept_description' => $r->concept_description,
             'delivery_method' => $r->delivery_method->value,
             'created_at' => $r->created_at?->toIso8601String(),
+            'region' => ExpenseRequestList::region($r),
             'user' => [
                 'id' => $r->user->id,
                 'name' => $r->user->name,

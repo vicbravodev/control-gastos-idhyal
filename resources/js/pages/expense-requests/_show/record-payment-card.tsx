@@ -115,7 +115,7 @@ export default function RecordPaymentCard({
                         <div className="grid gap-2">
                             <Label htmlFor="transfer_reference">
                                 Referencia de transferencia{' '}
-                                <span className="text-muted-foreground text-xs">
+                                <span className="text-xs text-muted-foreground">
                                     (opcional)
                                 </span>
                             </Label>

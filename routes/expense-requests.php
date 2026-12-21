@@ -19,6 +19,8 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
 
     Route::put('expense-requests/expense-reports/tolerance', [ExpenseReportController::class, 'updateTolerance'])
         ->name('expense-requests.expense-reports.tolerance.update');
+    Route::put('expense-requests/settlements/reminders', [ExpenseReportController::class, 'updateReminders'])
+        ->name('expense-requests.settlements.reminders.update');
 
     Route::post('expense-requests/{expenseRequest}/expense-reports/finish', [ExpenseReportController::class, 'finish'])
         ->name('expense-requests.expense-reports.finish');

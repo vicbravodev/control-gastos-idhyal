@@ -163,11 +163,41 @@ class ExpenseRequestApprovalService
                 $this->settler->settleIfReady($expenseRequest, $actor);
             }
 
+            // Pasos del siguiente grupo, solo si este grupo quedó completo (en AllOf puede seguir abierto).
+            $nextGroupApprovalIds = [];
+            if (! $allDone) {
+                $nextIndex = ApprovalStepGrouper::firstIncompleteGroupIndex($refreshedVirtual, $groups, $orderedSteps);
+                if ($nextIndex !== null && $nextIndex !== $activeIndex) {
+                    $nextGroupApprovalIds = $refreshedApprovals
+                        ->filter(fn (ExpenseRequestApproval $a): bool => $a->status === ApprovalInstanceStatus::Pending
+                            && in_array($a->step_order - $orderOffset, $groups[$nextIndex], true))
+                        ->pluck('id')
+                        ->all();
+                }
+            }
+
             $notifications = $this->notifications;
-            DB::afterCommit(function () use ($expenseRequest, $actor, $allDone, $notifications, $reason): void {
-                $fresh = $expenseRequest->fresh(['user']);
-                if ($fresh !== null && $reason === ExpenseRequestApprovalReason::Initial) {
+            DB::afterCommit(function () use ($expenseRequest, $actor, $allDone, $notifications, $reason, $nextGroupApprovalIds): void {
+                $fresh = $expenseRequest->fresh(['user', 'approvals']);
+                if ($fresh === null) {
+                    return;
+                }
+
+                if ($nextGroupApprovalIds !== []) {
+                    $notifications->notifyApproversOf(
+                        $fresh,
+                        $fresh->approvals->whereIn('id', $nextGroupApprovalIds),
+                        $reason,
+                    );
+                }
+
+                if ($reason === ExpenseRequestApprovalReason::Initial) {
                     $notifications->notifyRequesterAfterApproval($fresh, $actor, $allDone);
+                    if ($allDone) {
+                        $notifications->notifyPayersOnPendingPayment($fresh);
+                    }
+                } elseif ($allDone) {
+                    $notifications->notifyRequesterOnOverCapResolved($fresh, true);
                 }
             });
         });
@@ -374,6 +404,38 @@ class ExpenseRequestApprovalService
      * @throws InvalidApprovalStateException
      * @throws NoActiveApprovalPolicyException
      */
+    /**
+     * Pasos pendientes del grupo que hoy toca aprobar (a esos aprobadores ya se les avisó).
+     *
+     * @return Collection<int, ExpenseRequestApproval>
+     */
+    public function activePendingApprovals(ExpenseRequest $expenseRequest): Collection
+    {
+        $approvals = $expenseRequest->approvals
+            ->filter(fn (ExpenseRequestApproval $a) => ($a->reason ?? ExpenseRequestApprovalReason::Initial) === ExpenseRequestApprovalReason::Initial)
+            ->sortBy('step_order')
+            ->values();
+        if ($approvals->isEmpty()) {
+            return collect();
+        }
+
+        try {
+            [$orderedSteps, $orderOffset, $virtualApprovals] = $this->chainFor($expenseRequest, $approvals);
+            $groups = ApprovalStepGrouper::stepOrderGroups($orderedSteps);
+            $activeIndex = ApprovalStepGrouper::firstIncompleteGroupIndex($virtualApprovals, $groups, $orderedSteps);
+        } catch (NoActiveApprovalPolicyException|InvalidApprovalStateException) {
+            return collect();
+        }
+        if ($activeIndex === null) {
+            return collect();
+        }
+
+        return $approvals
+            ->filter(fn (ExpenseRequestApproval $a): bool => $a->status === ApprovalInstanceStatus::Pending
+                && in_array($a->step_order - $orderOffset, $groups[$activeIndex], true))
+            ->values();
+    }
+
     private function chainFor(ExpenseRequest $expenseRequest, Collection $approvals): array
     {
         $snapshot = ApprovalChainSnapshot::steps($approvals);
@@ -485,8 +547,14 @@ class ExpenseRequestApprovalService
             $notifications = $this->notifications;
             DB::afterCommit(function () use ($expenseRequest, $note, $notifications, $reason): void {
                 $fresh = $expenseRequest->fresh(['user']);
-                if ($fresh !== null && $reason === ExpenseRequestApprovalReason::Initial) {
+                if ($fresh === null) {
+                    return;
+                }
+
+                if ($reason === ExpenseRequestApprovalReason::Initial) {
                     $notifications->notifyRequesterOnRejected($fresh, $note);
+                } else {
+                    $notifications->notifyRequesterOnOverCapResolved($fresh, false, $note);
                 }
             });
         });

@@ -4,6 +4,8 @@ namespace App\Notifications\ExpenseRequests;
 
 use App\Models\ExpenseReport;
 use App\Models\ExpenseRequest;
+use App\Notifications\ExpenseRequests\Concerns\BuildsExpenseRequestMail;
+use App\Notifications\ExpenseRequests\Concerns\RespectsMailPreferences;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -15,7 +17,8 @@ use Illuminate\Notifications\Notification;
  */
 class CfdiSatAlertNotification extends Notification implements ShouldQueue
 {
-    use Queueable;
+    use BuildsExpenseRequestMail, Queueable;
+    use RespectsMailPreferences;
 
     public function __construct(
         public ExpenseRequest $expenseRequest,
@@ -33,19 +36,17 @@ class CfdiSatAlertNotification extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
-        $folio = $this->expenseRequest->folio ?? (string) $this->expenseRequest->id;
-
-        return (new MailMessage)
-            ->subject(__('Alerta del SAT en una factura comprobada'))
-            ->line($this->reason)
-            ->line(__('Folio: :folio', ['folio' => $folio]))
+        $mail = $this->expenseRequestMail(
+            $this->expenseRequest, $notifiable,
+            __('Alerta del SAT en una factura comprobada'),
+            $this->reason,
+            showRequester: true,
+        )
             ->line(__('Emisor: :rfc', ['rfc' => (string) $this->expenseReport->cfdi_emisor_rfc]))
             ->line(__('UUID: :uuid', ['uuid' => (string) $this->expenseReport->cfdi_uuid]))
-            ->line(__('Si ya se dedujo, hay que revertir sus efectos fiscales con el contador.'))
-            ->action(
-                __('Ver solicitud'),
-                route('expense-requests.show', $this->expenseRequest),
-            );
+            ->line(__('Si ya se dedujo, hay que revertir sus efectos fiscales con el contador.'));
+
+        return $this->viewRequestAction($mail, $this->expenseRequest);
     }
 
     /**

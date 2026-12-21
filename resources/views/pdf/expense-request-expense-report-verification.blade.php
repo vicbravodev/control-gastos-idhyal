@@ -1,53 +1,37 @@
 @extends('pdf.layout')
+@php use App\Support\DocumentFormat as F; @endphp
 
-@section('title', 'Acuse de comprobación de gasto')
-@section('doc-title', 'Acuse de comprobación de gasto')
-@section('doc-subtitle', 'Constancia de envío de comprobación a revisión')
-@section('folio', $expenseRequest->folio ?? '—')
+@section('doc-type', 'Acuse de comprobación')
+@section('folio', $expenseRequest->folio ?? '#'.$expenseRequest->id)
+@section('doc-title', 'Acuse de comprobación')
+@section('doc-subtitle', 'Constancia de que la comprobación se envió a revisión')
+@section('status')<span class="stamp stamp-{{ F::tone($expenseReport->status) }}">{{ $expenseReport->status->label() }}</span>@endsection
 
 @section('content')
-    <h3 class="section-title">Datos de la solicitud</h3>
+    @php
+        $paid = (int) $expenseRequest->payments->sum('amount_cents');
+        $reported = (int) $expenseReport->reported_amount_cents;
+    @endphp
+    <table class="hero"><tr>
+        <td style="width: 46%;">
+            <div class="overline">Monto comprobado</div>
+            <div class="amount-xl">{{ F::moneyHtml($reported) }} <span class="currency">MXN</span></div>
+        </td>
+        <td class="side">
+            <table class="facts">
+                <tr><td class="k">Monto entregado</td><td>{{ F::moneyHtml($paid) }} MXN</td></tr>
+                <tr><td class="k">{{ $paid > $reported ? 'Por devolver' : ($paid < $reported ? 'Por reembolsar' : 'Diferencia') }}</td><td>{{ F::moneyHtml(abs($paid - $reported)) }} MXN</td></tr>
+                <tr><td class="k">Enviada</td><td>{{ F::dateTime($expenseReport->submitted_at) }}</td></tr>
+            </table>
+        </td>
+    </tr></table>
 
-    <table class="detail-grid">
-        <tr>
-            <td class="label">Folio solicitud</td>
-            <td class="value">{{ $expenseRequest->folio ?? '—' }}</td>
-        </tr>
-        <tr>
-            <td class="label">Solicitante</td>
-            <td class="value">{{ $expenseRequest->user->name }}</td>
-        </tr>
-        <tr>
-            <td class="label">Concepto</td>
-            <td class="value">{{ $expenseRequest->expenseConcept?->name ?? '—' }}</td>
-        </tr>
-        <tr>
-            <td class="label">Estado solicitud</td>
-            <td class="value"><span class="badge badge-default">{{ $expenseRequest->status->label() }}</span></td>
-        </tr>
+    <h2>Solicitud</h2>
+    <table class="facts">
+        <tr><td class="k">Solicitante</td><td>{{ $expenseRequest->user->name }}</td></tr>
+        <tr><td class="k">Concepto</td><td>{{ $expenseRequest->conceptLabel() }}</td></tr>
+        <tr><td class="k">Estado de la solicitud</td><td>{{ $expenseRequest->status->label() }}</td></tr>
     </table>
 
-    <h3 class="section-title">Comprobación de gasto</h3>
-
-    <table class="detail-grid">
-        <tr>
-            <td class="label">Estado comprobación</td>
-            <td class="value"><span class="badge badge-default">{{ $expenseReport->status->label() }}</span></td>
-        </tr>
-        <tr>
-            <td class="label">Enviada a revisión</td>
-            <td class="value">
-                @if($expenseReport->submitted_at)
-                    {{ $expenseReport->submitted_at->timezone(config('app.timezone'))->format('d/m/Y H:i') }}
-                @else
-                    —
-                @endif
-            </td>
-        </tr>
-    </table>
-
-    <div class="amount-card" style="margin-top: 16px;">
-        <p class="amount-label">Monto comprobado</p>
-        <p class="amount-value">${{ number_format($expenseReport->reported_amount_cents / 100, 2) }}</p>
-    </div>
+    <p class="note">La diferencia es preliminar: contabilidad la confirma al revisar la comprobación.</p>
 @endsection

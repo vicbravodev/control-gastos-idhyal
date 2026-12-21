@@ -1,6 +1,6 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import type { LucideIcon } from 'lucide-react';
-import { Bell, Shield, Sun, User } from 'lucide-react';
+import { Bell, Mail, Shield, Sun, User } from 'lucide-react';
 import type { ReactNode } from 'react';
 import NotificationInboxController from '@/actions/App/Http/Controllers/NotificationInboxController';
 import { useCurrentUrl } from '@/hooks/use-current-url';
@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils';
 import { edit as editAppearance } from '@/routes/appearance';
 import { edit } from '@/routes/profile';
 import { edit as editSecurity } from '@/routes/security';
+import NotificationPreferenceController from '@/actions/App/Http/Controllers/Settings/NotificationPreferenceController';
 
 type Item = { title: string; href: string; icon: LucideIcon; count?: number };
 
@@ -31,6 +32,11 @@ export default function SettingsLayout({
                 { title: 'Perfil', href: edit().url, icon: User },
                 { title: 'Seguridad', href: editSecurity().url, icon: Shield },
                 { title: 'Apariencia', href: editAppearance().url, icon: Sun },
+                {
+                    title: 'Correos',
+                    href: NotificationPreferenceController.edit.url(),
+                    icon: Mail,
+                },
             ],
         ],
         [

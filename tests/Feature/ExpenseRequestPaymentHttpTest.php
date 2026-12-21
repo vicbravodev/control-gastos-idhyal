@@ -296,6 +296,7 @@ class ExpenseRequestPaymentHttpTest extends TestCase
             'cfdiSummaries' => $summaries,
             'generatedAt' => now(),
         ])->render();
+        $html = strip_tags($html);
 
         $this->assertStringContainsString('Comprobantes fiscales (CFDI)', $html);
         $this->assertStringContainsString('PROVEEDOR DEMO', $html);

@@ -10,6 +10,7 @@ use App\Models\ExpenseRequest;
 use App\Models\Payment;
 use App\Models\Settlement;
 use App\Models\User;
+use App\Services\Approvals\ApprovalTerritory;
 use App\Services\Approvals\ExpenseRequestApprovalService;
 use Carbon\CarbonInterface;
 
@@ -68,6 +69,8 @@ class PendingInbox
             $this->base()
                 ->where('status', ExpenseRequestStatus::SettlementPending)
                 ->whereHas('settlement', fn ($q) => $q->whereIn('status', [SettlementStatus::PendingUserReturn, SettlementStatus::PendingCompanyPayment]))
+                // Igual que la bandeja de saldos: el coordinador solo ve su territorio.
+                ->tap(fn ($q) => ApprovalTerritory::scopeExpenseRequests($q, $user))
                 ->with('settlement')
                 ->get()
                 ->each(function (ExpenseRequest $r) use (&$rows): void {

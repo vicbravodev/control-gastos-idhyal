@@ -361,15 +361,16 @@
     --chart-5: #d9534a;
 }
 
-/* Conasim: azul del logo (#0076B3) y acento celeste. El rojo y el amarillo se quedan dentro del logo. */
+/* Conasim: azul del logo (#0076B3), barra azul medio y acento celeste, para que no se confunda con IDHYAL
+   (barra azul marino y acento dorado). El rojo y el amarillo se quedan dentro del logo. */
 [data-brand='conasim'] {
     --brand: #0076b3;
     --brand-text: #006aa1;
     --brand-hover: #005a8a;
     --brand-ink: #ffffff;
     --brand-soft: #e3f1f9;
-    --brand-deep: #04283d;
-    --brand-accent: #7fc4ea;
+    --brand-deep: #00669b;
+    --brand-accent: #9fd8f5;
     --brand-accent-ink: #04283d;
     --focus: #0076b3;
     --chart-1: #0076b3;
@@ -408,8 +409,8 @@
     --brand-hover: #1784c2;
     --brand-ink: #ffffff;
     --brand-soft: #0f2a3b;
-    --brand-deep: #061a27;
-    --brand-accent: #6cc0ee;
+    --brand-deep: #0b4d75;
+    --brand-accent: #8fd0f2;
     --brand-accent-ink: #04283d;
     --focus: #5cb4e8;
     --chart-1: #2a9bd6;

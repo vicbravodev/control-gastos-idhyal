@@ -74,10 +74,7 @@ class SyndicateController extends Controller
             return;
         }
 
-        $old = $syndicate->logo_path;
-        $syndicate->update(['logo_path' => $request->file('logo')->store('syndicates/logos')]);
-        if ($old !== null) {
-            Storage::delete($old);
-        }
+        // El logo anterior se conserva: los recibos ya emitidos lo usaron.
+        $syndicate->update(['logo_path' => $request->file('logo')->store('sindicatos/logos')]);
     }
 }

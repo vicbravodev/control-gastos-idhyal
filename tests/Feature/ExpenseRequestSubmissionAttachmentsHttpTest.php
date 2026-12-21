@@ -208,7 +208,7 @@ class ExpenseRequestSubmissionAttachmentsHttpTest extends TestCase
             ->assertRedirect(route('expense-requests.show', $expense));
 
         $this->assertNull(Attachment::query()->find($attachment->id));
-        Storage::disk('local')->assertMissing($path);
+        Storage::disk('local')->assertExists($path); // el archivo se conserva (CFF)
     }
 
     public function test_update_adds_attachments_while_submitted(): void

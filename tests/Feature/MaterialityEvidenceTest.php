@@ -245,7 +245,7 @@ class MaterialityEvidenceTest extends TestCase
             ->assertRedirect();
 
         $this->assertSame(0, ExpenseReportEvidence::query()->count());
-        Storage::disk('local')->assertMissing($path);
+        Storage::disk('local')->assertExists($path); // el archivo se conserva (CFF)
     }
 
     public function test_viaticos_request_requires_trip_details(): void

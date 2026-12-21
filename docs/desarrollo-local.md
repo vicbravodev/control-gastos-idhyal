@@ -48,6 +48,26 @@ docker compose exec -u sail laravel.test php artisan gastos:asignar-rol correo@x
 docker compose exec -u sail laravel.test php artisan gastos:login-link correo@x.com
 ```
 
+## Archivos como en producción (R2)
+
+Por omisión, los archivos quedan en `storage/app`. Para probar con el mismo disco que producción, levanta
+también `s3` (RustFS, habla S3 como R2), crea el bucket una vez:
+
+```bash
+docker compose exec -u sail laravel.test php artisan tinker --execute="(new Aws\S3\S3Client(['region' => 'us-east-1', 'endpoint' => 'http://s3:9000', 'use_path_style_endpoint' => true, 'credentials' => ['key' => 'sail', 'secret' => 'password']]))->createBucket(['Bucket' => 'gastos']);"
+```
+
+y pon en el `.env`:
+
+```
+FILESYSTEM_DISK=r2
+R2_ACCESS_KEY_ID=sail
+R2_SECRET_ACCESS_KEY=password
+R2_BUCKET=gastos
+R2_ENDPOINT=http://s3:9000
+R2_USE_PATH_STYLE_ENDPOINT=true
+```
+
 ## Sin cuentas
 
 Levanta sin `compose.cuentas.yaml` (y sin el servicio `cuentas`): cada gastos vuelve a su login propio.

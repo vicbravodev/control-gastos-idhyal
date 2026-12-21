@@ -28,7 +28,7 @@ services:
             - sail
         depends_on:
             - pgsql
-            - minio
+            - s3
             - mailpit
             - redis
     pgsql:
@@ -57,27 +57,19 @@ services:
                 - '${DB_USERNAME:-postgres}'
             retries: 3
             timeout: 5s
-    minio:
-        image: 'minio/minio:latest'
+    # Equivalente local de Cloudflare R2 (habla S3). Ver docs/desarrollo-local.md.
+    s3:
+        image: 'rustfs/rustfs:latest'
         ports:
-            - '${FORWARD_MINIO_PORT:-9000}:9000'
-            - '${FORWARD_MINIO_CONSOLE_PORT:-8900}:8900'
+            - '${FORWARD_S3_PORT:-9000}:9000'
+            - '${FORWARD_S3_CONSOLE_PORT:-9001}:9001'
         environment:
-            MINIO_ROOT_USER: sail
-            MINIO_ROOT_PASSWORD: password
+            RUSTFS_ACCESS_KEY: sail
+            RUSTFS_SECRET_KEY: password
         volumes:
-            - 'sail-minio:/data'
+            - 'sail-s3:/data'
         networks:
             - sail
-        command: 'minio server /data --console-address ":8900"'
-        healthcheck:
-            test:
-                - CMD
-                - mc
-                - ready
-                - local
-            retries: 3
-            timeout: 5s
     mailpit:
         image: 'axllent/mailpit:latest'
         ports:
@@ -107,7 +99,7 @@ networks:
 volumes:
     sail-pgsql:
         driver: local
-    sail-minio:
+    sail-s3:
         driver: local
     sail-redis:
         driver: local

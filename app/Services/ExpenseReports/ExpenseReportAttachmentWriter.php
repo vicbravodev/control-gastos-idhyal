@@ -6,7 +6,6 @@ use App\Models\Attachment;
 use App\Models\ExpenseReport;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
 
 final class ExpenseReportAttachmentWriter
 {
@@ -19,7 +18,7 @@ final class ExpenseReportAttachmentWriter
                 continue;
             }
 
-            Storage::disk($attachment->disk)->delete($attachment->path);
+            // El archivo se conserva (CFF); solo se desliga del comprobante.
             $attachment->delete();
         }
     }
@@ -32,8 +31,8 @@ final class ExpenseReportAttachmentWriter
     ): void {
         $this->removeKind($report, $kind);
 
-        $directory = 'expense-reports/'.$report->getKey().'/'.$kind;
-        $path = $file->store($directory, 'local');
+        $directory = $report->expenseRequest->filesDirectory('comprobantes/'.$report->getKey());
+        $path = $file->store($directory);
         if ($path === false) {
             throw new \RuntimeException(__('No se pudo guardar el archivo de comprobación.'));
         }
@@ -42,7 +41,7 @@ final class ExpenseReportAttachmentWriter
             'attachable_type' => $report->getMorphClass(),
             'attachable_id' => $report->getKey(),
             'uploaded_by_user_id' => $actor->id,
-            'disk' => 'local',
+            'disk' => config('filesystems.default'),
             'path' => $path,
             'original_filename' => $file->getClientOriginalName(),
             'mime_type' => $file->getClientMimeType(),

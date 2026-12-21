@@ -70,7 +70,7 @@ final class RecordExpenseRequestPayment
                 'transfer_reference' => $transferReference,
             ]);
 
-            $path = $evidence->store('payments/'.$payment->id, 'local');
+            $path = $evidence->store($expenseRequest->filesDirectory('pago'));
             if ($path === false) {
                 throw new InvalidExpenseRequestPaymentException(__('No se pudo guardar la evidencia del pago.'));
             }
@@ -79,7 +79,7 @@ final class RecordExpenseRequestPayment
                 'attachable_type' => $payment->getMorphClass(),
                 'attachable_id' => $payment->getKey(),
                 'uploaded_by_user_id' => $actor->id,
-                'disk' => 'local',
+                'disk' => config('filesystems.default'),
                 'path' => $path,
                 'original_filename' => $evidence->getClientOriginalName(),
                 'mime_type' => $evidence->getClientMimeType(),

@@ -28,7 +28,7 @@ class ExpenseReportEvidenceController extends Controller
     ): RedirectResponse {
         abort_unless((int) $expenseReport->expense_request_id === (int) $expenseRequest->id, 404);
 
-        DB::transaction(function () use ($request, $expenseReport): void {
+        DB::transaction(function () use ($request, $expenseRequest, $expenseReport): void {
             $evidence = ExpenseReportEvidence::query()->create([
                 'expense_report_id' => $expenseReport->id,
                 'kind' => $request->string('kind')->toString(),
@@ -41,7 +41,7 @@ class ExpenseReportEvidenceController extends Controller
                 return;
             }
 
-            $path = $file->store('expense-reports/'.$expenseReport->id.'/evidence', 'local');
+            $path = $file->store($expenseRequest->filesDirectory('evidencia/'.$expenseReport->id));
             if ($path === false) {
                 throw new \RuntimeException(__('No se pudo guardar la evidencia.'));
             }
@@ -50,7 +50,7 @@ class ExpenseReportEvidenceController extends Controller
                 'attachable_type' => $evidence->getMorphClass(),
                 'attachable_id' => $evidence->getKey(),
                 'uploaded_by_user_id' => $request->user()->id,
-                'disk' => 'local',
+                'disk' => config('filesystems.default'),
                 'path' => $path,
                 'original_filename' => $file->getClientOriginalName(),
                 'mime_type' => $file->getClientMimeType(),
@@ -74,10 +74,8 @@ class ExpenseReportEvidenceController extends Controller
 
         DB::transaction(function () use ($evidence): void {
             $attachment = $evidence->attachment;
-            if ($attachment !== null) {
-                Storage::disk($attachment->disk)->delete($attachment->path);
-                $attachment->delete();
-            }
+            // El archivo se conserva (CFF); solo se desliga de la evidencia.
+            $attachment?->delete();
             $evidence->delete();
         });
 

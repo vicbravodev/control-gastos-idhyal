@@ -53,6 +53,12 @@ MAIL_PORT=587
 MAIL_USERNAME=...
 MAIL_PASSWORD=...
 MAIL_FROM_ADDRESS=notificaciones@idhyal.com
+
+FILESYSTEM_DISK=r2
+R2_BUCKET=<bucket>
+R2_ENDPOINT=https://<ACCOUNT_ID>.r2.cloudflarestorage.com
+R2_ACCESS_KEY_ID=...
+R2_SECRET_ACCESS_KEY=...
 ```
 
    Solo IDHYAL: `EXPENSE_REPORT_CFDI_EXPECTED_RECEIVER_RFC=<RFC de IDHYAL>`. Sin él no se aceptan facturas.
@@ -142,8 +148,28 @@ Comandos de cada gastos:
 
 ## Archivos
 
-Los archivos subidos (`storage/app`) viven en un volumen de Docker por app (`storage-app`), compartido por
-`web` y `horizon`. Entra en el respaldo del servidor junto con la base.
+Comprobantes, evidencias y logos van a Cloudflare R2, no al servidor. Un solo bucket sirve a las dos
+marcas: cada instancia escribe bajo su `APP_BRAND`. Dentro, todo lo de una solicitud queda junto:
+
+```
+idhyal/solicitudes/2026/EXP-2026-123/solicitud/…     adjuntos al pedirla
+idhyal/solicitudes/2026/EXP-2026-123/pago/…          evidencia del pago
+idhyal/solicitudes/2026/EXP-2026-123/comprobantes/<id>/…   PDF y XML de cada comprobación
+idhyal/solicitudes/2026/EXP-2026-123/evidencia/<id>/…      evidencia de materialidad
+idhyal/solicitudes/2026/EXP-2026-123/liquidacion/…   evidencia de la liquidación
+conasim/sindicatos/logos/…
+```
+
+Los archivos llevan un nombre aleatorio; el nombre original se guarda en la base y es el que se descarga.
+La app no borra archivos: quitar un adjunto solo lo desliga. Se conservan al menos 5 años (CFF).
+
+Una vez, en Cloudflare: crear el bucket (privado, sin dominio público) y un token de API de R2 con
+permiso de lectura y escritura solo sobre ese bucket. El token da `R2_ACCESS_KEY_ID` y
+`R2_SECRET_ACCESS_KEY`. Para que nadie pueda borrar antes de tiempo, agregar al bucket una regla de
+retención (Settings → Bucket lock) de 1825 días, sin prefijo.
+
+Los PDFs (reportes, recibos) no se guardan: se generan al abrirlos.
+El volumen `storage-app` queda para lo que la app escribe en disco (logs y fuentes de los PDFs).
 
 ## Cada actualización
 

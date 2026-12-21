@@ -47,6 +47,23 @@ return [
             'report' => false,
         ],
 
+        // Cloudflare R2 (en local, MinIO). Cada marca en su carpeta raíz: un bucket sirve a las dos.
+        'r2' => [
+            'driver' => 's3',
+            'key' => env('R2_ACCESS_KEY_ID'),
+            'secret' => env('R2_SECRET_ACCESS_KEY'),
+            'region' => 'auto',
+            'bucket' => env('R2_BUCKET'),
+            'endpoint' => env('R2_ENDPOINT'),
+            'use_path_style_endpoint' => (bool) env('R2_USE_PATH_STYLE_ENDPOINT', false),
+            'root' => env('APP_BRAND', 'idhyal'),
+            // R2 no acepta los checksums CRC32 que el SDK manda por omisión.
+            'request_checksum_calculation' => 'when_required',
+            'response_checksum_validation' => 'when_required',
+            'throw' => true,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\ExpenseRequests;
 
 use App\Enums\ApprovalInstanceStatus;
+use App\Enums\ApprovalPolicyDocumentType;
 use App\Enums\DocumentEventType;
 use App\Enums\ExpenseReportStatus;
 use App\Enums\ExpenseRequestApprovalReason;
@@ -24,6 +25,7 @@ use App\Models\State;
 use App\Models\User;
 use App\Services\Approvals\Exceptions\InvalidApprovalStateException;
 use App\Services\Approvals\Exceptions\NoActiveApprovalPolicyException;
+use App\Services\Approvals\ApprovalPolicyResolver;
 use App\Services\Approvals\ExpenseRequestApprovalService;
 use App\Services\Budgets\ExpenseRequestBudgetCheck;
 use App\Services\ExpenseReports\CreateReimbursement;
@@ -31,6 +33,7 @@ use App\Services\ExpenseReports\Exceptions\InvalidExpenseReportException;
 use App\Services\ExpenseReports\ExpenseReportAttachmentWriter;
 use App\Services\ExpenseRequests\CancelExpenseRequest;
 use App\Services\ExpenseRequests\ExpenseRequestApprovalProgressResolver;
+use App\Support\Approvals\ApprovalChainHumanSummary;
 use App\Services\ExpenseRequests\ExpenseRequestDocumentEventTimelinePresenter;
 use App\Services\ExpenseRequests\ExpenseRequestExpenseReportVerificationReceiptPdf;
 use App\Services\ExpenseRequests\ExpenseRequestExporter;
@@ -166,7 +169,24 @@ class ExpenseRequestController extends Controller
                     ->get(['id', 'name'])
                 : [],
             'requiresStatePick' => $requiresStatePick,
+            'approvalChain' => $this->approvalChainFor($user),
         ]);
+    }
+
+    /**
+     * La cadena que firmaría hoy una solicitud de esta persona, para "Quién la aprueba".
+     *
+     * @return list<array{mode: string, steps: list<array{order: int, label: string, kind: string, min_amount_cents: int|null}>}>
+     */
+    private function approvalChainFor(User $user): array
+    {
+        try {
+            return ApprovalChainHumanSummary::groups(
+                app(ApprovalPolicyResolver::class)->resolve(ApprovalPolicyDocumentType::ExpenseRequest, $user),
+            );
+        } catch (NoActiveApprovalPolicyException) {
+            return [];
+        }
     }
 
     public function createReimbursement(): InertiaResponse

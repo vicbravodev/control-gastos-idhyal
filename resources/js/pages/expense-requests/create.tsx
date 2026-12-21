@@ -2,6 +2,7 @@ import { Form, Head, Link } from '@inertiajs/react';
 import { useState } from 'react';
 
 import ExpenseRequestController from '@/actions/App/Http/Controllers/ExpenseRequests/ExpenseRequestController';
+import type { ChainGroup } from '@/components/approval-policies/chain-diagram';
 import { FileDrop, FormSheet, Segmented } from '@/components/form-sheet';
 import { InfoAlert } from '@/components/idhyal';
 import InputError from '@/components/input-error';
@@ -18,6 +19,8 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import AppLayout from '@/layouts/app-layout';
+import { formatCentsMx } from '@/lib/money';
+import { cn } from '@/lib/utils';
 import type { BreadcrumbItem } from '@/types';
 
 type ConceptOption = { id: number; name: string };
@@ -25,14 +28,16 @@ type StateOption = { id: number; name: string };
 
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Solicitudes', href: ExpenseRequestController.index.url() },
-    { title: 'Nueva', href: ExpenseRequestController.create.url() },
+    { title: 'Nueva solicitud', href: ExpenseRequestController.create.url() },
 ];
 
 export default function ExpenseRequestsCreate({
     expenseConcepts = [],
     availableStates = [],
     requiresStatePick = false,
+    approvalChain = [],
 }: {
+    approvalChain?: ChainGroup[];
     expenseConcepts?: ConceptOption[];
     availableStates?: StateOption[];
     requiresStatePick?: boolean;
@@ -315,6 +320,59 @@ export default function ExpenseRequestsCreate({
                                         ))}
                                     </ol>
                                 </FormSheet>
+                                {approvalChain.length > 0 ? (
+                                    <FormSheet title="Quién la aprueba">
+                                        <ol className="flex flex-col gap-3 text-sm">
+                                            {approvalChain.map((g, gi) => (
+                                                <li
+                                                    key={gi}
+                                                    className="flex gap-3"
+                                                >
+                                                    <span className="grid size-6 shrink-0 place-items-center rounded-full bg-sunken text-xs font-medium text-ink-2 tabular-nums">
+                                                        {gi + 1}
+                                                    </span>
+                                                    <span className="min-w-0">
+                                                        {g.mode !== 'single' ? (
+                                                            <span className="block text-[13px] text-ink-3">
+                                                                {g.mode ===
+                                                                'any'
+                                                                    ? 'Basta con uno de:'
+                                                                    : 'Firman todos:'}
+                                                            </span>
+                                                        ) : null}
+                                                        {g.steps.map((st) => (
+                                                            <span
+                                                                key={st.order}
+                                                                className={cn(
+                                                                    'block',
+                                                                    st.min_amount_cents !==
+                                                                        null &&
+                                                                        cents <=
+                                                                            st.min_amount_cents &&
+                                                                        'opacity-50',
+                                                                )}
+                                                            >
+                                                                <span className="font-medium">
+                                                                    {st.label}
+                                                                </span>
+                                                                {st.min_amount_cents !==
+                                                                null ? (
+                                                                    <span className="block text-[13px] text-ink-3">
+                                                                        Solo si
+                                                                        pasa de{' '}
+                                                                        {formatCentsMx(
+                                                                            st.min_amount_cents,
+                                                                        )}
+                                                                    </span>
+                                                                ) : null}
+                                                            </span>
+                                                        ))}
+                                                    </span>
+                                                </li>
+                                            ))}
+                                        </ol>
+                                    </FormSheet>
+                                ) : null}
                             </aside>
                         </>
                     )}

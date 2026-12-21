@@ -49,14 +49,15 @@ class SignInFlowTest extends TestCase
         $this->signInAndAskWhoAmI($account, $client, $secret)->assertForbidden();
     }
 
-    public function test_no_data_for_a_deactivated_person(): void
+    public function test_a_deactivated_person_gets_no_code(): void
     {
-        [$client, $secret] = $this->makeClient();
+        [$client] = $this->makeClient();
         $account = Account::create(['name' => 'Ana', 'email' => 'ana@idhyal.test']);
         $account->systems()->attach($client);
         $account->forceFill(['deactivated_at' => now()])->save();
 
-        $this->signInAndAskWhoAmI($account, $client, $secret)->assertForbidden();
+        $this->actingAs($account)->get('/oauth/authorize?client_id='.$client->id)->assertRedirect(route('login'));
+        $this->assertGuest('web');
     }
 
     public function test_sign_out_returns_only_to_a_registered_system(): void

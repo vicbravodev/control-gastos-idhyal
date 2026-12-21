@@ -12,6 +12,8 @@ services:
             APP_NAME: Control de Gastos CONASIM
             APP_URL: 'http://127.0.0.1:${CONASIM_PORT:-8091}'
             DB_DATABASE: conasim
+            # Caché de configuración propia: la de IDHYAL (bootstrap/cache) traería su marca y su base.
+            APP_CONFIG_CACHE: /tmp/conasim-config.php
             FILESYSTEM_LOCAL_ROOT: /var/www/html/storage/app/private-conasim
             WWWUSER: '${WWWUSER:-1337}'
             LARAVEL_SAIL: 1

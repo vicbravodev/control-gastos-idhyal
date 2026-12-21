@@ -103,4 +103,25 @@ class BrandTest extends TestCase
         $this->assertStringContainsString('data:image/png;base64,'.base64_encode(File::get(public_path('images/logo-conasim.png'))), $html);
         $this->assertStringNotContainsString('IDHYAL', $html);
     }
+
+    public function test_empty_private_root_falls_back_to_the_default(): void
+    {
+        $_ENV['FILESYSTEM_LOCAL_ROOT'] = $_SERVER['FILESYSTEM_LOCAL_ROOT'] = '';
+
+        try {
+            $config = require config_path('filesystems.php');
+        } finally {
+            unset($_ENV['FILESYSTEM_LOCAL_ROOT'], $_SERVER['FILESYSTEM_LOCAL_ROOT']);
+        }
+
+        $this->assertSame(storage_path('app/private'), $config['disks']['local']['root']);
+    }
+
+    /** Texto blanco sobre #2a9bd6 no llega a contraste AA; sobre #0076b3 sí. */
+    public function test_conasim_dark_buttons_keep_readable_contrast(): void
+    {
+        $dark = Str::before(Str::after(File::get(resource_path('css/app.css')), "[data-brand='conasim'].dark {"), '}');
+
+        $this->assertStringContainsString('--primary: #0076b3;', $dark);
+    }
 }

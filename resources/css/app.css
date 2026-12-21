@@ -374,7 +374,7 @@
 [data-brand='conasim'].dark {
     --brand-blue: #2a9bd6;
     --brand-gold: oklch(0.78 0.09 225);
-    --primary: #2a9bd6;
+    --primary: #0076b3;
     --ring: #2a9bd6;
     --accent: oklch(0.3 0.06 240);
     --accent-foreground: oklch(0.95 0.02 235);

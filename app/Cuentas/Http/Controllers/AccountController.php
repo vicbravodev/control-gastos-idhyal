@@ -31,16 +31,15 @@ class AccountController
             'sistema' => $sistema,
             'sistemas' => $this->systems(),
             'sin_invitar' => $this->uninvited($sistema)->count(),
-            'usuarios' => Account::query()
+            'sin_sistema' => $this->withoutSystem()->count(),
+            'por_sistema' => collect($this->systems())->map(fn (array $s) => [...$s, 'sin_invitar' => $this->uninvited($s['id'])->count()])->all(),
+            // Los que entran a más de un sistema cuentan en cada uno: el total del aviso es de personas.
+            'en_varios' => $this->uninvited('')->has('systems', '>', 1)->count(),
+            // Cuántos hay en cada estado con la búsqueda y el sistema de ahora, para las fichas del filtro.
+            'conteos' => collect(['', 'sin_invitar', 'sin_sistema', 'invitado', 'activo', 'baja'])
+                ->mapWithKeys(fn (string $e) => [$e === '' ? 'todos' : $e => $this->filtered($search, $sistema, $e)->count()]),
+            'usuarios' => $this->filtered($search, $sistema, $estado)
                 ->with('systems:id,name')
-                ->when($search !== '', fn ($q) => $q->where(fn ($q) => $q
-                    ->whereLike('name', "%{$search}%")
-                    ->orWhereLike('email', "%{$search}%")))
-                ->when($sistema !== '', fn ($q) => $q->whereRelation('systems', 'oauth_clients.id', $sistema))
-                ->when($estado === 'sin_invitar', fn ($q) => $q->whereNull('deactivated_at')->whereNull('password')->whereNull('invited_at'))
-                ->when($estado === 'invitado', fn ($q) => $q->whereNull('deactivated_at')->whereNull('password')->whereNotNull('invited_at'))
-                ->when($estado === 'activo', fn ($q) => $q->whereNull('deactivated_at')->whereNotNull('password'))
-                ->when($estado === 'baja', fn ($q) => $q->whereNotNull('deactivated_at'))
                 ->orderByRaw('deactivated_at is not null')
                 ->orderBy('name')
                 ->paginate(50)
@@ -236,10 +235,30 @@ class AccountController
             : "Se mandaron {$accounts->count()} invitaciones.");
     }
 
+    private function filtered(string $search, string $sistema, string $estado): Builder
+    {
+        return Account::query()
+            ->when($search !== '', fn ($q) => $q->where(fn ($q) => $q
+                ->whereLike('name', "%{$search}%")
+                ->orWhereLike('email', "%{$search}%")))
+            ->when($sistema !== '', fn ($q) => $q->whereRelation('systems', 'oauth_clients.id', $sistema))
+            // Igual que el aviso: solo a quien ya se puede invitar. Quien no tiene sistema va en "sin_sistema".
+            ->when($estado === 'sin_invitar', fn ($q) => $q->whereNull('deactivated_at')->whereNull('password')->whereNull('invited_at')->has('systems'))
+            ->when($estado === 'sin_sistema', fn ($q) => $q->whereNull('deactivated_at')->whereNull('password')->doesntHave('systems'))
+            ->when($estado === 'invitado', fn ($q) => $q->whereNull('deactivated_at')->whereNull('password')->whereNotNull('invited_at'))
+            ->when($estado === 'activo', fn ($q) => $q->whereNull('deactivated_at')->whereNotNull('password'))
+            ->when($estado === 'baja', fn ($q) => $q->whereNotNull('deactivated_at'));
+    }
+
     /** Puede recibir invitación: activo, sin contraseña y con al menos un sistema. */
     private function invitable(): Builder
     {
         return Account::query()->whereNull('deactivated_at')->whereNull('password')->has('systems');
+    }
+
+    private function withoutSystem(): Builder
+    {
+        return Account::query()->whereNull('deactivated_at')->whereNull('password')->doesntHave('systems');
     }
 
     private function uninvited(string $sistema): Builder
@@ -300,6 +319,7 @@ class AccountController
             'activo' => $account->isActive(),
             'tiene_contrasena' => $account->password !== null,
             'invitado' => $account->invited_at !== null,
+            'invitado_el' => $account->invited_at?->toIso8601String(),
             'sistemas' => $account->systems->pluck('id'),
             'sistemas_nombres' => $account->systems->pluck('name'),
         ];

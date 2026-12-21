@@ -1,6 +1,7 @@
 import { useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import ExpenseRequestPaymentController from '@/actions/App/Http/Controllers/ExpenseRequests/ExpenseRequestPaymentController';
+import { Cifras } from '@/components/cifras';
 import ConfirmationDialog from '@/components/confirmation-dialog';
 import { FileDrop, Segmented } from '@/components/form-sheet';
 import InputError from '@/components/input-error';
@@ -22,14 +23,20 @@ type PaymentFormData = {
 export default function RecordPaymentCard({
     expenseRequestId,
     defaultAmountCents,
+    requestedCents,
+    requesterName,
+    requestedMethod,
 }: {
     expenseRequestId: number;
     defaultAmountCents: number;
+    requestedCents: number;
+    requesterName: string;
+    requestedMethod: string;
 }) {
     const defaultPaidOn = new Date().toISOString().slice(0, 10);
     const form = useForm<PaymentFormData>({
         amount_cents: defaultAmountCents,
-        payment_method: 'transfer',
+        payment_method: requestedMethod === 'cash' ? 'cash' : 'transfer',
         paid_on: defaultPaidOn,
         transfer_reference: '',
         evidence: null,
@@ -51,8 +58,21 @@ export default function RecordPaymentCard({
                 }}
             >
                 <h2 className="t-h3">
-                    Registra el pago de {formatCentsMx(defaultAmountCents)}
+                    Registra el pago de {formatCentsMx(defaultAmountCents)} a{' '}
+                    {requesterName}
                 </h2>
+                <Cifras
+                    items={[
+                        { label: 'Solicitado', cents: requestedCents },
+                        { label: 'Aprobado', cents: defaultAmountCents },
+                        { label: 'Pagado', cents: 0 },
+                        {
+                            label: 'Por pagar',
+                            cents: defaultAmountCents,
+                            tone: 'pending',
+                        },
+                    ]}
+                />
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     <div className="grid content-start gap-2">
                         <Label htmlFor="amount_cents">Monto</Label>
@@ -88,6 +108,13 @@ export default function RecordPaymentCard({
                                 { value: 'cash', label: 'Efectivo' },
                             ]}
                         />
+                        <span className="text-xs text-ink-3">
+                            La solicitud pidió{' '}
+                            {requestedMethod === 'cash'
+                                ? 'efectivo'
+                                : 'transferencia'}
+                            .
+                        </span>
                         <InputError message={form.errors.payment_method} />
                     </div>
                     <div className="grid content-start gap-2">

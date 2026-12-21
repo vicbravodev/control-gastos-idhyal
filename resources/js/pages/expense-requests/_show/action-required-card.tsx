@@ -1,6 +1,7 @@
 import ExpenseRequestApprovalController from '@/actions/App/Http/Controllers/ExpenseRequests/ExpenseRequestApprovalController';
 import ActiveApprovalCard from '@/components/active-approval-card';
 import { formatDate } from '@/lib/dates';
+import { formatCentsMx } from '@/lib/money';
 import type { ApprovalRow } from '@/types';
 import type { BudgetCheck } from './budget-check-notice';
 import ExpenseReportReviewCard from './expense-report-review-card';
@@ -113,12 +114,15 @@ export default function ActionRequiredCard({
 
     if (canRecordPayment) {
         return (
-            <Section label="Te toca pagar">
+            <Section label="Te toca pagar" context="Aprobada, espera su pago">
                 <RecordPaymentCard
                     expenseRequestId={expenseRequest.id}
                     defaultAmountCents={
                         expenseRequest.approved_amount_cents ?? 0
                     }
+                    requestedCents={expenseRequest.requested_amount_cents}
+                    requesterName={expenseRequest.user.name}
+                    requestedMethod={expenseRequest.delivery_method}
                 />
             </Section>
         );
@@ -126,10 +130,22 @@ export default function ActionRequiredCard({
 
     if (canSubmitExpenseReport) {
         return (
-            <Section label="Te toca comprobar">
+            <Section
+                label="Te toca comprobar"
+                context={
+                    expenseRequest.payment
+                        ? `Te pagaron ${formatCentsMx(expenseRequest.payment.amount_cents)} el ${formatDate(expenseRequest.payment.paid_on)}`
+                        : undefined
+                }
+            >
                 <ExpenseReportSubmitCard
                     expenseRequestId={expenseRequest.id}
                     defaultReportedCents={defaultReportedCents}
+                    paidCents={
+                        expenseRequest.payment?.amount_cents ??
+                        expenseRequest.approved_amount_cents ??
+                        expenseRequest.requested_amount_cents
+                    }
                     canSubmit={canSubmitExpenseReport}
                     reports={expenseRequest.expense_reports}
                 />

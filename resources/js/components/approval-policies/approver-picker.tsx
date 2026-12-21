@@ -45,16 +45,20 @@ export function ApproverPicker({
     useEffect(() => {
         if (value.type !== 'user') {
             setUserResults([]);
+
             return;
         }
+
         if (userQuery.trim().length < 1) {
             setUserResults([]);
+
             return;
         }
 
         const ctrl = new AbortController();
         const timeout = window.setTimeout(async () => {
             setUserLoading(true);
+
             try {
                 const url = new URL(userSearchUrl, window.location.origin);
                 url.searchParams.set('q', userQuery);
@@ -64,6 +68,7 @@ export function ApproverPicker({
                     credentials: 'same-origin',
                     headers: { Accept: 'application/json' },
                 });
+
                 if (res.ok) {
                     const data = await res.json();
                     setUserResults(data.users ?? []);
@@ -136,9 +141,7 @@ export function ApproverPicker({
                 <Select
                     value={value.id}
                     onValueChange={(v) => {
-                        const d = departments.find(
-                            (d) => String(d.id) === v,
-                        );
+                        const d = departments.find((d) => String(d.id) === v);
                         onChange({
                             type: 'department',
                             id: v,
@@ -184,9 +187,7 @@ export function ApproverPicker({
                         <>
                             <Input
                                 value={userQuery}
-                                onChange={(e) =>
-                                    setUserQuery(e.target.value)
-                                }
+                                onChange={(e) => setUserQuery(e.target.value)}
                                 placeholder="Buscar usuario por nombre o email…"
                             />
                             {userLoading ? (

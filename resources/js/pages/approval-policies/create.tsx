@@ -4,6 +4,10 @@ import { useMemo } from 'react';
 import type { FormEvent } from 'react';
 import ApprovalPolicyController from '@/actions/App/Http/Controllers/ApprovalPolicies/ApprovalPolicyController';
 import { ApproverPicker } from '@/components/approval-policies/approver-picker';
+import {
+    StepAmountField,
+    pesosToCents,
+} from '@/components/approval-policies/step-amount-field';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -34,6 +38,7 @@ type StepData = {
     approver_id: string;
     approver_label: string;
     step_mode: string;
+    min_amount: string;
 };
 
 type AppliesToType = 'all' | 'role' | 'department' | 'user';
@@ -90,6 +95,7 @@ export default function ApprovalPoliciesCreate({
                     approver_id: '',
                     approver_label: '',
                     step_mode: 'sequential',
+                    min_amount: '',
                 },
             ],
         });
@@ -103,10 +109,14 @@ export default function ApprovalPoliciesCreate({
         effective_from: d.effective_from,
         effective_to: d.effective_to,
         is_active: d.is_active,
-        steps: d.steps.map((s) => ({
+        steps: d.steps.map((s, i) => ({
             approver_type: s.approver_type,
             approver_id: s.approver_id,
             step_mode: s.step_mode,
+            min_amount_cents:
+                i > 0 && d.document_type === 'expense_request'
+                    ? pesosToCents(s.min_amount)
+                    : null,
         })),
     }));
 
@@ -115,10 +125,14 @@ export default function ApprovalPoliciesCreate({
     const preview = useMemo(
         () =>
             buildChainPreview(
-                data.steps.map((s) => ({
+                data.steps.map((s, i) => ({
                     approver_type: s.approver_type,
                     approver_id: s.approver_id,
                     step_mode: s.step_mode,
+                    min_amount_cents:
+                        i > 0 && data.document_type === 'expense_request'
+                            ? pesosToCents(s.min_amount)
+                            : null,
                 })),
                 (type, id) => {
                     if (!id) {
@@ -142,7 +156,7 @@ export default function ApprovalPoliciesCreate({
                     )?.approver_label;
                 },
             ),
-        [data.steps, roles, departments],
+        [data.steps, data.document_type, roles, departments],
     );
 
     function addStep() {
@@ -153,6 +167,7 @@ export default function ApprovalPoliciesCreate({
                 approver_id: '',
                 approver_label: '',
                 step_mode: 'sequential',
+                min_amount: '',
             },
         ]);
     }
@@ -458,6 +473,30 @@ export default function ApprovalPoliciesCreate({
                                             })
                                         }
                                     />
+                                    {index > 0 &&
+                                    data.document_type === 'expense_request' ? (
+                                        <StepAmountField
+                                            index={index}
+                                            value={step.min_amount}
+                                            onChange={(v) =>
+                                                updateStep(index, {
+                                                    min_amount: v,
+                                                })
+                                            }
+                                            error={
+                                                (
+                                                    errors as Record<
+                                                        string,
+                                                        string
+                                                    >
+                                                )[
+                                                    'steps.' +
+                                                        index +
+                                                        '.min_amount_cents'
+                                                ]
+                                            }
+                                        />
+                                    ) : null}
                                     {index < lastStepIndex ? (
                                         <div className="flex flex-col gap-2 border-t pt-3">
                                             <Label className="text-xs text-muted-foreground">

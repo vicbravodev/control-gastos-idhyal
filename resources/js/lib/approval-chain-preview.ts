@@ -7,6 +7,7 @@ export type StepDraft = {
     approver_type: string;
     approver_id: string | number;
     step_mode: string;
+    min_amount_cents?: number | null;
 };
 
 export type ApproverLookup = (
@@ -18,14 +19,18 @@ export function buildChainPreview(
     steps: StepDraft[],
     lookup: ApproverLookup,
 ): string {
-    if (steps.length === 0) return '—';
+    if (steps.length === 0) {
+return '—';
+}
 
     // Group consecutive non-sequential steps together; sequential closes a group.
     const groups: StepDraft[][] = [];
     let current: StepDraft[] = [steps[0]];
+
     for (let i = 0; i < steps.length - 1; i++) {
         const step = steps[i];
         const next = steps[i + 1];
+
         if (step.step_mode === 'sequential') {
             groups.push(current);
             current = [next];
@@ -33,6 +38,7 @@ export function buildChainPreview(
             current.push(next);
         }
     }
+
     groups.push(current);
 
     const parts: string[] = [];
@@ -46,8 +52,17 @@ export function buildChainPreview(
         );
 
         let segment: string;
+
         if (groupSteps.length === 1) {
-            segment = labels[0];
+            const min = groupSteps[0].min_amount_cents;
+            const pesos = min
+                ? (min / 100).toLocaleString('en-US', {
+                      minimumFractionDigits: 2,
+                  })
+                : '';
+            segment = min
+                ? labels[0] + ' (si pasa de $' + pesos + ')'
+                : labels[0];
         } else {
             const isAllOf = groupSteps
                 .slice(0, -1)
@@ -58,9 +73,7 @@ export function buildChainPreview(
         }
 
         parts.push(
-            first
-                ? `Primero aprueba ${segment}`
-                : `después aprueba ${segment}`,
+            first ? `Primero aprueba ${segment}` : `después aprueba ${segment}`,
         );
         first = false;
     });

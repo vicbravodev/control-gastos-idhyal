@@ -43,7 +43,8 @@ class ApprovalChainHumanSummary
                     ->contains(fn (ApprovalPolicyStep $s) => $s->step_mode === ApprovalStepMode::AllOf);
 
             if (count($labels) === 1) {
-                $segment = $labels[0];
+                $min = $stepsInGroup->first()->min_amount_cents;
+                $segment = $min === null ? $labels[0] : sprintf('%s (si pasa de $%s)', $labels[0], number_format($min / 100, 2));
             } elseif ($isAllOf) {
                 $segment = sprintf('todos: [%s]', implode(', ', $labels));
             } else {

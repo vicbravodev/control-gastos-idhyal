@@ -1,7 +1,7 @@
-import { useForm } from '@inertiajs/react';
+import { useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import ExpenseReportController from '@/actions/App/Http/Controllers/ExpenseRequests/ExpenseReportController';
-import { FileDrop, Segmented } from '@/components/form-sheet';
+import { documentOptions, FileDrop, Segmented } from '@/components/form-sheet';
 import InputError from '@/components/input-error';
 import { Monto } from '@/components/monto';
 import { StatusBadge } from '@/components/status-badge';
@@ -39,10 +39,11 @@ export default function ExpenseReportSubmitCard({
     canSubmit: boolean;
     reports: ExpenseReportSummary[];
 }) {
+    const { brand } = usePage().props;
     const [round, setRound] = useState(0);
     const submitForm = useForm<ReportFormState>({
         reported_amount_cents: defaultReportedCents,
-        document_type: 'factura',
+        document_type: brand.default_document_type,
         label: '',
         pdf: null,
         xml: null,
@@ -110,12 +111,12 @@ export default function ExpenseReportSubmitCard({
                             title={
                                 isFactura
                                     ? 'Suelta el PDF y el XML de la factura'
-                                    : 'Suelta el PDF del recibo'
+                                    : 'Suelta el PDF del recibo o la nota'
                             }
                             hint={
                                 isFactura
                                     ? 'Elige los dos archivos juntos. El XML es obligatorio en factura.'
-                                    : 'Para un recibo sin CFDI basta el PDF.'
+                                    : 'Para un recibo o una nota sin CFDI basta el PDF.'
                             }
                             onFiles={takeFiles}
                         />
@@ -158,10 +159,16 @@ export default function ExpenseReportSubmitCard({
                                         xml: v === 'recibo' ? null : d.xml,
                                     }))
                                 }
-                                options={[
-                                    { value: 'factura', label: 'Factura' },
-                                    { value: 'recibo', label: 'Recibo' },
-                                ]}
+                                options={documentOptions(
+                                    brand.default_document_type,
+                                    [
+                                        { value: 'factura', label: 'Factura' },
+                                        {
+                                            value: 'recibo',
+                                            label: 'Recibo o nota',
+                                        },
+                                    ],
+                                )}
                             />
                             <InputError
                                 message={submitForm.errors.document_type}

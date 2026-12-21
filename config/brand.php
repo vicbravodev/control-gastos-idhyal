@@ -13,6 +13,8 @@ return [
             'modules' => ['syndicates' => false, 'receipts' => false],
             // Las facturas deben venir a nombre de la empresa (RFC en EXPENSE_REPORT_CFDI_EXPECTED_RECEIVER_RFC).
             'validates_cfdi_receiver_rfc' => true,
+            // Con qué tipo de comprobante arranca el formulario: aquí casi todo es factura.
+            'default_document_type' => 'factura',
         ],
         'conasim' => [
             'name' => 'CONASIM',
@@ -22,6 +24,8 @@ return [
             'pdf' => ['primary' => '#0076B3', 'accent' => '#005A8A'],
             'modules' => ['syndicates' => false, 'receipts' => false],
             'validates_cfdi_receiver_rfc' => false,
+            // Sin RFC no se deduce: lo común es comprobar con recibos o notas, no con CFDI.
+            'default_document_type' => 'recibo',
         ],
     ],
 ];

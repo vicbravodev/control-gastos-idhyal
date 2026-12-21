@@ -10,6 +10,7 @@ declare module '@inertiajs/core' {
                 logo: string;
                 logo_alt: string;
                 modules: { syndicates: boolean; receipts: boolean };
+                default_document_type: 'factura' | 'recibo';
             };
             auth: Auth;
             flash?: { status?: string | null };

@@ -1,8 +1,13 @@
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
 import ExpenseRequestController from '@/actions/App/Http/Controllers/ExpenseRequests/ExpenseRequestController';
-import { FileDrop, FormSheet, Segmented } from '@/components/form-sheet';
+import {
+    documentOptions,
+    FileDrop,
+    FormSheet,
+    Segmented,
+} from '@/components/form-sheet';
 import { InfoAlert } from '@/components/idhyal';
 import InputError from '@/components/input-error';
 import { Monto } from '@/components/monto';
@@ -46,6 +51,7 @@ export default function ReimbursementCreate({
 }: {
     expenseConcepts?: ConceptOption[];
 }) {
+    const { brand } = usePage().props;
     const defaultConceptId =
         expenseConcepts[0]?.id !== undefined
             ? String(expenseConcepts[0].id)
@@ -55,7 +61,7 @@ export default function ReimbursementCreate({
         reported_amount_cents: 0,
         expense_concept_id: defaultConceptId,
         concept_description: '',
-        document_type: 'factura',
+        document_type: brand.default_document_type,
         pdf: null,
         xml: null,
     });
@@ -196,16 +202,19 @@ export default function ReimbursementCreate({
                                                 setData('xml', null);
                                             }
                                         }}
-                                        options={[
-                                            {
-                                                value: 'factura',
-                                                label: 'Factura (CFDI)',
-                                            },
-                                            {
-                                                value: 'recibo',
-                                                label: 'Recibo (sin CFDI)',
-                                            },
-                                        ]}
+                                        options={documentOptions(
+                                            brand.default_document_type,
+                                            [
+                                                {
+                                                    value: 'factura',
+                                                    label: 'Factura (CFDI)',
+                                                },
+                                                {
+                                                    value: 'recibo',
+                                                    label: 'Recibo o nota (sin CFDI)',
+                                                },
+                                            ],
+                                        )}
                                     />
                                     <InputError
                                         message={errors.document_type}

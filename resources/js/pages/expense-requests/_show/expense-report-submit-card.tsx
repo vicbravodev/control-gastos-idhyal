@@ -1,25 +1,12 @@
 import { useForm } from '@inertiajs/react';
-import { Send } from 'lucide-react';
+import { useState } from 'react';
 import ExpenseReportController from '@/actions/App/Http/Controllers/ExpenseRequests/ExpenseReportController';
+import { FileDrop, Segmented } from '@/components/form-sheet';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
-import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
 import { CurrencyInput } from '@/components/ui/currency-input';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
 import { formatCentsMx } from '@/lib/money';
 
 import type { ExpenseReportSummary } from './types';
@@ -63,6 +50,7 @@ export default function ExpenseReportSubmitCard({
         xml: null,
     });
 
+    const [round, setRound] = useState(0);
     const submitIsFactura = submitForm.data.document_type === 'factura';
 
     if (!canSubmit) {
@@ -70,37 +58,79 @@ export default function ExpenseReportSubmitCard({
     }
 
     return (
-        <Card className="border-primary/30">
-            <CardHeader>
-                <CardTitle>Cargar factura</CardTitle>
-                <CardDescription>
-                    Carga cada factura o recibo con su PDF (y el XML si es
-                    factura). Contabilidad no las revisa hasta que pulses
-                    “Terminé de comprobar”.
-                </CardDescription>
-            </CardHeader>
-            <CardContent>
-                <form
-                    className="flex flex-col gap-4"
-                    onSubmit={(e) => {
-                        e.preventDefault();
-                        submitForm.post(
-                            ExpenseReportController.submit[
-                                '/expense-requests/{expenseRequest}/expense-reports'
-                            ].url({
-                                expenseRequest: expenseRequestId,
-                            }),
-                            {
-                                forceFormData: true,
-                                preserveScroll: true,
-                                onSuccess: () => submitForm.reset(),
+        <div className="flex flex-col gap-5">
+            <form
+                className="flex flex-col gap-4"
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    submitForm.post(
+                        ExpenseReportController.submit[
+                            '/expense-requests/{expenseRequest}/expense-reports'
+                        ].url({
+                            expenseRequest: expenseRequestId,
+                        }),
+                        {
+                            forceFormData: true,
+                            preserveScroll: true,
+                            onSuccess: () => {
+                                submitForm.reset();
+                                setRound((n) => n + 1);
                             },
-                        );
-                    }}
+                        },
+                    );
+                }}
+            >
+                <div>
+                    <h3 className="t-h3">Agregar comprobante</h3>
+                    <p className="text-sm text-ink-3">
+                        Carga cada factura o recibo. Contabilidad no los revisa
+                        hasta que pulses “Terminé de comprobar”.
+                    </p>
+                </div>
+                <div
+                    key={round}
+                    className={
+                        submitIsFactura
+                            ? 'grid gap-4 sm:grid-cols-2'
+                            : 'grid gap-4'
+                    }
                 >
-                    <div className="grid gap-2">
+                    <div className="grid content-start gap-2">
+                        <FileDrop
+                            id="submit-pdf"
+                            accept=".pdf,application/pdf"
+                            required
+                            title="PDF de la factura o recibo"
+                            hint="Obligatorio."
+                            onFiles={(f) =>
+                                submitForm.setData('pdf', f[0] ?? null)
+                            }
+                        />
+                        <InputError message={submitForm.errors.pdf} />
+                    </div>
+                    {submitIsFactura && (
+                        <div className="grid content-start gap-2">
+                            <FileDrop
+                                id="submit-xml"
+                                accept=".xml,text/xml,application/xml"
+                                required
+                                title="XML del CFDI"
+                                hint="Obligatorio en factura."
+                                onFiles={(f) =>
+                                    submitForm.setData('xml', f[0] ?? null)
+                                }
+                            />
+                            <InputError message={submitForm.errors.xml} />
+                        </div>
+                    )}
+                </div>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                    <div className="grid content-start gap-2">
                         <Label htmlFor="submit-label">
-                            Etiqueta (ej. Hotel, Vuelo, Viáticos)
+                            Etiqueta{' '}
+                            <span className="font-normal text-ink-3">
+                                (opcional)
+                            </span>
                         </Label>
                         <Input
                             id="submit-label"
@@ -109,18 +139,19 @@ export default function ExpenseReportSubmitCard({
                             onChange={(ev) =>
                                 submitForm.setData('label', ev.target.value)
                             }
-                            placeholder="Opcional"
+                            placeholder="Hotel, vuelo, comidas…"
                             maxLength={80}
                         />
                         <InputError message={submitForm.errors.label} />
                     </div>
-                    <div className="grid gap-2">
-                        <Label htmlFor="submit-document-type">
+                    <div className="grid content-start gap-2">
+                        <span className="text-sm font-medium">
                             Tipo de documento
-                        </Label>
-                        <Select
+                        </span>
+                        <Segmented
+                            label="Tipo de documento"
                             value={submitForm.data.document_type}
-                            onValueChange={(v) => {
+                            onChange={(v) => {
                                 submitForm.setData(
                                     'document_type',
                                     v as DocumentType,
@@ -130,22 +161,14 @@ export default function ExpenseReportSubmitCard({
                                     submitForm.setData('xml', null);
                                 }
                             }}
-                        >
-                            <SelectTrigger id="submit-document-type">
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="factura">
-                                    Factura (CFDI)
-                                </SelectItem>
-                                <SelectItem value="recibo">
-                                    Recibo (sin CFDI)
-                                </SelectItem>
-                            </SelectContent>
-                        </Select>
+                            options={[
+                                { value: 'factura', label: 'Factura' },
+                                { value: 'recibo', label: 'Recibo' },
+                            ]}
+                        />
                         <InputError message={submitForm.errors.document_type} />
                     </div>
-                    <div className="grid gap-2">
+                    <div className="grid content-start gap-2">
                         <Label htmlFor="submit-reported">
                             Monto comprobado
                         </Label>
@@ -161,59 +184,26 @@ export default function ExpenseReportSubmitCard({
                             message={submitForm.errors.reported_amount_cents}
                         />
                     </div>
-                    <div className="grid gap-2">
-                        <Label htmlFor="submit-pdf">PDF (obligatorio)</Label>
-                        <Input
-                            id="submit-pdf"
-                            type="file"
-                            accept=".pdf,application/pdf"
-                            className="cursor-pointer"
-                            onChange={(ev) =>
-                                submitForm.setData(
-                                    'pdf',
-                                    ev.target.files?.[0] ?? null,
-                                )
-                            }
-                            required
-                        />
-                        <InputError message={submitForm.errors.pdf} />
-                    </div>
-                    {submitIsFactura && (
-                        <div className="grid gap-2">
-                            <Label htmlFor="submit-xml">
-                                XML CFDI (obligatorio para factura)
-                            </Label>
-                            <Input
-                                id="submit-xml"
-                                type="file"
-                                accept=".xml,text/xml,application/xml"
-                                className="cursor-pointer"
-                                onChange={(ev) =>
-                                    submitForm.setData(
-                                        'xml',
-                                        ev.target.files?.[0] ?? null,
-                                    )
-                                }
-                                required={submitIsFactura}
-                            />
-                            <InputError message={submitForm.errors.xml} />
-                        </div>
-                    )}
-                    <InputError message={submitForm.errors.expense_report} />
-                    <Button type="submit" disabled={submitForm.processing}>
-                        {submitForm.processing ? 'Cargando…' : 'Cargar factura'}
-                    </Button>
-                </form>
+                </div>
+                <InputError message={submitForm.errors.expense_report} />
+                <Button
+                    type="submit"
+                    variant="outline"
+                    className="self-start"
+                    disabled={submitForm.processing}
+                >
+                    {submitForm.processing ? 'Cargando…' : 'Cargar comprobante'}
+                </Button>
+            </form>
 
-                <FinishReporting
-                    expenseRequestId={expenseRequestId}
-                    pendingCount={pendingCount}
-                    pendingCents={pendingCents}
-                    hasRejected={hasRejected}
-                    canFinishWithoutNew={canFinishWithoutNew}
-                />
-            </CardContent>
-        </Card>
+            <FinishReporting
+                expenseRequestId={expenseRequestId}
+                pendingCount={pendingCount}
+                pendingCents={pendingCents}
+                hasRejected={hasRejected}
+                canFinishWithoutNew={canFinishWithoutNew}
+            />
+        </div>
     );
 }
 
@@ -238,21 +228,22 @@ function FinishReporting({
     }
 
     return (
-        <div className="mt-6 flex flex-col gap-3 border-t border-border pt-5">
-            <p className="text-sm text-muted-foreground">
+        <div className="flex flex-col gap-3 rounded-md bg-sunken p-4">
+            <p className="text-sm text-ink-2">
                 {pendingCount === 0
                     ? 'No tienes facturas nuevas. Si ya no vas a cargar más, envía lo aprobado para cerrar.'
                     : `${pendingCount === 1 ? '1 factura sin enviar' : `${pendingCount} facturas sin enviar`} por ${formatCentsMx(pendingCents)}. Cuando tengas todas, envíalas.`}
             </p>
             {hasRejected ? (
-                <p className="text-sm text-destructive">
+                <p className="text-sm text-danger-ink">
                     Antes de enviar, vuelve a cargar o quita las facturas
                     rechazadas.
                 </p>
             ) : null}
             <InputError message={form.errors.expense_report} />
             <Button
-                variant="default"
+                size="lg"
+                className="self-start"
                 disabled={form.processing || hasRejected}
                 onClick={() =>
                     form.post(
@@ -263,7 +254,6 @@ function FinishReporting({
                     )
                 }
             >
-                <Send />
                 {form.processing ? 'Enviando…' : 'Terminé de comprobar'}
             </Button>
         </div>

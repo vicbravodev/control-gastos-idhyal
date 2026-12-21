@@ -68,7 +68,12 @@ export default function ExpenseReportSubmitCard({
 
     // Una sola zona: el PDF y el XML se reparten por su extensión.
     const takeFiles = (files: File[]) => {
-        const pdf = files.find((f) => /\.pdf$/i.test(f.name));
+        const pdf = files.find((f) =>
+            (isFactura || !brand.receipt_photos
+                ? /\.pdf$/i
+                : /\.(pdf|jpe?g|png)$/i
+            ).test(f.name),
+        );
         const xml = files.find((f) => /\.xml$/i.test(f.name));
         submitForm.setData((d) => ({
             ...d,
@@ -105,18 +110,26 @@ export default function ExpenseReportSubmitCard({
                     <div key={round} className="flex flex-col gap-1">
                         <FileDrop
                             id="submit-files"
-                            accept=".pdf,.xml,application/pdf,text/xml,application/xml"
+                            accept={
+                                isFactura || !brand.receipt_photos
+                                    ? '.pdf,.xml,application/pdf,text/xml,application/xml'
+                                    : '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png'
+                            }
                             multiple
                             required
                             title={
                                 isFactura
                                     ? 'Suelta el PDF y el XML de la factura'
-                                    : 'Suelta el PDF del recibo o la nota'
+                                    : brand.receipt_photos
+                                      ? 'Suelta el PDF o la foto del recibo o la nota'
+                                      : 'Suelta el PDF del recibo o la nota'
                             }
                             hint={
                                 isFactura
                                     ? 'Elige los dos archivos juntos. El XML es obligatorio en factura.'
-                                    : 'Para un recibo o una nota sin CFDI basta el PDF.'
+                                    : brand.receipt_photos
+                                      ? 'Para un recibo o una nota sin CFDI basta un PDF o una foto JPG o PNG.'
+                                      : 'Para un recibo o una nota sin CFDI basta el PDF.'
                             }
                             onFiles={takeFiles}
                         />

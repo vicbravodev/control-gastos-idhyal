@@ -23,6 +23,81 @@ import { formatCentsMx } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import type { BreadcrumbItem } from '@/types';
 
+type BudgetInfo = {
+    label: string;
+    limit_cents: number;
+    available_cents: number;
+};
+
+/** Presupuesto que cubriría la solicitud y cuánto queda después de ella. */
+function BudgetBar({
+    budget,
+    pending,
+    cents,
+}: {
+    budget: BudgetInfo | null | undefined;
+    pending: boolean;
+    cents: number;
+}) {
+    if (pending) {
+        return (
+            <p className="text-[13px] text-ink-3">
+                Elige el estado para ver su presupuesto.
+            </p>
+        );
+    }
+
+    if (!budget) {
+        return (
+            <p className="text-[13px] text-ink-3">
+                No hay presupuesto activo que cubra esta solicitud.
+            </p>
+        );
+    }
+
+    const after = budget.available_cents - cents;
+    const used = budget.limit_cents - after;
+    const pct = (n: number) =>
+        budget.limit_cents > 0
+            ? Math.min(100, Math.max(0, (n / budget.limit_cents) * 100))
+            : 100;
+
+    return (
+        <div className="flex flex-col gap-1.5">
+            <div className="flex items-baseline justify-between gap-2 text-[13px]">
+                <span className="text-ink-3">Presupuesto · {budget.label}</span>
+                <span
+                    className={cn(
+                        'font-medium tabular-nums',
+                        after < 0 && 'text-danger-ink',
+                    )}
+                >
+                    {after < 0
+                        ? `${formatCentsMx(-after)} de más`
+                        : `quedan ${formatCentsMx(after)}`}
+                </span>
+            </div>
+            <div className="flex h-2 overflow-hidden rounded-full bg-sunken">
+                <span
+                    className="bg-ink-3"
+                    style={{
+                        width: `${pct(budget.limit_cents - budget.available_cents)}%`,
+                    }}
+                />
+                <span
+                    className={after < 0 ? 'bg-danger-solid' : 'bg-brand'}
+                    style={{
+                        width: `${pct(used) - pct(budget.limit_cents - budget.available_cents)}%`,
+                    }}
+                />
+            </div>
+            <span className="text-[12px] text-ink-3 tabular-nums">
+                De {formatCentsMx(budget.limit_cents)} asignados
+            </span>
+        </div>
+    );
+}
+
 type ConceptOption = { id: number; name: string };
 type StateOption = { id: number; name: string };
 
@@ -36,13 +111,16 @@ export default function ExpenseRequestsCreate({
     availableStates = [],
     requiresStatePick = false,
     approvalChain = [],
+    budgets = null,
 }: {
+    budgets?: Record<string, BudgetInfo | null> | null;
     approvalChain?: ChainGroup[];
     expenseConcepts?: ConceptOption[];
     availableStates?: StateOption[];
     requiresStatePick?: boolean;
 }) {
     const [cents, setCents] = useState(0);
+    const [stateId, setStateId] = useState('');
     const [delivery, setDelivery] = useState('cash');
     const askState = requiresStatePick && availableStates.length > 0;
 
@@ -198,7 +276,11 @@ export default function ExpenseRequestsCreate({
                                             <Label htmlFor="state_id">
                                                 Estado al que se carga el gasto
                                             </Label>
-                                            <Select name="state_id" required>
+                                            <Select
+                                                name="state_id"
+                                                required
+                                                onValueChange={setStateId}
+                                            >
                                                 <SelectTrigger id="state_id">
                                                     <SelectValue placeholder="Elige el estado" />
                                                 </SelectTrigger>
@@ -287,6 +369,13 @@ export default function ExpenseRequestsCreate({
                                             className="text-[28px] leading-9 font-semibold"
                                         />
                                     </div>
+                                    {budgets ? (
+                                        <BudgetBar
+                                            budget={budgets[stateId]}
+                                            pending={askState && !stateId}
+                                            cents={cents}
+                                        />
+                                    ) : null}
                                     <ol className="flex flex-col gap-3 text-sm">
                                         {[
                                             [

@@ -38,6 +38,7 @@ use App\Models\VacationRequest;
 use App\Models\VacationRequestApproval;
 use App\Models\VacationRule;
 use App\Services\Budgets\BudgetAuditor;
+use App\Support\Brand;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -802,7 +803,7 @@ class DemoDataSeeder extends Seeder
             'cfdi_emisor_rfc' => 'STK230120D23',
             'cfdi_emisor_nombre' => 'SISTEMAS TECNOLOGICOS KAPPU',
             'cfdi_receptor_rfc' => 'IDH800514B86',
-            'cfdi_receptor_nombre' => 'IDHYAL',
+            'cfdi_receptor_nombre' => Brand::current()['name'],
             'cfdi_fecha' => now()->subDays(3),
             'cfdi_serie' => 'A',
             'cfdi_folio' => '26',
@@ -1982,7 +1983,7 @@ class DemoDataSeeder extends Seeder
                 'cfdi_emisor_nombre' => $cfdi['emisor_nombre'] ?? null,
                 'cfdi_emisor_regimen_fiscal' => $cfdi['emisor_regimen'] ?? null,
                 'cfdi_receptor_rfc' => 'IDH800514B86',
-                'cfdi_receptor_nombre' => 'IDHYAL',
+                'cfdi_receptor_nombre' => Brand::current()['name'],
                 'cfdi_fecha' => now()->subDays($submittedDaysAgo + 1),
                 'cfdi_forma_pago' => $cfdi['forma_pago'] ?? null,
                 'cfdi_metodo_pago' => $cfdi['metodo_pago'] ?? null,

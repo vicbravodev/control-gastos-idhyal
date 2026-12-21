@@ -23,7 +23,7 @@
 
         /* ── Header ── */
         .header {
-            background-color: #1a3a73;
+            background-color: {{ $brand['pdf']['primary'] }};
             color: #ffffff;
             padding: 20px 40px 0 40px;
             position: relative;
@@ -83,11 +83,11 @@
 
         .gold-stripe {
             height: 4px;
-            background-color: #c09940;
+            background-color: {{ $brand['pdf']['accent'] }};
         }
 
         .header-bottom {
-            background-color: #1a3a73;
+            background-color: {{ $brand['pdf']['primary'] }};
             padding: 10px 40px 15px 40px;
         }
 
@@ -109,10 +109,10 @@
         .section-title {
             font-size: 10pt;
             font-weight: bold;
-            color: #1a3a73;
+            color: {{ $brand['pdf']['primary'] }};
             margin: 24px 0 8px 0;
             padding-bottom: 6px;
-            border-bottom: 2px solid #c09940;
+            border-bottom: 2px solid {{ $brand['pdf']['accent'] }};
             text-transform: uppercase;
             letter-spacing: 0.5px;
         }
@@ -133,7 +133,7 @@
         .detail-grid .label {
             width: 38%;
             font-weight: bold;
-            color: #1a3a73;
+            color: {{ $brand['pdf']['primary'] }};
             font-size: 9pt;
             text-transform: uppercase;
             letter-spacing: 0.3px;
@@ -166,7 +166,7 @@
         }
 
         .data-table thead th {
-            background-color: #1a3a73;
+            background-color: {{ $brand['pdf']['primary'] }};
             color: #ffffff;
             padding: 8px 10px;
             text-align: left;
@@ -195,7 +195,7 @@
         }
 
         .data-table tbody tr:last-child td {
-            border-bottom: 2px solid #c09940;
+            border-bottom: 2px solid {{ $brand['pdf']['accent'] }};
         }
 
         /* ── Status badges ── */
@@ -226,14 +226,14 @@
 
         .badge-default {
             background-color: #f0f4fb;
-            color: #1a3a73;
+            color: {{ $brand['pdf']['primary'] }};
         }
 
         /* ── Amounts card ── */
         .amount-card {
             background-color: #f0f4fb;
             border: 1px solid #d0d8ea;
-            border-left: 4px solid #c09940;
+            border-left: 4px solid {{ $brand['pdf']['accent'] }};
             padding: 12px 16px;
             margin-top: 12px;
         }
@@ -249,7 +249,7 @@
         .amount-card .amount-value {
             font-size: 16pt;
             font-weight: bold;
-            color: #1a3a73;
+            color: {{ $brand['pdf']['primary'] }};
             margin: 2px 0 0 0;
         }
 
@@ -257,7 +257,7 @@
         .footer {
             margin-top: 30px;
             padding-top: 12px;
-            border-top: 2px solid #c09940;
+            border-top: 2px solid {{ $brand['pdf']['accent'] }};
         }
 
         .footer-inner {
@@ -286,7 +286,7 @@
 
         .footer .footer-brand {
             font-weight: bold;
-            color: #1a3a73;
+            color: {{ $brand['pdf']['primary'] }};
             font-size: 8pt;
         }
 
@@ -303,17 +303,17 @@
 </head>
 <body>
     @php
-        $__idhyalLogoPath = public_path('images/logo-idhyal.png');
-        $__idhyalLogoData = is_readable($__idhyalLogoPath) ? base64_encode((string) file_get_contents($__idhyalLogoPath)) : '';
+        $logoPath = public_path($brand['logo']);
+        $logoData = is_readable($logoPath) ? base64_encode((string) file_get_contents($logoPath)) : '';
     @endphp
     {{-- ── Header ── --}}
     <div class="header">
         <div class="header-inner">
             <div class="header-logo">
-                @if ($__idhyalLogoData !== '')
-                    <img src="data:image/png;base64,{{ $__idhyalLogoData }}" alt="IDHYAL" class="header-logo-img" />
+                @if ($logoData !== '')
+                    <img src="data:image/png;base64,{{ $logoData }}" alt="{{ $brand['logo_alt'] }}" class="header-logo-img" />
                 @else
-                    <p class="brand-name">IDHYAL</p>
+                    <p class="brand-name">{{ $brand['name'] }}</p>
                 @endif
                 <p class="brand-sub">Control de gastos</p>
             </div>
@@ -339,7 +339,7 @@
         <div class="footer">
             <div class="footer-inner">
                 <div class="footer-left">
-                    <p class="footer-brand">IDHYAL &mdash; Control de gastos</p>
+                    <p class="footer-brand">{{ $brand['name'] }} &mdash; Control de gastos</p>
                     <p>Documento generado automáticamente. No requiere firma.</p>
                 </div>
                 <div class="footer-right">

@@ -44,7 +44,7 @@
         </div>
         <div style="display: table-cell; width: 3%;"></div>
         <div style="display: table-cell; width: 31%; vertical-align: top;">
-            <div class="amount-card" style="border-left-color: #1a3a73;">
+            <div class="amount-card" style="border-left-color: {{ $brand['pdf']['primary'] }};">
                 <p class="amount-label">Monto comprobado</p>
                 <p class="amount-value" style="font-size: 13pt;">${{ number_format($settlement->reported_amount_cents / 100, 2) }}</p>
             </div>

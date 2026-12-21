@@ -46,7 +46,7 @@
         </div>
         <div style="display: table-cell; width: 4%;"></div>
         <div style="display: table-cell; width: 48%; vertical-align: top;">
-            <div class="amount-card" style="border-left-color: #1a3a73;">
+            <div class="amount-card" style="border-left-color: {{ $brand['pdf']['primary'] }};">
                 <p class="amount-label">Monto aprobado</p>
                 <p class="amount-value">{{ $expenseRequest->approved_amount_cents !== null ? '$' . number_format($expenseRequest->approved_amount_cents / 100, 2) : '—' }}</p>
             </div>

@@ -96,12 +96,12 @@
                 @endforeach
                 @if(count($cfdiSummaries) > 1)
                     <tr style="background-color: #f0f4fb;">
-                        <td colspan="3" style="font-weight: bold; color: #1a3a73;">TOTAL GENERAL</td>
+                        <td colspan="3" style="font-weight: bold; color: {{ $brand['pdf']['primary'] }};">TOTAL GENERAL</td>
                         <td style="text-align: right; font-weight: bold;">${{ number_format($sumSubtotal / 100, 2) }}</td>
                         <td style="text-align: right; font-weight: bold;">${{ number_format($sumTraslados / 100, 2) }}</td>
                         <td style="text-align: right; font-weight: bold;">${{ number_format($sumRetenciones / 100, 2) }}</td>
                         <td style="text-align: right; font-weight: bold;">${{ number_format($sumLocales / 100, 2) }}</td>
-                        <td style="text-align: right; font-weight: bold; color: #1a3a73;">${{ number_format($sumTotal / 100, 2) }}</td>
+                        <td style="text-align: right; font-weight: bold; color: {{ $brand['pdf']['primary'] }};">${{ number_format($sumTotal / 100, 2) }}</td>
                     </tr>
                 @endif
             </tbody>

@@ -34,14 +34,14 @@
         </div>
         <div style="display: table-cell; width: 3%;"></div>
         <div style="display: table-cell; width: 31%; vertical-align: top;">
-            <div class="amount-card" style="border-left-color: #1a3a73;">
+            <div class="amount-card" style="border-left-color: {{ $brand['pdf']['primary'] }};">
                 <p class="amount-label">Fecha fin</p>
                 <p class="amount-value" style="font-size: 12pt;">{{ optional($vacationRequest->ends_on)?->format('d/m/Y') ?? '—' }}</p>
             </div>
         </div>
         <div style="display: table-cell; width: 3%;"></div>
         <div style="display: table-cell; width: 31%; vertical-align: top;">
-            <div class="amount-card" style="border-left-color: #c09940;">
+            <div class="amount-card" style="border-left-color: {{ $brand['pdf']['accent'] }};">
                 <p class="amount-label">Días hábiles</p>
                 <p class="amount-value" style="font-size: 12pt;">{{ $vacationRequest->business_days_count !== null ? number_format($vacationRequest->business_days_count) : '—' }}</p>
             </div>

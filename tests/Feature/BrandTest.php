@@ -91,4 +91,16 @@ class BrandTest extends TestCase
             $this->assertStringContainsString($token, Str::after($css, "[data-brand='conasim'] {"));
         }
     }
+
+    public function test_pdf_layout_uses_the_brand(): void
+    {
+        config(['brand.key' => 'conasim']);
+
+        $html = view('pdf.layout', ['generatedAt' => now()])->render();
+
+        $this->assertStringContainsString('CONASIM', $html);
+        $this->assertStringContainsString('#0076B3', $html);
+        $this->assertStringContainsString('data:image/png;base64,'.base64_encode(File::get(public_path('images/logo-conasim.png'))), $html);
+        $this->assertStringNotContainsString('IDHYAL', $html);
+    }
 }

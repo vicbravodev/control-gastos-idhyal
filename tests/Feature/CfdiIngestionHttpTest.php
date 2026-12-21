@@ -389,4 +389,28 @@ class CfdiIngestionHttpTest extends TestCase
 
         $this->assertSame(1, ExpenseRequest::query()->where('user_id', $employee->id)->count());
     }
+
+    public function test_submit_rejects_xml_without_sat_stamp(): void
+    {
+        Storage::fake('local');
+        [$requester, , $expenseRequest] = $this->pendingReportSetup(50_000);
+
+        $unstamped = preg_replace(
+            '#<cfdi:Complemento>.*</cfdi:Complemento>#',
+            '',
+            $this->cfdiXmlForReportedCents(50_000),
+        );
+
+        $this->actingAs($requester)
+            ->post(route('expense-requests.expense-report.submit', $expenseRequest), [
+                'reported_amount_cents' => 50_000,
+                'document_type' => 'factura',
+                'pdf' => UploadedFile::fake()->create('c.pdf', 100, 'application/pdf'),
+                'xml' => UploadedFile::fake()->createWithContent('c.xml', $unstamped),
+            ])
+            ->assertRedirect()
+            ->assertSessionHasErrors('expense_report');
+
+        $this->assertNull($expenseRequest->fresh()->expenseReport);
+    }
 }

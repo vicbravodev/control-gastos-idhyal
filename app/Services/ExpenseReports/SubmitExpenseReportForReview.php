@@ -50,7 +50,8 @@ final class SubmitExpenseReportForReview
             throw new InvalidExpenseReportException(__('La solicitud no admite envío de comprobación en este momento.'));
         }
 
-        if (! $expenseRequest->payments()->exists()) {
+        // Un reembolso no tiene pago previo: la empresa paga al aprobar la comprobación.
+        if (! $expenseRequest->is_reimbursement && ! $expenseRequest->payments()->exists()) {
             throw new InvalidExpenseReportException(__('La solicitud no tiene pago registrado.'));
         }
 
@@ -157,6 +158,15 @@ final class SubmitExpenseReportForReview
             if ($expenseRequest->status !== ExpenseRequestStatus::ExpenseReportInReview) {
                 $expenseRequest->update([
                     'status' => ExpenseRequestStatus::ExpenseReportInReview,
+                ]);
+            }
+
+            // En un reembolso lo aprobado es lo comprobado; si no, el reenvío pediría ampliación.
+            if ($expenseRequest->is_reimbursement) {
+                $total = (int) $expenseRequest->expenseReports()->sum('reported_amount_cents');
+                $expenseRequest->update([
+                    'requested_amount_cents' => $total,
+                    'approved_amount_cents' => $total,
                 ]);
             }
 

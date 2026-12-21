@@ -284,4 +284,42 @@ class ExpenseRequestApprovalWorkflowTest extends TestCase
 
         $service->approve($step1, $requester);
     }
+
+    public function test_editing_the_policy_does_not_freeze_requests_in_progress(): void
+    {
+        $this->seedRoles();
+        $policy = $this->createExpensePolicyWithTwoAndSteps();
+
+        $requester = User::factory()->forRole('asesor')->create();
+        $expense = ExpenseRequest::factory()->create([
+            'user_id' => $requester->id,
+            'status' => ExpenseRequestStatus::Submitted,
+            'requested_amount_cents' => 50_000,
+            'approved_amount_cents' => null,
+        ]);
+        $service = app(ExpenseRequestApprovalService::class);
+        $service->startWorkflow($expense);
+
+        // El administrador cambia la política con la solicitud a medio camino.
+        $sec = Role::query()->where('slug', 'secretario_general')->firstOrFail();
+        $policy->steps()->where('step_order', 2)->update(['approver_id' => $sec->id]);
+        ApprovalPolicyStep::factory()->create([
+            'approval_policy_id' => $policy->id,
+            'step_order' => 3,
+            'approver_type' => 'role',
+            'approver_id' => $sec->id,
+            'step_mode' => ApprovalStepMode::Sequential,
+        ]);
+
+        $coordUser = User::factory()->forRole('coord_regional')->create();
+        $contaUser = User::factory()->forRole('contabilidad')->create();
+        $step1 = $expense->approvals()->where('step_order', 1)->firstOrFail();
+        $step2 = $expense->approvals()->where('step_order', 2)->firstOrFail();
+
+        $this->assertTrue($service->isPendingStepActive($step1));
+        $service->approve($step1, $coordUser);
+        $service->approve($step2->fresh(), $contaUser);
+
+        $this->assertSame(ExpenseRequestStatus::PendingPayment, $expense->fresh()->status);
+    }
 }

@@ -7,6 +7,7 @@ import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { CurrencyInput } from '@/components/ui/currency-input';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -200,17 +201,12 @@ export default function BudgetsCreate({
                                     <Label htmlFor="period_starts_on">
                                         Inicio del periodo
                                     </Label>
-                                    <Input
+                                    <DatePicker
                                         id="period_starts_on"
-                                        type="date"
                                         value={data.period_starts_on}
-                                        onChange={(e) =>
-                                            setData(
-                                                'period_starts_on',
-                                                e.target.value,
-                                            )
+                                        onChange={(v) =>
+                                            setData('period_starts_on', v)
                                         }
-                                        required
                                     />
                                     <InputError
                                         message={errors.period_starts_on}
@@ -220,17 +216,12 @@ export default function BudgetsCreate({
                                     <Label htmlFor="period_ends_on">
                                         Fin del periodo
                                     </Label>
-                                    <Input
+                                    <DatePicker
                                         id="period_ends_on"
-                                        type="date"
                                         value={data.period_ends_on}
-                                        onChange={(e) =>
-                                            setData(
-                                                'period_ends_on',
-                                                e.target.value,
-                                            )
+                                        onChange={(v) =>
+                                            setData('period_ends_on', v)
                                         }
-                                        required
                                     />
                                     <InputError
                                         message={errors.period_ends_on}

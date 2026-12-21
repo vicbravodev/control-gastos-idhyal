@@ -5,11 +5,8 @@ import RoleController from '@/actions/App/Http/Controllers/Admin/RoleController'
 import ConfirmationDialog from '@/components/confirmation-dialog';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
-import {
-    PermissionMatrix
-    
-} from '@/components/permission-matrix';
-import type {PermissionGroup} from '@/components/permission-matrix';
+import { PermissionMatrix } from '@/components/permission-matrix';
+import type { PermissionGroup } from '@/components/permission-matrix';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -61,8 +58,8 @@ export default function AdminRolesEdit({
 
     function handleConfirmDelete() {
         if (!can.delete) {
-return;
-}
+            return;
+        }
 
         setDeleting(true);
         router.delete(RoleController.destroy.url(role.id), {
@@ -88,9 +85,7 @@ return;
                         </CardHeader>
                         <CardContent className="grid gap-5 sm:grid-cols-2">
                             <div className="grid gap-2">
-                                <Label htmlFor="slug">
-                                    Slug (no editable)
-                                </Label>
+                                <Label htmlFor="slug">Slug (no editable)</Label>
                                 <Input
                                     id="slug"
                                     value={role.slug}
@@ -111,9 +106,7 @@ return;
                                 <InputError message={errors.name} />
                             </div>
                             <div className="grid gap-2 sm:col-span-2">
-                                <Label htmlFor="description">
-                                    Descripción
-                                </Label>
+                                <Label htmlFor="description">Descripción</Label>
                                 <Textarea
                                     id="description"
                                     value={data.description}
@@ -168,8 +161,8 @@ return;
                 open={showDeleteDialog}
                 onOpenChange={(open) => {
                     if (!open) {
-setShowDeleteDialog(false);
-}
+                        setShowDeleteDialog(false);
+                    }
                 }}
                 title="Eliminar rol"
                 description="¿Eliminar este rol? Solo si no tiene usuarios ni políticas referenciándolo."

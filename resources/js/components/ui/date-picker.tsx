@@ -32,6 +32,11 @@ type DatePickerProps = {
      * today. Useful for vacation start/end dates.
      */
     disablePast?: boolean;
+    /** Muestra "Quitar fecha" para dejarla vacía (fechas opcionales y filtros). */
+    clearable?: boolean;
+    /** Fechas fuera de este rango quedan deshabilitadas (yyyy-MM-dd). */
+    min?: string;
+    max?: string;
 };
 
 function startOfDay(d: Date): Date {
@@ -49,6 +54,9 @@ export function DatePicker({
     endMonth,
     disableFuture = false,
     disablePast = false,
+    clearable = false,
+    min,
+    max,
 }: DatePickerProps) {
     const selected = useMemo(() => {
         if (!value) return undefined;
@@ -85,6 +93,14 @@ export function DatePicker({
             if (disablePast) {
                 matchers.push((date) => startOfDay(date) < today);
             }
+            if (min) {
+                const m = parse(min, 'yyyy-MM-dd', new Date());
+                matchers.push((date) => startOfDay(date) < m);
+            }
+            if (max) {
+                const m = parse(max, 'yyyy-MM-dd', new Date());
+                matchers.push((date) => startOfDay(date) > m);
+            }
 
             return {
                 resolvedStartMonth: resStart,
@@ -94,7 +110,7 @@ export function DatePicker({
                         ? undefined
                         : (date: Date) => matchers.some((m) => m(date)),
             };
-        }, [startMonth, endMonth, disableFuture, disablePast]);
+        }, [startMonth, endMonth, disableFuture, disablePast, min, max]);
 
     return (
         <Popover>
@@ -129,6 +145,19 @@ export function DatePicker({
                     disabled={disabledMatcher}
                     autoFocus
                 />
+                {clearable && value ? (
+                    <div className="border-t border-line p-2">
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="w-full"
+                            onClick={() => onChange('')}
+                        >
+                            Quitar fecha
+                        </Button>
+                    </div>
+                ) : null}
             </PopoverContent>
         </Popover>
     );

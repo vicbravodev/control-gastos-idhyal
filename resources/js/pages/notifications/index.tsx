@@ -73,7 +73,7 @@ export default function NotificationsIndex({
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Notificaciones" />
-            <div className="flex flex-col gap-4 p-4 animate-fade-in">
+            <div className="flex animate-fade-in flex-col gap-4 p-4">
                 {flash?.status && (
                     <Alert>
                         <AlertDescription>{flash.status}</AlertDescription>
@@ -93,7 +93,8 @@ export default function NotificationsIndex({
                                 type="submit"
                                 variant="outline"
                                 disabled={
-                                    processing || notifications.data.length === 0
+                                    processing ||
+                                    notifications.data.length === 0
                                 }
                             >
                                 {processing
@@ -128,7 +129,8 @@ export default function NotificationsIndex({
                                                         <span className="font-medium">
                                                             {row.title}
                                                         </span>
-                                                        {row.read_at === null ? (
+                                                        {row.read_at ===
+                                                        null ? (
                                                             <Badge variant="secondary">
                                                                 Sin leer
                                                             </Badge>
@@ -152,7 +154,10 @@ export default function NotificationsIndex({
                                                 <div className="flex shrink-0 flex-col gap-2 sm:items-end">
                                                     {row.expense_request_id !==
                                                     null ? (
-                                                        <Button asChild size="sm">
+                                                        <Button
+                                                            asChild
+                                                            size="sm"
+                                                        >
                                                             <Link
                                                                 href={ExpenseRequestController.show.url(
                                                                     row.expense_request_id,
@@ -164,7 +169,10 @@ export default function NotificationsIndex({
                                                     ) : null}
                                                     {row.vacation_request_id !==
                                                     null ? (
-                                                        <Button asChild size="sm">
+                                                        <Button
+                                                            asChild
+                                                            size="sm"
+                                                        >
                                                             <Link
                                                                 href={VacationRequestController.show.url(
                                                                     row.vacation_request_id,
@@ -182,8 +190,7 @@ export default function NotificationsIndex({
                                                                 },
                                                             )}
                                                             options={{
-                                                                preserveScroll:
-                                                                    true,
+                                                                preserveScroll: true,
                                                             }}
                                                         >
                                                             {({

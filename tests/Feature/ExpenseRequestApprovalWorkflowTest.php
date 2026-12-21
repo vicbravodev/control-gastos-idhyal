@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\ApprovalInstanceStatus;
 use App\Enums\ApprovalPolicyDocumentType;
 use App\Enums\ApprovalStepMode;
 use App\Enums\DocumentEventType;
@@ -363,5 +364,32 @@ class ExpenseRequestApprovalWorkflowTest extends TestCase
         $this->assertFalse(ApprovalTerritory::covers(
             User::factory()->create(['region_id' => $north->id, 'state_id' => $northB->id]), $step1,
         ));
+    }
+
+    public function test_fallback_approver_can_act_on_any_step_but_not_their_own_request(): void
+    {
+        $this->seedRoles();
+        $this->createExpensePolicyWithTwoAndSteps();
+        $requester = User::factory()->forRole('asesor')->create();
+        $expense = ExpenseRequest::factory()->create([
+            'user_id' => $requester->id,
+            'status' => ExpenseRequestStatus::Submitted,
+            'requested_amount_cents' => 10_000,
+        ]);
+        app(ExpenseRequestApprovalService::class)->startWorkflow($expense);
+        $step1 = $expense->approvals()->where('step_order', 1)->firstOrFail();
+
+        $secretary = User::factory()->forRole('secretario_general')->create();
+        $this->assertTrue($secretary->can('approve', $step1));
+        app(ExpenseRequestApprovalService::class)->approve($step1, $secretary);
+        $this->assertSame(ApprovalInstanceStatus::Approved, $step1->fresh()->status);
+
+        $own = ExpenseRequest::factory()->create([
+            'user_id' => $secretary->id,
+            'status' => ExpenseRequestStatus::Submitted,
+            'requested_amount_cents' => 10_000,
+        ]);
+        app(ExpenseRequestApprovalService::class)->startWorkflow($own);
+        $this->assertFalse($secretary->can('approve', $own->approvals()->where('step_order', 1)->firstOrFail()));
     }
 }

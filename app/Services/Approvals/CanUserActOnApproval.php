@@ -23,6 +23,11 @@ class CanUserActOnApproval
             return false;
         }
 
+        // Respaldo (secretario general): puede actuar en cualquier paso, p. ej. si el aprobador no responde.
+        if ($user->hasPermission('approval.fallback')) {
+            return true;
+        }
+
         return match ($approval->approver_type) {
             ApprovalApproverType::Role => $user->role_id !== null
                 && (int) $user->role_id === (int) $approval->approver_id

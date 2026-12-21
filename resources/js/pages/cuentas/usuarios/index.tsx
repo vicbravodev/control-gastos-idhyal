@@ -1,21 +1,47 @@
 import { router } from '@inertiajs/react';
-import { Plus, Send } from 'lucide-react';
-import { useState } from 'react';
+import {
+    MailCheck,
+    MoreHorizontal,
+    Pencil,
+    Plus,
+    Search,
+    Send,
+    UserX,
+    Users,
+    X,
+} from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 
-import Heading from '@/components/heading';
-import { Badge } from '@/components/ui/badge';
+import ConfirmationDialog from '@/components/confirmation-dialog';
+import { PaginationNav } from '@/components/pagination-nav';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Input } from '@/components/ui/input';
 import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from '@/components/ui/table';
+    Dialog,
+    DialogClose,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+import { useInitials } from '@/hooks/use-initials';
 import CuentasLayout from '@/layouts/cuentas-layout';
+import { formatDate } from '@/lib/dates';
+import { cn } from '@/lib/utils';
 
 export type Usuario = {
     id: number;
@@ -25,6 +51,7 @@ export type Usuario = {
     activo: boolean;
     tiene_contrasena: boolean;
     invitado: boolean;
+    invitado_el?: string | null;
     sistemas: string[];
     sistemas_nombres: string[];
 };
@@ -32,18 +59,69 @@ export type Usuario = {
 type Page = {
     data: Usuario[];
     links: { url: string | null; label: string; active: boolean }[];
+    current_page: number;
+    last_page: number;
+    total: number;
 };
 
-const ESTADOS = [
-    ['', 'Todos'],
-    ['sin_invitar', 'Sin invitar'],
-    ['invitado', 'Invitado, sin contraseña'],
-    ['activo', 'Activo'],
-    ['baja', 'Dado de baja'],
+type Sistema = { id: string; nombre: string };
+type Estado = '' | 'sin_invitar' | 'invitado' | 'activo' | 'baja';
+
+const ESTADOS: [Estado, string, keyof Conteos][] = [
+    ['', 'Todos', 'todos'],
+    ['sin_invitar', 'Sin invitación', 'sin_invitar'],
+    ['invitado', 'Invitados', 'invitado'],
+    ['activo', 'Activos', 'activo'],
+    ['baja', 'De baja', 'baja'],
 ];
 
-const selectClass =
-    'h-9 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs';
+type Conteos = {
+    todos: number;
+    sin_invitar: number;
+    invitado: number;
+    activo: number;
+    baja: number;
+};
+
+const ALL = '__all';
+const DAY = 24 * 60 * 60 * 1000;
+
+/** El enlace de la invitación vence a las 24 horas. */
+const vencida = (u: Usuario) =>
+    !!u.invitado_el && Date.now() - new Date(u.invitado_el).getTime() > DAY;
+
+const invitable = (u: Usuario) =>
+    u.activo && !u.tiene_contrasena && u.sistemas.length > 0;
+
+function Sello({ u }: { u: Usuario }) {
+    const [texto, clase] = !u.activo
+        ? ['Dado de baja', 'bg-neutral-soft text-neutral-ink']
+        : u.tiene_contrasena
+          ? ['Activo', 'bg-done-soft text-done-ink']
+          : u.sistemas.length === 0
+            ? ['Sin sistema', 'bg-neutral-soft text-neutral-ink']
+            : !u.invitado
+              ? ['Sin invitación', 'bg-pending-soft text-pending-ink']
+              : vencida(u)
+                ? ['Invitación vencida', 'bg-danger-soft text-danger-ink']
+                : ['Invitado', 'bg-review-soft text-review-ink'];
+
+    return (
+        <span
+            className={cn(
+                'inline-flex h-[22px] items-center gap-1.5 rounded-xs px-2 text-xs leading-none font-medium whitespace-nowrap before:size-1.5 before:shrink-0 before:rounded-full before:bg-current',
+                clase,
+            )}
+        >
+            {texto}
+        </span>
+    );
+}
+
+type Pendiente =
+    | { tipo: 'baja'; u: Usuario }
+    | { tipo: 'invitar'; u: Usuario }
+    | { tipo: 'seleccion' };
 
 export default function UsuariosIndex({
     usuarios,
@@ -52,231 +130,608 @@ export default function UsuariosIndex({
     sistema,
     sistemas,
     sin_invitar,
+    sin_sistema = 0,
+    por_sistema = [],
+    conteos,
 }: {
     usuarios: Page;
     q: string;
-    estado: string;
+    estado: Estado;
     sistema: string;
-    sistemas: { id: string; nombre: string }[];
+    sistemas: Sistema[];
     sin_invitar: number;
+    sin_sistema?: number;
+    por_sistema?: (Sistema & { sin_invitar: number })[];
+    conteos?: Conteos;
 }) {
+    const initials = useInitials();
     const [seleccion, setSeleccion] = useState<number[]>([]);
+    const [pendiente, setPendiente] = useState<Pendiente | null>(null);
+    const [lote, setLote] = useState<string | null>(null);
+    const [procesando, setProcesando] = useState(false);
 
-    const post = (u: Usuario, accion: string) =>
-        router.post(
-            `/usuarios/${u.id}/${accion}`,
-            {},
-            { preserveScroll: true },
+    const apply = (next: { q?: string; estado?: string; sistema?: string }) => {
+        const params = { q, estado, sistema, ...next };
+        router.get(
+            '/usuarios',
+            Object.fromEntries(Object.entries(params).filter(([, v]) => v)),
+            { preserveState: true, preserveScroll: true, replace: true },
         );
+    };
 
+    const [busqueda, setBusqueda] = useState(q);
+    const first = useRef(true);
+    useEffect(() => {
+        if (first.current) {
+            first.current = false;
+
+            return;
+        }
+
+        const t = setTimeout(() => apply({ q: busqueda }), 300);
+
+        return () => clearTimeout(t);
+    }, [busqueda]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    const opts = {
+        preserveScroll: true,
+        onStart: () => setProcesando(true),
+        onFinish: () => {
+            setProcesando(false);
+            setPendiente(null);
+            setLote(null);
+        },
+    };
+    const post = (u: Usuario, accion: string) =>
+        router.post(`/usuarios/${u.id}/${accion}`, {}, opts);
     const invitar = (datos: {
         todos?: boolean;
         sistema?: string;
         ids?: number[];
     }) =>
         router.post('/usuarios/invitaciones', datos, {
-            preserveScroll: true,
+            ...opts,
             onSuccess: () => setSeleccion([]),
         });
 
-    const nombreSistema = sistemas.find((s) => s.id === sistema)?.nombre;
+    const seleccionables = usuarios.data.filter(invitable);
+    const todosMarcados =
+        seleccionables.length > 0 &&
+        seleccionables.every((u) => seleccion.includes(u.id));
+    const marcar = (id: number, on: boolean) =>
+        setSeleccion((s) => (on ? [...s, id] : s.filter((x) => x !== id)));
+
+    const loteSistema = por_sistema.find((s) => s.id === lote);
+    const loteTotal =
+        lote === ALL ? sin_invitar : (loteSistema?.sin_invitar ?? 0);
+    const opcionesLote = por_sistema.filter((s) => s.sin_invitar > 0);
 
     return (
-        <CuentasLayout title="Usuarios">
-            <div className="flex flex-wrap items-end justify-between gap-4">
-                <Heading
-                    title="Usuarios"
-                    description="Quién existe y a qué sistema entra. El rol y la región se asignan en cada sistema."
-                />
+        <CuentasLayout
+            title="Usuarios"
+            overline="Administración · Personas"
+            description="Quién existe y a qué sistema entra. El rol, la región y los sindicatos se asignan en la ficha de cada persona."
+            actions={
                 <Button asChild>
                     <a href="/usuarios/nuevo">
                         <Plus /> Nueva persona
                     </a>
                 </Button>
-            </div>
-
-            <form method="get" className="flex flex-wrap items-center gap-2">
-                <Input
-                    name="q"
-                    defaultValue={q}
-                    placeholder="Buscar por nombre o correo"
-                    className="max-w-sm"
-                />
-                <select
-                    name="estado"
-                    defaultValue={estado}
-                    aria-label="Estado"
-                    className={selectClass}
-                    onChange={(e) => e.currentTarget.form?.requestSubmit()}
-                >
-                    {ESTADOS.map(([valor, texto]) => (
-                        <option key={valor} value={valor}>
-                            {texto}
-                        </option>
-                    ))}
-                </select>
-                <select
-                    name="sistema"
-                    defaultValue={sistema}
-                    aria-label="Sistema"
-                    className={selectClass}
-                    onChange={(e) => e.currentTarget.form?.requestSubmit()}
-                >
-                    <option value="">Todos los sistemas</option>
-                    {sistemas.map((s) => (
-                        <option key={s.id} value={s.id}>
-                            {s.nombre}
-                        </option>
-                    ))}
-                </select>
-            </form>
-
-            <div className="flex flex-wrap items-center gap-2">
-                <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={sin_invitar === 0}
-                    onClick={() =>
-                        confirm(
-                            `¿Mandar la invitación a ${sin_invitar} ${sin_invitar === 1 ? 'persona' : 'personas'} que aún no la reciben${nombreSistema ? ` en ${nombreSistema}` : ''}? El enlace vence en 24 horas.`,
-                        ) && invitar({ todos: true, sistema })
-                    }
-                >
-                    <Send /> Invitar a los sin invitar ({sin_invitar})
-                </Button>
-                {seleccion.length > 0 && (
-                    <Button
-                        size="sm"
-                        onClick={() =>
-                            confirm(
-                                `¿Mandar (o reenviar) la invitación a ${seleccion.length} ${seleccion.length === 1 ? 'persona' : 'personas'}?`,
-                            ) && invitar({ ids: seleccion })
-                        }
-                    >
-                        <Send /> Invitar seleccionados ({seleccion.length})
-                    </Button>
-                )}
-            </div>
-
-            <Table>
-                <TableHeader>
-                    <TableRow>
-                        <TableHead className="w-8" />
-                        <TableHead>Persona</TableHead>
-                        <TableHead>Sistemas</TableHead>
-                        <TableHead>Estado</TableHead>
-                        <TableHead className="text-right">Acciones</TableHead>
-                    </TableRow>
-                </TableHeader>
-                <TableBody>
-                    {usuarios.data.map((u) => (
-                        <TableRow
-                            key={u.id}
-                            className={u.activo ? '' : 'opacity-60'}
+            }
+        >
+            {sin_invitar > 0 && !sistema ? (
+                <section className="flex flex-col gap-4 rounded-md border border-line bg-sheet p-5 sm:flex-row sm:items-center">
+                    <span className="grid size-10 shrink-0 place-items-center rounded-full bg-pending-soft text-pending-ink">
+                        <MailCheck className="size-5" aria-hidden />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                        <h2 className="t-h4">
+                            {sin_invitar}{' '}
+                            {sin_invitar === 1
+                                ? 'persona aún no recibe'
+                                : 'personas aún no reciben'}{' '}
+                            su invitación
+                        </h2>
+                        <p className="text-sm text-ink-3">
+                            Ya tienen cuenta, pero no pueden entrar hasta que
+                            creen su contraseña.{' '}
+                            {por_sistema
+                                .filter((s) => s.sin_invitar > 0)
+                                .map((s) => `${s.nombre}: ${s.sin_invitar}`)
+                                .join(' · ')}
+                        </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                        <Button
+                            variant="outline"
+                            onClick={() =>
+                                apply({ estado: 'sin_invitar', q: '' })
+                            }
                         >
-                            <TableCell>
-                                {u.activo &&
-                                    !u.tiene_contrasena &&
-                                    u.sistemas.length > 0 && (
-                                        <Checkbox
-                                            aria-label={`Seleccionar a ${u.nombre}`}
-                                            checked={seleccion.includes(u.id)}
-                                            onCheckedChange={(v) =>
-                                                setSeleccion((s) =>
-                                                    v
-                                                        ? [...s, u.id]
-                                                        : s.filter(
-                                                              (id) =>
-                                                                  id !== u.id,
-                                                          ),
-                                                )
-                                            }
-                                        />
-                                    )}
-                            </TableCell>
-                            <TableCell>
-                                <div className="font-medium">
-                                    {u.nombre}{' '}
-                                    {u.is_admin && (
-                                        <Badge variant="secondary">Admin</Badge>
-                                    )}
-                                </div>
-                                <div className="text-sm text-muted-foreground">
-                                    {u.correo}
-                                </div>
-                            </TableCell>
-                            <TableCell className="text-sm">
-                                {u.sistemas_nombres.join(', ') || '—'}
-                            </TableCell>
-                            <TableCell className="text-sm">
-                                {!u.activo
-                                    ? 'Dado de baja'
-                                    : u.tiene_contrasena
-                                      ? 'Activo'
-                                      : u.invitado
-                                        ? 'Invitado, sin contraseña'
-                                        : 'Sin invitar'}
-                            </TableCell>
-                            <TableCell className="space-x-2 text-right whitespace-nowrap">
-                                <Button variant="outline" size="sm" asChild>
-                                    <a href={`/usuarios/${u.id}`}>Editar</a>
-                                </Button>
-                                {u.activo &&
-                                    !u.tiene_contrasena &&
-                                    u.sistemas.length > 0 && (
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                            onClick={() =>
-                                                post(u, 'invitacion')
-                                            }
-                                        >
-                                            {u.invitado
-                                                ? 'Reenviar invitación'
-                                                : 'Invitar'}
-                                        </Button>
-                                    )}
-                                {u.activo ? (
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={() =>
-                                            confirm(
-                                                `¿Dar de baja a ${u.nombre}? Sale de todos los sistemas; su historial se queda.`,
-                                            ) && post(u, 'baja')
-                                        }
-                                    >
-                                        Dar de baja
-                                    </Button>
-                                ) : (
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={() => post(u, 'alta')}
-                                    >
-                                        Reactivar
-                                    </Button>
-                                )}
-                            </TableCell>
-                        </TableRow>
-                    ))}
-                </TableBody>
-            </Table>
+                            Ver quiénes
+                        </Button>
+                        <Button onClick={() => setLote(ALL)}>
+                            <Send /> Enviar invitaciones
+                        </Button>
+                    </div>
+                </section>
+            ) : null}
 
-            {usuarios.links.length > 3 && (
-                <nav className="flex flex-wrap gap-1 text-sm">
-                    {usuarios.links.map((l, i) =>
-                        l.url ? (
-                            <a
-                                key={i}
-                                href={l.url}
-                                className={`rounded px-3 py-1 ${l.active ? 'bg-muted font-medium' : 'hover:bg-muted'}`}
-                                dangerouslySetInnerHTML={{ __html: l.label }}
+            <section className="overflow-hidden rounded-md border border-line bg-sheet">
+                <div className="flex flex-col gap-3 border-b border-line px-5 py-4">
+                    <div
+                        className="flex flex-wrap gap-2"
+                        role="group"
+                        aria-label="Estado"
+                    >
+                        {ESTADOS.map(([valor, texto, clave]) => (
+                            <button
+                                key={valor}
+                                type="button"
+                                aria-pressed={estado === valor}
+                                onClick={() => apply({ estado: valor })}
+                                className="group inline-flex h-8 items-center gap-1.5 rounded-sm border border-line-strong bg-sheet px-2.5 text-sm aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-sheet"
+                            >
+                                {texto}
+                                {conteos ? (
+                                    <span className="text-ink-3 tabular-nums group-aria-pressed:text-sheet/70">
+                                        {conteos[clave]}
+                                    </span>
+                                ) : null}
+                            </button>
+                        ))}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Select
+                            value={sistema || ALL}
+                            onValueChange={(v) =>
+                                apply({ sistema: v === ALL ? '' : v })
+                            }
+                        >
+                            <SelectTrigger
+                                className="w-56"
+                                aria-label="Sistema"
+                            >
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value={ALL}>
+                                    Todos los sistemas
+                                </SelectItem>
+                                {sistemas.map((s) => (
+                                    <SelectItem key={s.id} value={s.id}>
+                                        {s.nombre}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                        <label className="flex h-9 w-full items-center gap-2 rounded-sm border border-line-strong bg-sheet px-2.5 sm:w-72">
+                            <Search className="size-4 text-ink-3" aria-hidden />
+                            <input
+                                value={busqueda}
+                                onChange={(e) => setBusqueda(e.target.value)}
+                                placeholder="Nombre o correo"
+                                aria-label="Buscar por nombre o correo"
+                                autoComplete="off"
+                                spellCheck={false}
+                                className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-ink-3"
                             />
-                        ) : null,
-                    )}
-                </nav>
-            )}
+                        </label>
+                        {sistema &&
+                        estado === 'sin_invitar' &&
+                        sin_invitar > 0 ? (
+                            <Button
+                                variant="outline"
+                                className="ms-auto"
+                                onClick={() => setLote(sistema)}
+                            >
+                                <Send /> Invitar a los {sin_invitar} de{' '}
+                                {sistemas.find((s) => s.id === sistema)?.nombre}
+                            </Button>
+                        ) : null}
+                    </div>
+                </div>
+
+                {seleccion.length > 0 ? (
+                    <div className="flex flex-wrap items-center gap-3 border-b border-line bg-brand-soft px-5 py-2.5 text-sm text-brand-text">
+                        <b className="font-semibold tabular-nums">
+                            {seleccion.length}{' '}
+                            {seleccion.length === 1
+                                ? 'seleccionada'
+                                : 'seleccionadas'}
+                        </b>
+                        <Button
+                            size="sm"
+                            onClick={() => setPendiente({ tipo: 'seleccion' })}
+                        >
+                            <Send /> Enviar invitación
+                        </Button>
+                        <Button
+                            size="sm"
+                            variant="ghost"
+                            className="ms-auto"
+                            onClick={() => setSeleccion([])}
+                        >
+                            <X /> Quitar selección
+                        </Button>
+                    </div>
+                ) : null}
+
+                {usuarios.data.length === 0 ? (
+                    <div className="flex flex-col items-center px-6 py-16 text-center">
+                        <span className="mb-3 grid size-12 place-items-center rounded-full bg-sunken text-ink-3">
+                            <Users className="size-6" aria-hidden />
+                        </span>
+                        <h3 className="t-h3">Sin resultados</h3>
+                        <p className="text-ink-3">
+                            No hay personas con estos filtros.
+                        </p>
+                    </div>
+                ) : (
+                    <div className="overflow-x-auto">
+                        <table className="w-full min-w-[760px] text-sm">
+                            <thead className="bg-sunken text-left">
+                                <tr className="t-overline">
+                                    <th className="w-10 py-2.5 ps-5">
+                                        {seleccionables.length > 0 ? (
+                                            <Checkbox
+                                                aria-label="Seleccionar a todos los que se pueden invitar"
+                                                checked={todosMarcados}
+                                                onCheckedChange={(on) =>
+                                                    setSeleccion(
+                                                        on
+                                                            ? seleccionables.map(
+                                                                  (u) => u.id,
+                                                              )
+                                                            : [],
+                                                    )
+                                                }
+                                            />
+                                        ) : null}
+                                    </th>
+                                    <th className="px-3 py-2.5 font-medium">
+                                        Persona
+                                    </th>
+                                    <th className="px-3 py-2.5 font-medium">
+                                        Sistemas
+                                    </th>
+                                    <th className="px-3 py-2.5 font-medium">
+                                        Estado
+                                    </th>
+                                    <th className="px-5 py-2.5 text-right font-medium">
+                                        Acciones
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-line">
+                                {usuarios.data.map((u) => (
+                                    <tr
+                                        key={u.id}
+                                        className={cn(
+                                            'hover:bg-paper',
+                                            seleccion.includes(u.id) &&
+                                                'bg-brand-soft/40',
+                                        )}
+                                    >
+                                        <td className="py-3 ps-5">
+                                            {invitable(u) ? (
+                                                <Checkbox
+                                                    aria-label={`Seleccionar a ${u.nombre}`}
+                                                    checked={seleccion.includes(
+                                                        u.id,
+                                                    )}
+                                                    onCheckedChange={(on) =>
+                                                        marcar(
+                                                            u.id,
+                                                            on === true,
+                                                        )
+                                                    }
+                                                />
+                                            ) : null}
+                                        </td>
+                                        <td className="px-3 py-3">
+                                            <a
+                                                href={`/usuarios/${u.id}`}
+                                                className="flex items-center gap-3"
+                                            >
+                                                <span
+                                                    className={cn(
+                                                        'grid size-8 shrink-0 place-items-center rounded-full text-xs font-semibold',
+                                                        u.activo
+                                                            ? 'bg-brand-soft text-brand-text'
+                                                            : 'bg-sunken text-ink-3',
+                                                    )}
+                                                >
+                                                    {initials(u.nombre)}
+                                                </span>
+                                                <span className="min-w-0">
+                                                    <span
+                                                        className={cn(
+                                                            'flex items-center gap-2 font-medium',
+                                                            !u.activo &&
+                                                                'text-ink-3',
+                                                        )}
+                                                    >
+                                                        {u.nombre}
+                                                        {u.is_admin ? (
+                                                            <span className="rounded-xs bg-brand-soft px-1.5 py-0.5 text-[11px] font-medium text-brand-text">
+                                                                Admin
+                                                            </span>
+                                                        ) : null}
+                                                    </span>
+                                                    <span className="block text-[13px] text-ink-3">
+                                                        {u.correo}
+                                                    </span>
+                                                </span>
+                                            </a>
+                                        </td>
+                                        <td className="px-3 py-3">
+                                            {u.sistemas_nombres.length ? (
+                                                <span className="flex flex-wrap gap-1">
+                                                    {u.sistemas_nombres.map(
+                                                        (n) => (
+                                                            <span
+                                                                key={n}
+                                                                className="rounded-xs border border-line px-1.5 py-0.5 text-[12px] text-ink-2"
+                                                            >
+                                                                {n}
+                                                            </span>
+                                                        ),
+                                                    )}
+                                                </span>
+                                            ) : (
+                                                <span className="text-ink-3">
+                                                    —
+                                                </span>
+                                            )}
+                                        </td>
+                                        <td className="px-3 py-3">
+                                            <Sello u={u} />
+                                            {u.invitado_el &&
+                                            !u.tiene_contrasena &&
+                                            u.activo ? (
+                                                <span className="mt-0.5 block text-[12px] text-ink-3">
+                                                    Enviada el{' '}
+                                                    {formatDate(u.invitado_el)}
+                                                </span>
+                                            ) : null}
+                                        </td>
+                                        <td className="px-5 py-3">
+                                            <div className="flex justify-end gap-2">
+                                                {invitable(u) ? (
+                                                    <Button
+                                                        variant="outline"
+                                                        size="sm"
+                                                        onClick={() =>
+                                                            setPendiente({
+                                                                tipo: 'invitar',
+                                                                u,
+                                                            })
+                                                        }
+                                                    >
+                                                        <Send />
+                                                        {u.invitado
+                                                            ? 'Reenviar'
+                                                            : 'Invitar'}
+                                                    </Button>
+                                                ) : null}
+                                                <Button
+                                                    variant="outline"
+                                                    size="icon"
+                                                    className="size-8"
+                                                    asChild
+                                                >
+                                                    <a
+                                                        href={`/usuarios/${u.id}`}
+                                                        aria-label={`Editar a ${u.nombre}`}
+                                                    >
+                                                        <Pencil />
+                                                    </a>
+                                                </Button>
+                                                <DropdownMenu>
+                                                    <DropdownMenuTrigger
+                                                        asChild
+                                                    >
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="icon"
+                                                            className="size-8"
+                                                            aria-label={`Más acciones para ${u.nombre}`}
+                                                        >
+                                                            <MoreHorizontal />
+                                                        </Button>
+                                                    </DropdownMenuTrigger>
+                                                    <DropdownMenuContent align="end">
+                                                        <DropdownMenuItem
+                                                            asChild
+                                                        >
+                                                            <a
+                                                                href={`/usuarios/${u.id}`}
+                                                            >
+                                                                <Pencil />
+                                                                Editar ficha
+                                                            </a>
+                                                        </DropdownMenuItem>
+                                                        <DropdownMenuSeparator />
+                                                        {u.activo ? (
+                                                            <DropdownMenuItem
+                                                                className="text-danger-ink"
+                                                                onSelect={() =>
+                                                                    setPendiente(
+                                                                        {
+                                                                            tipo: 'baja',
+                                                                            u,
+                                                                        },
+                                                                    )
+                                                                }
+                                                            >
+                                                                <UserX />
+                                                                Dar de baja
+                                                            </DropdownMenuItem>
+                                                        ) : (
+                                                            <DropdownMenuItem
+                                                                onSelect={() =>
+                                                                    post(
+                                                                        u,
+                                                                        'alta',
+                                                                    )
+                                                                }
+                                                            >
+                                                                Reactivar
+                                                            </DropdownMenuItem>
+                                                        )}
+                                                    </DropdownMenuContent>
+                                                </DropdownMenu>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3 text-[13px] text-ink-3">
+                    <span className="tabular-nums">
+                        {usuarios.total ?? usuarios.data.length}{' '}
+                        {(usuarios.total ?? usuarios.data.length) === 1
+                            ? 'persona'
+                            : 'personas'}
+                    </span>
+                    {sin_sistema > 0 ? (
+                        <span>
+                            {sin_sistema}{' '}
+                            {sin_sistema === 1
+                                ? 'persona no entra'
+                                : 'personas no entran'}{' '}
+                            a ningún sistema: asígnales uno para poder
+                            invitarlas.
+                        </span>
+                    ) : null}
+                </div>
+                {usuarios.last_page > 1 ? (
+                    <div className="border-t border-line px-5 pb-3">
+                        <PaginationNav
+                            links={usuarios.links}
+                            currentPage={usuarios.current_page}
+                            lastPage={usuarios.last_page}
+                        />
+                    </div>
+                ) : null}
+            </section>
+
+            <ConfirmationDialog
+                open={pendiente?.tipo === 'baja'}
+                onOpenChange={(o) => !o && setPendiente(null)}
+                title={
+                    pendiente?.tipo === 'baja'
+                        ? `¿Dar de baja a ${pendiente.u.nombre}?`
+                        : ''
+                }
+                description="Deja de entrar a todos los sistemas y se cierran sus sesiones. No se borra nada: su historial se queda, marcado como dado de baja, y se puede reactivar."
+                confirmLabel="Dar de baja"
+                variant="destructive"
+                processing={procesando}
+                onConfirm={() =>
+                    pendiente?.tipo === 'baja' && post(pendiente.u, 'baja')
+                }
+            />
+
+            <ConfirmationDialog
+                open={pendiente?.tipo === 'invitar'}
+                onOpenChange={(o) => !o && setPendiente(null)}
+                title={
+                    pendiente?.tipo === 'invitar'
+                        ? `${pendiente.u.invitado ? '¿Reenviar' : '¿Enviar'} la invitación a ${pendiente.u.nombre}?`
+                        : ''
+                }
+                description={
+                    pendiente?.tipo === 'invitar'
+                        ? `Le llega a ${pendiente.u.correo} un enlace para crear su contraseña. Vence en 24 horas${pendiente.u.invitado ? ' y el enlace anterior deja de servir' : ''}.`
+                        : undefined
+                }
+                confirmLabel={
+                    pendiente?.tipo === 'invitar' && pendiente.u.invitado
+                        ? 'Reenviar'
+                        : 'Enviar invitación'
+                }
+                processing={procesando}
+                onConfirm={() =>
+                    pendiente?.tipo === 'invitar' &&
+                    post(pendiente.u, 'invitacion')
+                }
+            />
+
+            <ConfirmationDialog
+                open={pendiente?.tipo === 'seleccion'}
+                onOpenChange={(o) => !o && setPendiente(null)}
+                title={`¿Enviar la invitación a ${seleccion.length} ${seleccion.length === 1 ? 'persona' : 'personas'}?`}
+                description="A quien ya la había recibido se le manda un enlace nuevo. Cada enlace vence en 24 horas."
+                confirmLabel="Enviar"
+                processing={procesando}
+                onConfirm={() => invitar({ ids: seleccion })}
+            />
+
+            <Dialog
+                open={lote !== null}
+                onOpenChange={(o) => !o && setLote(null)}
+            >
+                <DialogContent>
+                    <DialogTitle>
+                        Enviar {loteTotal}{' '}
+                        {loteTotal === 1 ? 'invitación' : 'invitaciones'}
+                        {loteSistema ? ` de ${loteSistema.nombre}` : ''}
+                    </DialogTitle>
+                    <DialogDescription>
+                        Cada persona recibe un correo para crear su contraseña.
+                        El enlace vence en 24 horas, así que conviene enviarlas
+                        cuando ya se les haya avisado que les llegará.
+                    </DialogDescription>
+                    {opcionesLote.length > 1 && !sistema ? (
+                        <div className="grid gap-2">
+                            <p className="text-sm text-ink-2">¿A quiénes?</p>
+                            {[
+                                { id: ALL, nombre: 'A todos', sin_invitar },
+                                ...opcionesLote,
+                            ].map((s) => (
+                                <button
+                                    key={s.id}
+                                    type="button"
+                                    onClick={() => setLote(s.id)}
+                                    aria-pressed={s.id === lote}
+                                    className="flex items-center justify-between rounded-sm border border-line px-3 py-2 text-left text-sm hover:bg-sunken aria-pressed:border-brand aria-pressed:bg-brand-soft"
+                                >
+                                    <span className="font-medium">
+                                        {s.id === ALL
+                                            ? 'Todos los sistemas'
+                                            : `Solo ${s.nombre}`}
+                                    </span>
+                                    <span className="text-ink-3 tabular-nums">
+                                        {s.sin_invitar}
+                                    </span>
+                                </button>
+                            ))}
+                        </div>
+                    ) : null}
+                    <DialogFooter className="gap-2">
+                        <DialogClose asChild>
+                            <Button variant="outline">Cancelar</Button>
+                        </DialogClose>
+                        <Button
+                            disabled={procesando || loteTotal === 0}
+                            onClick={() =>
+                                invitar({
+                                    todos: true,
+                                    sistema: lote === ALL ? '' : (lote ?? ''),
+                                })
+                            }
+                        >
+                            <Send />
+                            {procesando ? 'Enviando…' : `Enviar ${loteTotal}`}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </CuentasLayout>
     );
 }

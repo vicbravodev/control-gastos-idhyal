@@ -22,6 +22,14 @@ class ProfileController extends Controller
         return Inertia::render('settings/profile', [
             'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
             'status' => $request->session()->get('status'),
+            // Datos que lleva la empresa; aquí solo se leen.
+            'company' => [
+                'role' => $request->user()->role?->name,
+                'department' => $request->user()->department?->name,
+                'region' => $request->user()->region?->name,
+                'state' => $request->user()->state?->name,
+                'hire_date' => $request->user()->hire_date?->toDateString(),
+            ],
         ]);
     }
 

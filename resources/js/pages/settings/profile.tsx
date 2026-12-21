@@ -1,8 +1,7 @@
-import { Transition } from '@headlessui/react';
-import { Form, Head, Link, usePage } from '@inertiajs/react';
+import { Form, Link, usePage } from '@inertiajs/react';
+import { Lock } from 'lucide-react';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
 import DeleteUser from '@/components/delete-user';
-import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -14,104 +13,121 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import AppLayout from '@/layouts/app-layout';
-import SettingsLayout from '@/layouts/settings/layout';
-import { edit } from '@/routes/profile';
+import SettingsLayout, { Hoja } from '@/layouts/settings/layout';
+import { formatDate } from '@/lib/dates';
 import { send } from '@/routes/verification';
-import type { BreadcrumbItem } from '@/types';
 
-const breadcrumbs: BreadcrumbItem[] = [
-    {
-        title: 'Configuración de perfil',
-        href: edit(),
-    },
-];
+type Company = {
+    role: string | null;
+    department: string | null;
+    region: string | null;
+    state: string | null;
+    hire_date: string | null;
+};
+
+function initials(name: string): string {
+    return name
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((w) => w[0]!.toUpperCase())
+        .join('');
+}
 
 export default function Profile({
     mustVerifyEmail,
     status,
+    company,
 }: {
     mustVerifyEmail: boolean;
     status?: string;
+    company: Company;
 }) {
-    const { auth } = usePage().props;
-    const initialGender =
-        (auth.user.gender as string | null | undefined) ?? undefined;
+    const user = usePage().props.auth.user!;
+    const companyRows: [string, string | null][] = [
+        ['Rol', company.role],
+        ['Área', company.department],
+        [
+            'Región',
+            [company.region, company.state].filter(Boolean).join(' · ') || null,
+        ],
+        [
+            'Fecha de ingreso',
+            company.hire_date ? formatDate(company.hire_date) : null,
+        ],
+    ];
 
     return (
-        <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title="Configuración de perfil" />
-
-            <h1 className="sr-only">Configuración de perfil</h1>
-
-            <SettingsLayout>
-                <div className="space-y-6">
-                    <Heading
-                        variant="small"
+        <SettingsLayout
+            title="Perfil"
+            description="Tu nombre y el correo con el que entras."
+        >
+            <Form
+                {...ProfileController.update.form()}
+                options={{ preserveScroll: true }}
+            >
+                {({ processing, recentlySuccessful, errors }) => (
+                    <Hoja
                         title="Información del perfil"
-                        description="Actualiza tu nombre y correo electrónico"
-                    />
-
-                    <Form
-                        {...ProfileController.update.form()}
-                        options={{
-                            preserveScroll: true,
-                        }}
-                        className="space-y-6"
-                    >
-                        {({ processing, recentlySuccessful, errors }) => (
+                        footer={
                             <>
-                                <div className="grid gap-2">
+                                {recentlySuccessful ? (
+                                    <span className="text-sm text-done-ink">
+                                        Guardado
+                                    </span>
+                                ) : null}
+                                <Button
+                                    disabled={processing}
+                                    data-test="update-profile-button"
+                                >
+                                    Guardar
+                                </Button>
+                            </>
+                        }
+                    >
+                        <div className="flex flex-col gap-5">
+                            <div className="flex items-center gap-3">
+                                <span className="grid size-12 shrink-0 place-items-center rounded-full bg-brand-soft font-semibold text-brand-text">
+                                    {initials(user.name)}
+                                </span>
+                                <span>
+                                    <b className="block font-semibold">
+                                        {user.name}
+                                    </b>
+                                    <span className="text-[13px] text-ink-3">
+                                        Así te ven en solicitudes, aprobaciones
+                                        y recibos.
+                                    </span>
+                                </span>
+                            </div>
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <div className="grid content-start gap-2">
                                     <Label htmlFor="name">Nombre</Label>
-
                                     <Input
                                         id="name"
-                                        className="mt-1 block w-full"
-                                        defaultValue={auth.user.name}
+                                        defaultValue={user.name}
                                         name="name"
                                         required
                                         autoComplete="name"
-                                        placeholder="Nombre completo"
                                     />
-
-                                    <InputError
-                                        className="mt-2"
-                                        message={errors.name}
-                                    />
+                                    <InputError message={errors.name} />
                                 </div>
-
-                                <div className="grid gap-2">
-                                    <Label htmlFor="email">
-                                        Correo electrónico
+                                <div className="grid content-start gap-2">
+                                    <Label htmlFor="gender">
+                                        Género{' '}
+                                        <span className="font-normal text-ink-3">
+                                            (opcional)
+                                        </span>
                                     </Label>
-
-                                    <Input
-                                        id="email"
-                                        type="email"
-                                        className="mt-1 block w-full"
-                                        defaultValue={auth.user.email}
-                                        name="email"
-                                        required
-                                        autoComplete="username"
-                                        placeholder="Correo electrónico"
-                                    />
-
-                                    <InputError
-                                        className="mt-2"
-                                        message={errors.email}
-                                    />
-                                </div>
-
-                                <div className="grid gap-2">
-                                    <Label htmlFor="gender">Género</Label>
-
                                     <Select
                                         name="gender"
-                                        defaultValue={initialGender}
+                                        defaultValue={
+                                            (user.gender as string | null) ??
+                                            undefined
+                                        }
                                     >
                                         <SelectTrigger
                                             id="gender"
-                                            className="mt-1 w-full"
                                             data-test="profile-gender-trigger"
                                         >
                                             <SelectValue placeholder="Sin especificar" />
@@ -128,67 +144,77 @@ export default function Profile({
                                             </SelectItem>
                                         </SelectContent>
                                     </Select>
-
-                                    <InputError
-                                        className="mt-2"
-                                        message={errors.gender}
-                                    />
+                                    <InputError message={errors.gender} />
                                 </div>
-
+                            </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor="email">
+                                    Correo electrónico
+                                </Label>
+                                <Input
+                                    id="email"
+                                    type="email"
+                                    defaultValue={user.email}
+                                    name="email"
+                                    required
+                                    autoComplete="username"
+                                />
+                                <InputError message={errors.email} />
                                 {mustVerifyEmail &&
-                                    auth.user.email_verified_at === null && (
-                                        <div>
-                                            <p className="-mt-4 text-sm text-muted-foreground">
-                                                Tu correo electrónico no ha sido
-                                                verificado.{' '}
-                                                <Link
-                                                    href={send()}
-                                                    as="button"
-                                                    className="text-foreground underline decoration-border-strong underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current!"
-                                                >
-                                                    Haz clic aquí para reenviar
-                                                    el correo de verificación.
-                                                </Link>
-                                            </p>
+                                user.email_verified_at === null ? (
+                                    <p className="text-xs text-pending-ink">
+                                        Este correo no está verificado.{' '}
+                                        <Link
+                                            href={send()}
+                                            as="button"
+                                            className="font-medium text-brand-text hover:underline"
+                                        >
+                                            Reenviar correo de verificación
+                                        </Link>
+                                    </p>
+                                ) : null}
+                                {status === 'verification-link-sent' ? (
+                                    <p className="text-xs text-done-ink">
+                                        Te mandamos un enlace nuevo a tu correo.
+                                    </p>
+                                ) : null}
+                                <p className="text-xs text-ink-3">
+                                    Con este correo entras y aquí llegan los
+                                    avisos.
+                                </p>
+                            </div>
+                        </div>
+                    </Hoja>
+                )}
+            </Form>
 
-                                            {status ===
-                                                'verification-link-sent' && (
-                                                <div className="mt-2 text-sm font-medium text-success-fg">
-                                                    Se ha enviado un nuevo
-                                                    enlace de verificación a tu
-                                                    correo electrónico.
-                                                </div>
-                                            )}
-                                        </div>
-                                    )}
+            <Hoja
+                title="Datos que lleva la empresa"
+                aside={
+                    <span className="inline-flex items-center gap-1.5 text-[13px] text-ink-3">
+                        <Lock className="size-3.5" aria-hidden />
+                        Solo lectura
+                    </span>
+                }
+            >
+                <dl className="divide-y divide-line text-sm">
+                    {companyRows.map(([k, v]) => (
+                        <div
+                            key={k}
+                            className="flex justify-between gap-4 py-2.5"
+                        >
+                            <dt className="text-ink-3">{k}</dt>
+                            <dd className="text-right">{v ?? '—'}</dd>
+                        </div>
+                    ))}
+                </dl>
+                <p className="mt-3 text-[13px] text-ink-3">
+                    Si algún dato está mal, pide a administración que lo
+                    corrija.
+                </p>
+            </Hoja>
 
-                                <div className="flex items-center gap-4">
-                                    <Button
-                                        disabled={processing}
-                                        data-test="update-profile-button"
-                                    >
-                                        Guardar
-                                    </Button>
-
-                                    <Transition
-                                        show={recentlySuccessful}
-                                        enter="transition ease-in-out"
-                                        enterFrom="opacity-0"
-                                        leave="transition ease-in-out"
-                                        leaveTo="opacity-0"
-                                    >
-                                        <p className="text-sm text-muted-foreground">
-                                            Guardado
-                                        </p>
-                                    </Transition>
-                                </div>
-                            </>
-                        )}
-                    </Form>
-                </div>
-
-                <DeleteUser />
-            </SettingsLayout>
-        </AppLayout>
+            <DeleteUser />
+        </SettingsLayout>
     );
 }

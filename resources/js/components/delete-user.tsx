@@ -1,7 +1,6 @@
 import { Form } from '@inertiajs/react';
 import { useRef } from 'react';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
-import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
 import { Button } from '@/components/ui/button';
@@ -15,44 +14,33 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
+import { Hoja } from '@/layouts/settings/layout';
 
 export default function DeleteUser() {
     const passwordInput = useRef<HTMLInputElement>(null);
 
     return (
-        <div className="space-y-6">
-            <Heading
-                variant="small"
-                title="Eliminar cuenta"
-                description="Elimina tu cuenta y todos sus recursos permanentemente"
-            />
-            <div className="space-y-4 rounded-lg border border-destructive/20 bg-destructive-bg p-4">
-                <div className="relative space-y-0.5 text-destructive-fg">
-                    <p className="font-medium">Advertencia</p>
-                    <p className="text-sm">
-                        Procede con precaución, esta acción no se puede
-                        deshacer.
-                    </p>
-                </div>
-
+        <Hoja title="Eliminar cuenta">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm text-ink-2">
+                    Borra tu cuenta y sus datos de forma permanente. No se puede
+                    deshacer.
+                </p>
                 <Dialog>
                     <DialogTrigger asChild>
                         <Button
-                            variant="destructive"
+                            variant="outline"
+                            className="text-danger-ink"
                             data-test="delete-user-button"
                         >
                             Eliminar cuenta
                         </Button>
                     </DialogTrigger>
                     <DialogContent>
-                        <DialogTitle>
-                            ¿Estás seguro de que deseas eliminar tu cuenta?
-                        </DialogTitle>
+                        <DialogTitle>¿Eliminar tu cuenta?</DialogTitle>
                         <DialogDescription>
-                            Una vez eliminada tu cuenta, todos sus recursos y
-                            datos se eliminarán permanentemente. Por favor
-                            ingresa tu contraseña para confirmar que deseas
-                            eliminar tu cuenta.
+                            Tu cuenta y sus datos se borran de forma permanente.
+                            Escribe tu contraseña para confirmar.
                         </DialogDescription>
 
                         <Form
@@ -116,6 +104,6 @@ export default function DeleteUser() {
                     </DialogContent>
                 </Dialog>
             </div>
-        </div>
+        </Hoja>
     );
 }

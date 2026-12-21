@@ -1,9 +1,7 @@
-import { Transition } from '@headlessui/react';
-import { Form, Head } from '@inertiajs/react';
+import { Form } from '@inertiajs/react';
 import { ShieldCheck } from 'lucide-react';
 import { useRef, useState } from 'react';
 import SecurityController from '@/actions/App/Http/Controllers/Settings/SecurityController';
-import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
 import TwoFactorRecoveryCodes from '@/components/two-factor-recovery-codes';
@@ -11,24 +9,14 @@ import TwoFactorSetupModal from '@/components/two-factor-setup-modal';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { useTwoFactorAuth } from '@/hooks/use-two-factor-auth';
-import AppLayout from '@/layouts/app-layout';
-import SettingsLayout from '@/layouts/settings/layout';
-import { edit } from '@/routes/security';
+import SettingsLayout, { Hoja } from '@/layouts/settings/layout';
 import { disable, enable } from '@/routes/two-factor';
-import type { BreadcrumbItem } from '@/types';
 
 type Props = {
     canManageTwoFactor?: boolean;
     requiresConfirmation?: boolean;
     twoFactorEnabled?: boolean;
 };
-
-const breadcrumbs: BreadcrumbItem[] = [
-    {
-        title: 'Configuración de seguridad',
-        href: edit(),
-    },
-];
 
 export default function Security({
     canManageTwoFactor = false,
@@ -51,212 +39,173 @@ export default function Security({
     const [showSetupModal, setShowSetupModal] = useState<boolean>(false);
 
     return (
-        <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title="Configuración de seguridad" />
+        <SettingsLayout
+            title="Seguridad"
+            description="Tu contraseña y la verificación en dos pasos."
+        >
+            <Form
+                {...SecurityController.update.form()}
+                options={{ preserveScroll: true }}
+                resetOnError={[
+                    'password',
+                    'password_confirmation',
+                    'current_password',
+                ]}
+                resetOnSuccess
+                onError={(errors) => {
+                    if (errors.password) {
+                        passwordInput.current?.focus();
+                    }
 
-            <h1 className="sr-only">Configuración de seguridad</h1>
-
-            <SettingsLayout>
-                <div className="space-y-6">
-                    <Heading
-                        variant="small"
-                        title="Actualizar contraseña"
-                        description="Asegúrate de usar una contraseña larga y aleatoria para proteger tu cuenta"
-                    />
-
-                    <Form
-                        {...SecurityController.update.form()}
-                        options={{
-                            preserveScroll: true,
-                        }}
-                        resetOnError={[
-                            'password',
-                            'password_confirmation',
-                            'current_password',
-                        ]}
-                        resetOnSuccess
-                        onError={(errors) => {
-                            if (errors.password) {
-                                passwordInput.current?.focus();
-                            }
-
-                            if (errors.current_password) {
-                                currentPasswordInput.current?.focus();
-                            }
-                        }}
-                        className="space-y-6"
-                    >
-                        {({ errors, processing, recentlySuccessful }) => (
+                    if (errors.current_password) {
+                        currentPasswordInput.current?.focus();
+                    }
+                }}
+            >
+                {({ errors, processing, recentlySuccessful }) => (
+                    <Hoja
+                        title="Contraseña"
+                        footer={
                             <>
-                                <div className="grid gap-2">
-                                    <Label htmlFor="current_password">
-                                        Contraseña actual
-                                    </Label>
-
-                                    <PasswordInput
-                                        id="current_password"
-                                        ref={currentPasswordInput}
-                                        name="current_password"
-                                        className="mt-1 block w-full"
-                                        autoComplete="current-password"
-                                        placeholder="Contraseña actual"
-                                    />
-
-                                    <InputError
-                                        message={errors.current_password}
-                                    />
-                                </div>
-
-                                <div className="grid gap-2">
-                                    <Label htmlFor="password">
-                                        Nueva contraseña
-                                    </Label>
-
-                                    <PasswordInput
-                                        id="password"
-                                        ref={passwordInput}
-                                        name="password"
-                                        className="mt-1 block w-full"
-                                        autoComplete="new-password"
-                                        placeholder="Nueva contraseña"
-                                    />
-
-                                    <InputError message={errors.password} />
-                                </div>
-
-                                <div className="grid gap-2">
-                                    <Label htmlFor="password_confirmation">
-                                        Confirmar contraseña
-                                    </Label>
-
-                                    <PasswordInput
-                                        id="password_confirmation"
-                                        name="password_confirmation"
-                                        className="mt-1 block w-full"
-                                        autoComplete="new-password"
-                                        placeholder="Confirmar contraseña"
-                                    />
-
-                                    <InputError
-                                        message={errors.password_confirmation}
-                                    />
-                                </div>
-
-                                <div className="flex items-center gap-4">
-                                    <Button
-                                        disabled={processing}
-                                        data-test="update-password-button"
-                                    >
-                                        Guardar contraseña
-                                    </Button>
-
-                                    <Transition
-                                        show={recentlySuccessful}
-                                        enter="transition ease-in-out"
-                                        enterFrom="opacity-0"
-                                        leave="transition ease-in-out"
-                                        leaveTo="opacity-0"
-                                    >
-                                        <p className="text-sm text-muted-foreground">
-                                            Guardado
-                                        </p>
-                                    </Transition>
-                                </div>
+                                {recentlySuccessful ? (
+                                    <span className="text-sm text-done-ink">
+                                        Guardada
+                                    </span>
+                                ) : null}
+                                <Button
+                                    disabled={processing}
+                                    data-test="update-password-button"
+                                >
+                                    Guardar contraseña
+                                </Button>
                             </>
-                        )}
-                    </Form>
-                </div>
-
-                {canManageTwoFactor && (
-                    <div className="space-y-6">
-                        <Heading
-                            variant="small"
-                            title="Autenticación de dos factores"
-                            description="Administra la configuración de autenticación de dos factores"
-                        />
-                        {twoFactorEnabled ? (
-                            <div className="flex flex-col items-start justify-start space-y-4">
-                                <p className="text-sm text-muted-foreground">
-                                    Se te pedirá un PIN seguro y aleatorio
-                                    durante el inicio de sesión, que puedes
-                                    obtener de la aplicación TOTP en tu
-                                    teléfono.
-                                </p>
-
-                                <div className="relative inline">
-                                    <Form {...disable.form()}>
-                                        {({ processing }) => (
-                                            <Button
-                                                variant="destructive"
-                                                type="submit"
-                                                disabled={processing}
-                                            >
-                                                Desactivar 2FA
-                                            </Button>
-                                        )}
-                                    </Form>
-                                </div>
-
-                                <TwoFactorRecoveryCodes
-                                    recoveryCodesList={recoveryCodesList}
-                                    fetchRecoveryCodes={fetchRecoveryCodes}
-                                    errors={errors}
+                        }
+                    >
+                        <div className="grid gap-4 sm:grid-cols-2">
+                            <div className="grid gap-2 sm:col-span-2">
+                                <Label htmlFor="current_password">
+                                    Contraseña actual
+                                </Label>
+                                <PasswordInput
+                                    id="current_password"
+                                    ref={currentPasswordInput}
+                                    name="current_password"
+                                    autoComplete="current-password"
+                                />
+                                <InputError message={errors.current_password} />
+                            </div>
+                            <div className="grid content-start gap-2">
+                                <Label htmlFor="password">
+                                    Nueva contraseña
+                                </Label>
+                                <PasswordInput
+                                    id="password"
+                                    ref={passwordInput}
+                                    name="password"
+                                    autoComplete="new-password"
+                                />
+                                <InputError message={errors.password} />
+                            </div>
+                            <div className="grid content-start gap-2">
+                                <Label htmlFor="password_confirmation">
+                                    Confirmar contraseña
+                                </Label>
+                                <PasswordInput
+                                    id="password_confirmation"
+                                    name="password_confirmation"
+                                    autoComplete="new-password"
+                                />
+                                <InputError
+                                    message={errors.password_confirmation}
                                 />
                             </div>
-                        ) : (
-                            <div className="flex flex-col items-start justify-start space-y-4">
-                                <p className="text-sm text-muted-foreground">
-                                    Al activar la autenticación de dos factores,
-                                    se te pedirá un PIN seguro durante el inicio
-                                    de sesión. Puedes obtenerlo de una
-                                    aplicación TOTP en tu teléfono.
-                                </p>
+                            <p className="text-xs text-ink-3 sm:col-span-2">
+                                Larga y difícil de adivinar; no la repitas en
+                                otros sitios.
+                            </p>
+                        </div>
+                    </Hoja>
+                )}
+            </Form>
 
-                                <div>
-                                    {hasSetupData ? (
+            {canManageTwoFactor ? (
+                <Hoja
+                    title="Verificación en dos pasos"
+                    aside={
+                        <span
+                            className={
+                                twoFactorEnabled
+                                    ? 'rounded-xs bg-done-soft px-1.5 py-0.5 text-xs font-medium text-done-ink'
+                                    : 'rounded-xs bg-sunken px-1.5 py-0.5 text-xs font-medium text-ink-3'
+                            }
+                        >
+                            {twoFactorEnabled ? 'Activada' : 'Apagada'}
+                        </span>
+                    }
+                    footer={
+                        twoFactorEnabled ? (
+                            <>
+                                <span className="me-auto text-sm text-ink-3">
+                                    Si la desactivas, entras solo con tu
+                                    contraseña.
+                                </span>
+                                <Form {...disable.form()}>
+                                    {({ processing }) => (
                                         <Button
-                                            onClick={() =>
-                                                setShowSetupModal(true)
-                                            }
+                                            variant="outline"
+                                            className="text-danger-ink"
+                                            type="submit"
+                                            disabled={processing}
                                         >
-                                            <ShieldCheck />
-                                            Continuar configuración
+                                            Desactivar
                                         </Button>
-                                    ) : (
-                                        <Form
-                                            {...enable.form()}
-                                            onSuccess={() =>
-                                                setShowSetupModal(true)
-                                            }
-                                        >
-                                            {({ processing }) => (
-                                                <Button
-                                                    type="submit"
-                                                    disabled={processing}
-                                                >
-                                                    Activar 2FA
-                                                </Button>
-                                            )}
-                                        </Form>
                                     )}
-                                </div>
-                            </div>
-                        )}
-
-                        <TwoFactorSetupModal
-                            isOpen={showSetupModal}
-                            onClose={() => setShowSetupModal(false)}
-                            requiresConfirmation={requiresConfirmation}
-                            twoFactorEnabled={twoFactorEnabled}
-                            qrCodeSvg={qrCodeSvg}
-                            manualSetupKey={manualSetupKey}
-                            clearSetupData={clearSetupData}
-                            fetchSetupData={fetchSetupData}
+                                </Form>
+                            </>
+                        ) : hasSetupData ? (
+                            <Button onClick={() => setShowSetupModal(true)}>
+                                <ShieldCheck />
+                                Continuar configuración
+                            </Button>
+                        ) : (
+                            <Form
+                                {...enable.form()}
+                                onSuccess={() => setShowSetupModal(true)}
+                            >
+                                {({ processing }) => (
+                                    <Button type="submit" disabled={processing}>
+                                        Activar
+                                    </Button>
+                                )}
+                            </Form>
+                        )
+                    }
+                >
+                    <p className="text-sm text-ink-2">
+                        {twoFactorEnabled
+                            ? 'Al iniciar sesión, además de tu contraseña te pedimos un código de 6 dígitos de la app autenticadora de tu teléfono.'
+                            : 'Si la activas, al iniciar sesión te pediremos también un código de 6 dígitos de una app autenticadora en tu teléfono.'}
+                    </p>
+                    {twoFactorEnabled ? (
+                        <TwoFactorRecoveryCodes
+                            recoveryCodesList={recoveryCodesList}
+                            fetchRecoveryCodes={fetchRecoveryCodes}
                             errors={errors}
                         />
-                    </div>
-                )}
-            </SettingsLayout>
-        </AppLayout>
+                    ) : null}
+                    <TwoFactorSetupModal
+                        isOpen={showSetupModal}
+                        onClose={() => setShowSetupModal(false)}
+                        requiresConfirmation={requiresConfirmation}
+                        twoFactorEnabled={twoFactorEnabled}
+                        qrCodeSvg={qrCodeSvg}
+                        manualSetupKey={manualSetupKey}
+                        clearSetupData={clearSetupData}
+                        fetchSetupData={fetchSetupData}
+                        errors={errors}
+                    />
+                </Hoja>
+            ) : null}
+        </SettingsLayout>
     );
 }

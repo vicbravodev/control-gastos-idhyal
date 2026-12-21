@@ -78,16 +78,17 @@ class ExpenseRequestPolicy
         return $expenseRequest->status === ExpenseRequestStatus::Submitted;
     }
 
+    /**
+     * Cancela el solicitante o contabilidad, solo antes del pago.
+     */
     public function cancel(User $user, ExpenseRequest $expenseRequest): bool
     {
-        if ($user->id !== $expenseRequest->user_id) {
+        if ($user->id !== $expenseRequest->user_id && ! $user->hasPermission('expense_request.review_accounting')) {
             return false;
         }
 
-        return in_array($expenseRequest->status, [
-            ExpenseRequestStatus::Submitted,
-            ExpenseRequestStatus::ApprovalInProgress,
-        ], true);
+        return in_array($expenseRequest->status, ExpenseRequestStatus::cancellable(), true)
+            && ! $expenseRequest->payments()->exists();
     }
 
     public function downloadSubmissionReceipt(User $user, ExpenseRequest $expenseRequest): bool

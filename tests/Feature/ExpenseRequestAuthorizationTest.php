@@ -137,12 +137,12 @@ class ExpenseRequestAuthorizationTest extends TestCase
         $this->assertTrue($owner->can('cancel', $inProgress));
     }
 
-    public function test_owner_cannot_cancel_when_pending_payment(): void
+    public function test_owner_cannot_cancel_once_paid(): void
     {
         $owner = User::factory()->create();
         $expenseRequest = ExpenseRequest::factory()->create([
             'user_id' => $owner->id,
-            'status' => ExpenseRequestStatus::PendingPayment,
+            'status' => ExpenseRequestStatus::AwaitingExpenseReport,
         ]);
 
         $this->assertFalse($owner->can('cancel', $expenseRequest));

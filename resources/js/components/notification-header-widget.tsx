@@ -82,23 +82,16 @@ export function NotificationHeaderWidget() {
 
     return (
         <DropdownMenu open={open} onOpenChange={handleOpenChange}>
-            <DropdownMenuTrigger asChild>
-                <Button
-                    variant="ghost"
-                    size="icon"
-                    className="relative h-9 w-9 shrink-0"
-                    aria-label="Notificaciones"
-                >
-                    <Bell className="size-5" />
-                    {unread > 0 ? (
-                        <Badge
-                            variant="destructive"
-                            className="absolute -top-0.5 -right-0.5 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[10px] tabular-nums"
-                        >
-                            {unread > 99 ? '99+' : unread}
-                        </Badge>
-                    ) : null}
-                </Button>
+            <DropdownMenuTrigger
+                className="relative grid size-9 shrink-0 place-items-center rounded-sm text-white hover:bg-white/10"
+                aria-label={
+                    unread > 0 ? `Avisos, ${unread} sin leer` : 'Avisos'
+                }
+            >
+                <Bell className="size-5" aria-hidden />
+                {unread > 0 ? (
+                    <span className="absolute top-[7px] right-2 size-2 rounded-full border-2 border-brand-deep bg-brand-accent" />
+                ) : null}
             </DropdownMenuTrigger>
             <DropdownMenuContent
                 align="end"
@@ -106,18 +99,18 @@ export function NotificationHeaderWidget() {
                 sideOffset={8}
             >
                 <div className="border-b px-3 py-2">
-                    <p className="text-sm font-semibold">Notificaciones</p>
-                    <p className="text-muted-foreground text-xs">
+                    <p className="text-sm font-semibold">Avisos</p>
+                    <p className="text-xs text-muted-foreground">
                         Últimas alertas del sistema
                     </p>
                 </div>
                 <div className="max-h-72 overflow-y-auto">
                     {loading ? (
-                        <p className="text-muted-foreground px-3 py-6 text-center text-sm">
+                        <p className="px-3 py-6 text-center text-sm text-muted-foreground">
                             Cargando…
                         </p>
                     ) : items.length === 0 ? (
-                        <p className="text-muted-foreground px-3 py-6 text-center text-sm">
+                        <p className="px-3 py-6 text-center text-sm text-muted-foreground">
                             No tienes notificaciones.
                         </p>
                     ) : (
@@ -127,8 +120,7 @@ export function NotificationHeaderWidget() {
                                     key={row.id}
                                     className={cn(
                                         'px-3 py-2.5',
-                                        row.read_at === null &&
-                                            'bg-muted/40',
+                                        row.read_at === null && 'bg-muted/40',
                                     )}
                                 >
                                     <div className="flex flex-col gap-1.5">
@@ -145,15 +137,14 @@ export function NotificationHeaderWidget() {
                                                 </Badge>
                                             ) : null}
                                         </div>
-                                        <p className="text-muted-foreground text-[11px]">
+                                        <p className="text-[11px] text-muted-foreground">
                                             {formatWhen(row.created_at)}
                                         </p>
-                                        <div className="text-muted-foreground line-clamp-2 text-xs">
+                                        <div className="line-clamp-2 text-xs text-muted-foreground">
                                             {row.body_lines.join(' · ')}
                                         </div>
                                         <div className="flex flex-wrap gap-1.5 pt-0.5">
-                                            {row.expense_request_id !==
-                                            null ? (
+                                            {row.expense_request_id !== null ? (
                                                 <Button
                                                     variant="outline"
                                                     size="sm"
@@ -193,8 +184,7 @@ export function NotificationHeaderWidget() {
                                                     )}
                                                     options={{
                                                         preserveScroll: true,
-                                                        onSuccess:
-                                                            reloadShell,
+                                                        onSuccess: reloadShell,
                                                     }}
                                                 >
                                                     {({ processing }) => (
@@ -221,8 +211,13 @@ export function NotificationHeaderWidget() {
                         </ul>
                     )}
                 </div>
-                <div className="bg-muted/30 flex flex-col gap-2 border-t px-2 py-2">
-                    <Button variant="outline" size="sm" className="w-full" asChild>
+                <div className="flex flex-col gap-2 border-t bg-muted/30 px-2 py-2">
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        className="w-full"
+                        asChild
+                    >
                         <Link
                             href={NotificationInboxController.index.url()}
                             onClick={() => setOpen(false)}

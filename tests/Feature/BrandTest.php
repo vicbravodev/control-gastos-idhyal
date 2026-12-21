@@ -99,7 +99,7 @@ class BrandTest extends TestCase
         $this->assertStringContainsString("[data-brand='conasim'] {", $css);
         $this->assertStringContainsString("[data-brand='conasim'].dark {", $css);
 
-        foreach (['--brand-gold:', '--accent:', '--gold-500:', '--blue-500:'] as $token) {
+        foreach (['--brand:', '--brand-deep:', '--brand-accent:', '--gold-500:', '--blue-500:'] as $token) {
             $this->assertStringContainsString($token, Str::after($css, "[data-brand='conasim'] {"));
         }
     }
@@ -129,11 +129,11 @@ class BrandTest extends TestCase
         $this->assertSame(storage_path('app/private'), $config['disks']['local']['root']);
     }
 
-    /** Texto blanco sobre #2a9bd6 no llega a contraste AA; sobre #0076b3 sí. */
+    /** Texto blanco sobre #2a9bd6 no llega a contraste AA; sobre #0a72ad (azul de botón en oscuro) sí. */
     public function test_conasim_dark_buttons_keep_readable_contrast(): void
     {
         $dark = Str::before(Str::after(File::get(resource_path('css/app.css')), "[data-brand='conasim'].dark {"), '}');
 
-        $this->assertStringContainsString('--primary: #0076b3;', $dark);
+        $this->assertStringContainsString('--brand: #0a72ad;', $dark);
     }
 }

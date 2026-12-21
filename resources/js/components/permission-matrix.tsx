@@ -1,5 +1,10 @@
+import { ChevronRight } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Label } from '@/components/ui/label';
+import {
+    Collapsible,
+    CollapsibleContent,
+    CollapsibleTrigger,
+} from '@/components/ui/collapsible';
 
 export type PermissionItem = {
     id: number;
@@ -11,7 +16,8 @@ export type PermissionItem = {
 
 export type PermissionGroup = Record<string, PermissionItem[]>;
 
-const MODULE_LABELS: Record<string, string> = {
+/** Orden y nombre de los módulos de permisos. */
+export const MODULE_LABELS: Record<string, string> = {
     expense_requests: 'Solicitudes de gasto',
     expense_reports: 'Comprobaciones',
     payments: 'Pagos',
@@ -22,136 +28,105 @@ const MODULE_LABELS: Record<string, string> = {
     system: 'Sistema',
 };
 
+export function orderedModules(modules: string[]): string[] {
+    const known = Object.keys(MODULE_LABELS).filter((m) => modules.includes(m));
+
+    return [...known, ...modules.filter((m) => !(m in MODULE_LABELS))];
+}
+
+/** Permisos por módulo, plegables, con casilla para todo el módulo. */
 export function PermissionMatrix({
     permissions,
     selectedIds,
     onChange,
-    readOnly = false,
 }: {
     permissions: PermissionGroup;
     selectedIds: number[];
     onChange: (ids: number[]) => void;
-    readOnly?: boolean;
 }) {
     const selected = new Set(selectedIds);
 
-    function toggle(id: number) {
-        if (readOnly) {
-return;
-}
-
+    const setMany = (ids: number[], on: boolean) => {
         const next = new Set(selected);
-
-        if (next.has(id)) {
-            next.delete(id);
-        } else {
-            next.add(id);
-        }
-
+        ids.forEach((id) => (on ? next.add(id) : next.delete(id)));
         onChange(Array.from(next));
-    }
-
-    function toggleModule(items: PermissionItem[]) {
-        if (readOnly) {
-return;
-}
-
-        const ids = items.map((p) => p.id);
-        const allSelected = ids.every((id) => selected.has(id));
-        const next = new Set(selected);
-
-        if (allSelected) {
-            ids.forEach((id) => next.delete(id));
-        } else {
-            ids.forEach((id) => next.add(id));
-        }
-
-        onChange(Array.from(next));
-    }
-
-    function toggleAll() {
-        if (readOnly) {
-return;
-}
-
-        const allIds = Object.values(permissions)
-            .flat()
-            .map((p) => p.id);
-        const allSelected = allIds.every((id) => selected.has(id));
-        onChange(allSelected ? [] : allIds);
-    }
-
-    const totalAll = Object.values(permissions).flat().length;
-    const allChecked = totalAll > 0 && totalAll === selected.size;
+    };
 
     return (
-        <div className="flex flex-col gap-6">
-            <div className="flex items-center gap-2 border-b pb-3">
-                <Checkbox
-                    id="perm-all"
-                    checked={allChecked}
-                    onCheckedChange={toggleAll}
-                    disabled={readOnly}
-                />
-                <Label htmlFor="perm-all" className="font-semibold">
-                    Marcar / desmarcar todo
-                </Label>
-            </div>
-            {Object.entries(permissions).map(([module, items]) => {
-                const moduleIds = items.map((p) => p.id);
-                const moduleAllSelected = moduleIds.every((id) =>
-                    selected.has(id),
-                );
-                const moduleSomeSelected = moduleIds.some((id) =>
-                    selected.has(id),
-                );
+        <div className="divide-y divide-line">
+            {orderedModules(Object.keys(permissions)).map((module) => {
+                const items = permissions[module];
+                const ids = items.map((p) => p.id);
+                const n = ids.filter((id) => selected.has(id)).length;
+                const state =
+                    n === 0 ? false : n === ids.length ? true : 'indeterminate';
 
                 return (
-                    <div key={module} className="flex flex-col gap-3">
-                        <div className="flex items-center gap-2 border-b pb-1">
+                    <Collapsible
+                        key={module}
+                        defaultOpen={state === 'indeterminate'}
+                    >
+                        <div className="flex items-center gap-3 px-5 py-3">
+                            <CollapsibleTrigger
+                                className="group grid size-6 place-items-center rounded-sm text-ink-3 hover:bg-sunken"
+                                aria-label={`Ver permisos de ${MODULE_LABELS[module] ?? module}`}
+                            >
+                                <ChevronRight className="size-4 transition-transform group-data-[state=open]:rotate-90" />
+                            </CollapsibleTrigger>
                             <Checkbox
-                                id={`perm-mod-${module}`}
-                                checked={moduleAllSelected}
-                                onCheckedChange={() => toggleModule(items)}
-                                disabled={readOnly}
+                                id={`module-${module}`}
+                                checked={state}
+                                onCheckedChange={() =>
+                                    setMany(ids, state !== true)
+                                }
                             />
-                            <Label
-                                htmlFor={`perm-mod-${module}`}
-                                className="font-semibold"
+                            <label
+                                htmlFor={`module-${module}`}
+                                className="font-medium"
                             >
                                 {MODULE_LABELS[module] ?? module}
-                                {moduleSomeSelected && !moduleAllSelected
-                                    ? ` (${moduleIds.filter((id) => selected.has(id)).length}/${moduleIds.length})`
-                                    : null}
-                            </Label>
+                            </label>
+                            {module === 'system' ? (
+                                <span className="inline-flex items-center gap-1 rounded-xs bg-danger-soft px-1.5 py-0.5 text-xs text-danger-ink">
+                                    <span className="size-1.5 rounded-full bg-danger-solid" />
+                                    Acceso total
+                                </span>
+                            ) : null}
+                            <span className="ms-auto text-[13px] text-ink-3 tabular-nums">
+                                {state === true
+                                    ? 'Todos'
+                                    : n === 0
+                                      ? 'Ninguno'
+                                      : `${n} de ${ids.length}`}
+                            </span>
                         </div>
-                        <div className="grid grid-cols-1 gap-2 pl-6 sm:grid-cols-2">
-                            {items.map((p) => (
-                                <div
-                                    key={p.id}
-                                    className="flex items-start gap-2"
-                                >
-                                    <Checkbox
-                                        id={`perm-${p.id}`}
-                                        checked={selected.has(p.id)}
-                                        onCheckedChange={() => toggle(p.id)}
-                                        disabled={readOnly}
-                                    />
-                                    <div className="flex flex-col">
-                                        <Label
-                                            htmlFor={`perm-${p.id}`}
-                                            className="font-normal"
-                                        >
-                                            {p.name}
-                                        </Label>
-                                        <span className="font-mono text-xs text-muted-foreground">
-                                            {p.slug}
+                        <CollapsibleContent>
+                            <div className="grid gap-x-6 gap-y-3 px-5 ps-[76px] pb-4 sm:grid-cols-2">
+                                {items.map((p) => (
+                                    <label
+                                        key={p.id}
+                                        className="flex items-start gap-2.5"
+                                    >
+                                        <Checkbox
+                                            className="mt-0.5"
+                                            checked={selected.has(p.id)}
+                                            onCheckedChange={(v) =>
+                                                setMany([p.id], v === true)
+                                            }
+                                        />
+                                        <span className="min-w-0">
+                                            <span className="block text-sm">
+                                                {p.name}
+                                            </span>
+                                            <span className="block font-mono text-xs break-all text-ink-3">
+                                                {p.slug}
+                                            </span>
                                         </span>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
+                                    </label>
+                                ))}
+                            </div>
+                        </CollapsibleContent>
+                    </Collapsible>
                 );
             })}
         </div>

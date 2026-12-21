@@ -47,6 +47,7 @@ use App\Services\ExpenseRequests\ExpenseRequestSubmissionAttachmentWriter;
 use App\Services\ExpenseRequests\ExpenseRequestSubmissionReceiptPdf;
 use App\Services\Materiality\ExpenseEvidencePresenter;
 use App\Services\Materiality\ExpenseEvidenceRequirements;
+use App\Services\Materiality\TravelExpenseWarnings;
 use App\Services\Materiality\TripDetails;
 use App\Services\Sat\ExpenseReportFiscalWarnings;
 use App\Support\Approvals\ApprovalChainHumanSummary;
@@ -416,7 +417,12 @@ class ExpenseRequestController extends Controller
                 'settlement' => $this->toSettlementSummary($expenseRequest),
                 'submission_attachments' => $this->toSubmissionAttachmentsPayload($expenseRequest, $user),
                 'document_timeline' => $documentEventTimeline->present(Collection::make($expenseRequest->documentEvents)),
+                // Avisos de límites de viáticos: solo para contabilidad.
+                'travel_warnings' => $user?->hasPermission('expense_request.review_accounting')
+                    ? TravelExpenseWarnings::for($expenseRequest)
+                    : [],
             ]),
+            'canDownloadDossier' => $user?->hasPermission('expense_request.review_accounting') ?? false,
             'canUpdate' => $user?->can('update', $expenseRequest) ?? false,
             'canDownloadSubmissionReceipt' => $user?->can('downloadSubmissionReceipt', $expenseRequest) ?? false,
             'canDownloadFinalApprovalReceipt' => $user?->can('downloadFinalApprovalReceipt', $expenseRequest) ?? false,

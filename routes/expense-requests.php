@@ -4,6 +4,7 @@ use App\Http\Controllers\ExpenseRequests\ExpenseReportController;
 use App\Http\Controllers\ExpenseRequests\ExpenseReportEvidenceController;
 use App\Http\Controllers\ExpenseRequests\ExpenseRequestApprovalController;
 use App\Http\Controllers\ExpenseRequests\ExpenseRequestController;
+use App\Http\Controllers\ExpenseRequests\ExpenseRequestDossierController;
 use App\Http\Controllers\ExpenseRequests\ExpenseRequestPaymentController;
 use App\Http\Controllers\ExpenseRequests\ExpenseRequestSettlementController;
 use Illuminate\Support\Facades\Route;
@@ -40,6 +41,8 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
         ->name('expense-requests.expense-reports.reject');
 
     // Evidencia de materialidad por comprobación.
+    Route::get('expense-requests/{expenseRequest}/expediente', ExpenseRequestDossierController::class)
+        ->name('expense-requests.dossier');
     Route::post('expense-requests/{expenseRequest}/expense-reports/{expenseReport}/evidence', [ExpenseReportEvidenceController::class, 'store'])
         ->name('expense-requests.expense-reports.evidence.store');
     Route::delete('expense-requests/{expenseRequest}/expense-reports/{expenseReport}/evidence/{evidence}', [ExpenseReportEvidenceController::class, 'destroy'])

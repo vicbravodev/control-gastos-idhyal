@@ -183,6 +183,8 @@ export type Detail = {
     settlement: SettlementSummary | null;
     submission_attachments: SubmissionAttachmentRow[];
     document_timeline: DocumentTimelineRow[];
+    /** Avisos de límites de viáticos, solo para contabilidad. */
+    travel_warnings?: string[];
 };
 
 export type PaymentFormState = {

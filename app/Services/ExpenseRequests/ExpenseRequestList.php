@@ -20,9 +20,26 @@ final class ExpenseRequestList
         'pagar' => ['Por pagar', [S::Approved, S::PendingPayment]],
         'comprobar' => ['Por comprobar', [S::Paid, S::AwaitingExpenseReport]],
         'revision' => ['En revisión', [S::ExpenseReportInReview]],
-        'cuadrar' => ['Por cuadrar', [S::ExpenseReportApproved, S::SettlementPending]],
-        'cerradas' => ['Cerradas', [S::Closed]],
+        'cuadrar' => ['Por cuadrar', [S::SettlementPending]],
+        'cerradas' => ['Cerradas', [S::ExpenseReportApproved, S::Closed]],
         'no' => ['Rechazadas y canceladas', [S::Rejected, S::Cancelled, S::ExpenseReportRejected]],
+    ];
+
+    /** Las mismas etiquetas que los sellos de la pantalla (status-badge.tsx), para el Excel. */
+    public const LABELS = [
+        'submitted' => 'Enviada',
+        'approval_in_progress' => 'En aprobación',
+        'rejected' => 'Rechazada',
+        'cancelled' => 'Cancelada',
+        'approved' => 'Aprobada',
+        'pending_payment' => 'Por pagar',
+        'paid' => 'Pagada',
+        'awaiting_expense_report' => 'Por comprobar',
+        'expense_report_in_review' => 'En revisión',
+        'expense_report_rejected' => 'Comprobación rechazada',
+        'expense_report_approved' => 'Comprobada',
+        'settlement_pending' => 'Por cuadrar',
+        'closed' => 'Cerrada',
     ];
 
     /**

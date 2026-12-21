@@ -1,6 +1,7 @@
 import { Head, Link, router } from '@inertiajs/react';
 import {
     ChevronRight,
+    SlidersHorizontal,
     Download,
     FileText,
     Plus,
@@ -69,6 +70,10 @@ export default function ExpenseRequestsIndex({
     regions,
 }: Props) {
     const [search, setSearch] = useState(filters.search);
+    const [showFilters, setShowFilters] = useState(false);
+    const activeExtra = [filters.region, filters.from, filters.to].filter(
+        Boolean,
+    ).length;
     const first = useRef(true);
 
     const apply = (next: Partial<Filters>) => {
@@ -124,7 +129,7 @@ export default function ExpenseRequestsIndex({
                         <h1 className="t-h1">Solicitudes de gasto</h1>
                         <p className="mt-1 text-ink-3">
                             {regions.length > 0
-                                ? 'Todas las solicitudes, de la más reciente a la más vieja.'
+                                ? 'Las que creaste o supervisas, de la más reciente a la más vieja.'
                                 : 'Las solicitudes que creaste, de la más reciente a la más vieja.'}
                         </p>
                     </div>
@@ -162,7 +167,7 @@ export default function ExpenseRequestsIndex({
                                 <label
                                     className={cn(
                                         control,
-                                        'flex w-full items-center gap-2 sm:w-64',
+                                        'flex min-w-0 flex-1 items-center gap-2 sm:w-64 sm:flex-none',
                                     )}
                                 >
                                     <Search
@@ -179,67 +184,95 @@ export default function ExpenseRequestsIndex({
                                         className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-ink-3"
                                     />
                                 </label>
-                                {regions.length > 0 ? (
-                                    <label className="flex items-center gap-2 text-xs text-ink-3">
-                                        Región
-                                        <select
-                                            value={filters.region}
-                                            onChange={(e) =>
-                                                apply({
-                                                    region: e.target.value,
-                                                })
-                                            }
-                                            className={control}
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    className="sm:hidden"
+                                    aria-expanded={showFilters}
+                                    onClick={() => setShowFilters((v) => !v)}
+                                >
+                                    <SlidersHorizontal />
+                                    Filtros
+                                    {activeExtra > 0 ? (
+                                        <span className="text-ink-3 tabular-nums">
+                                            {activeExtra}
+                                        </span>
+                                    ) : null}
+                                </Button>
+                                <div
+                                    className={cn(
+                                        'w-full flex-wrap items-center gap-3 sm:flex sm:w-auto',
+                                        showFilters ? 'flex' : 'hidden',
+                                    )}
+                                >
+                                    {regions.length > 0 ? (
+                                        <label className="flex items-center gap-2 text-xs text-ink-3">
+                                            Región
+                                            <select
+                                                value={filters.region}
+                                                onChange={(e) =>
+                                                    apply({
+                                                        region: e.target.value,
+                                                    })
+                                                }
+                                                className={control}
+                                            >
+                                                <option value="">Todas</option>
+                                                {regions.map((r) => (
+                                                    <option
+                                                        key={r.id}
+                                                        value={r.id}
+                                                    >
+                                                        {r.name}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </label>
+                                    ) : null}
+                                    <div className="flex w-full items-center gap-2 text-xs text-ink-3 sm:w-auto">
+                                        <label
+                                            htmlFor="f-del"
+                                            className="shrink-0"
                                         >
-                                            <option value="">Todas</option>
-                                            {regions.map((r) => (
-                                                <option key={r.id} value={r.id}>
-                                                    {r.name}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </label>
-                                ) : null}
-                                <div className="flex w-full items-center gap-2 text-xs text-ink-3 sm:w-auto">
-                                    <label htmlFor="f-del" className="shrink-0">
-                                        Creada del
-                                    </label>
-                                    <input
-                                        id="f-del"
-                                        type="date"
-                                        value={filters.from}
-                                        max={filters.to || undefined}
-                                        onChange={(e) =>
-                                            apply({ from: e.target.value })
-                                        }
-                                        className={cn(
-                                            control,
-                                            'w-full min-w-0 tabular-nums sm:w-[140px]',
-                                        )}
-                                    />
-                                    <label htmlFor="f-al">al</label>
-                                    <input
-                                        id="f-al"
-                                        type="date"
-                                        value={filters.to}
-                                        min={filters.from || undefined}
-                                        onChange={(e) =>
-                                            apply({ to: e.target.value })
-                                        }
-                                        className={cn(
-                                            control,
-                                            'w-full min-w-0 tabular-nums sm:w-[140px]',
-                                        )}
-                                    />
+                                            Creada del
+                                        </label>
+                                        <input
+                                            id="f-del"
+                                            type="date"
+                                            value={filters.from}
+                                            max={filters.to || undefined}
+                                            onChange={(e) =>
+                                                apply({ from: e.target.value })
+                                            }
+                                            className={cn(
+                                                control,
+                                                'w-full min-w-0 tabular-nums sm:w-[140px]',
+                                            )}
+                                        />
+                                        <label htmlFor="f-al">al</label>
+                                        <input
+                                            id="f-al"
+                                            type="date"
+                                            value={filters.to}
+                                            min={filters.from || undefined}
+                                            onChange={(e) =>
+                                                apply({ to: e.target.value })
+                                            }
+                                            className={cn(
+                                                control,
+                                                'w-full min-w-0 tabular-nums sm:w-[140px]',
+                                            )}
+                                        />
+                                    </div>
+                                    <Button variant="outline" asChild>
+                                        {/* Descarga normal, no visita de Inertia. */}
+                                        <a href={exportHref}>
+                                            <Download />
+                                            Exportar a Excel
+                                        </a>
+                                    </Button>
                                 </div>
                             </div>
-                            <Button variant="outline" asChild>
-                                {/* Descarga normal, no visita de Inertia. */}
-                                <a href={exportHref}>
-                                    <Download />
-                                    Exportar a Excel
-                                </a>
-                            </Button>
                         </div>
                         <div
                             role="group"
@@ -416,6 +449,14 @@ export default function ExpenseRequestsIndex({
                                             )}
                                             className="flex min-h-16 flex-col gap-1 px-4 py-3 hover:bg-paper"
                                         >
+                                            <span className="flex items-center justify-between gap-2">
+                                                <StatusBadge
+                                                    status={r.status}
+                                                />
+                                                <span className="text-xs text-ink-3 tabular-nums">
+                                                    {formatDate(r.created_at)}
+                                                </span>
+                                            </span>
                                             <span className="flex items-baseline justify-between gap-2">
                                                 <span className="truncate font-medium">
                                                     {r.concept_label}
@@ -426,14 +467,16 @@ export default function ExpenseRequestsIndex({
                                                     }
                                                 />
                                             </span>
-                                            <span className="flex items-center justify-between gap-2 text-[13px]">
-                                                <StatusBadge
-                                                    status={r.status}
-                                                />
-                                                <span className="t-folio min-w-0 truncate text-ink-3">
-                                                    {r.folio ?? `#${r.id}`} ·{' '}
-                                                    {formatDate(r.created_at)}
+                                            <span className="truncate text-[13px] text-ink-3">
+                                                <span className="t-folio text-xs">
+                                                    {r.folio ?? `#${r.id}`}
                                                 </span>
+                                                {r.requester_name
+                                                    ? ` · ${r.requester_name}`
+                                                    : ''}
+                                                {r.is_reimbursement
+                                                    ? ' · reembolso'
+                                                    : ''}
                                             </span>
                                         </Link>
                                     </li>

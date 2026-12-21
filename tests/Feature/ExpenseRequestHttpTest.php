@@ -227,7 +227,7 @@ class ExpenseRequestHttpTest extends TestCase
     public function test_expense_request_export_downloads_only_visible_requests(): void
     {
         $user = User::factory()->create();
-        ExpenseRequest::factory()->create(['user_id' => $user->id, 'folio' => 'EXP-MIA']);
+        ExpenseRequest::factory()->create(['user_id' => $user->id, 'folio' => 'EXP-MIA', 'status' => ExpenseRequestStatus::SettlementPending]);
         ExpenseRequest::factory()->create(['folio' => 'EXP-AJENA']);
 
         $response = $this->actingAs($user)->get(route('expense-requests.export'));
@@ -243,6 +243,7 @@ class ExpenseRequestHttpTest extends TestCase
         unlink($path);
 
         $this->assertStringContainsString('EXP-MIA', $sheet);
+        $this->assertStringContainsString('Por cuadrar', $sheet);
         $this->assertStringNotContainsString('EXP-AJENA', $sheet);
     }
 

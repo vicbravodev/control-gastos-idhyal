@@ -38,7 +38,7 @@ final class ExpenseRequestExporter
                         $r->is_reimbursement ? 'Reembolso' : 'Anticipo',
                         ExpenseRequestList::region($r),
                         $r->created_at?->format('Y-m-d') ?? '',
-                        $r->status->label(),
+                        ExpenseRequestList::LABELS[$r->status->value] ?? $r->status->label(),
                         $r->requested_amount_cents / 100,
                         $r->approved_amount_cents === null ? '' : $r->approved_amount_cents / 100,
                     ]));

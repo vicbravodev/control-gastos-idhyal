@@ -245,7 +245,12 @@ class MaterialityEvidenceTest extends TestCase
             ->assertRedirect();
 
         $this->assertSame(0, ExpenseReportEvidence::query()->count());
-        Storage::disk('local')->assertMissing($path);
+        $this->assertSoftDeleted($evidence);
+        $this->assertSame($requester->id, ExpenseReportEvidence::withTrashed()->find($evidence->id)->deleted_by_user_id);
+        // Nada se borra: el adjunto queda marcado con quién lo quitó y el archivo se conserva (CFF).
+        $this->assertSoftDeleted($evidence->attachment);
+        $this->assertSame($requester->id, $evidence->attachment->fresh()->deleted_by_user_id);
+        Storage::disk('local')->assertExists($path);
     }
 
     public function test_viaticos_request_requires_trip_details(): void

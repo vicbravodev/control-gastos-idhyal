@@ -162,6 +162,20 @@ class ExpenseRequest extends Model
     /**
      * @return MorphMany<Attachment, $this>
      */
+    /**
+     * Carpeta de los archivos de la solicitud en el disco por omisión: solicitudes/{año}/{folio}/{tipo}.
+     * Todo lo de un folio queda junto; la marca la pone la raíz del disco.
+     */
+    public function filesDirectory(string $type): string
+    {
+        return sprintf(
+            'solicitudes/%d/%s/%s',
+            ($this->created_at ?? now())->year,
+            $this->folio ?? 'sin-folio-'.$this->getKey(),
+            $type,
+        );
+    }
+
     public function attachments(): MorphMany
     {
         return $this->morphMany(Attachment::class, 'attachable');

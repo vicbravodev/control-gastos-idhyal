@@ -127,7 +127,7 @@ final class SubmitExpenseReportForReview
             $this->attachments->storeKind($report, $actor, $pdf, 'pdf');
 
             if ($documentType === ExpenseReportDocumentType::Recibo) {
-                $this->attachments->removeKind($report->fresh(), 'xml');
+                $this->attachments->removeKind($report->fresh(), 'xml', $actor);
             } elseif ($xml !== null) {
                 $report = $report->fresh();
                 $this->attachments->storeKind($report, $actor, $xml, 'xml');

@@ -1,13 +1,13 @@
 import { Head, Link, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import VacationRuleController from '@/actions/App/Http/Controllers/VacationRules/VacationRuleController';
+import { BlackoutDatesField } from '@/components/blackout-dates-field';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
 import AppLayout from '@/layouts/app-layout';
 import { dashboard } from '@/routes';
 import type { BreadcrumbItem } from '@/types';
@@ -257,21 +257,12 @@ export default function VacationRulesCreate() {
                                 </div>
                             </div>
                             <div className="grid gap-2">
-                                <Label htmlFor="blackout_dates">
-                                    Fechas bloqueadas (opcional, AAAA-MM-DD)
-                                </Label>
-                                <Textarea
-                                    id="blackout_dates"
+                                <Label>Fechas bloqueadas (opcional)</Label>
+                                <BlackoutDatesField
                                     value={data.blackout_dates}
-                                    onChange={(e) =>
-                                        setData(
-                                            'blackout_dates',
-                                            e.target.value,
-                                        )
+                                    onChange={(json) =>
+                                        setData('blackout_dates', json)
                                     }
-                                    rows={3}
-                                    placeholder='["2026-12-24"]'
-                                    className="font-mono text-sm"
                                 />
                                 <InputError message={errors.blackout_dates} />
                             </div>

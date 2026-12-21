@@ -1,11 +1,9 @@
 import { usePage } from '@inertiajs/react';
 import DepartmentController from '@/actions/App/Http/Controllers/Admin/DepartmentController';
-import HolidayController from '@/actions/App/Http/Controllers/Admin/HolidayController';
 import RegionController from '@/actions/App/Http/Controllers/Admin/RegionController';
 import RoleController from '@/actions/App/Http/Controllers/Admin/RoleController';
 import StaffUserController from '@/actions/App/Http/Controllers/Admin/StaffUserController';
 import StateController from '@/actions/App/Http/Controllers/Admin/StateController';
-import VacationReportController from '@/actions/App/Http/Controllers/Admin/VacationReportController';
 import ApprovalPolicyController from '@/actions/App/Http/Controllers/ApprovalPolicies/ApprovalPolicyController';
 import BudgetController from '@/actions/App/Http/Controllers/Budgets/BudgetController';
 import ExpenseConceptController from '@/actions/App/Http/Controllers/ExpenseConcepts/ExpenseConceptController';
@@ -15,9 +13,6 @@ import ExpenseRequestController from '@/actions/App/Http/Controllers/ExpenseRequ
 import ExpenseRequestPaymentController from '@/actions/App/Http/Controllers/ExpenseRequests/ExpenseRequestPaymentController';
 import ExpenseRequestSettlementController from '@/actions/App/Http/Controllers/ExpenseRequests/ExpenseRequestSettlementController';
 import ExpenseAnalyticsController from '@/actions/App/Http/Controllers/Reports/ExpenseAnalyticsController';
-import VacationRequestApprovalController from '@/actions/App/Http/Controllers/VacationRequests/VacationRequestApprovalController';
-import VacationRequestController from '@/actions/App/Http/Controllers/VacationRequests/VacationRequestController';
-import VacationRuleController from '@/actions/App/Http/Controllers/VacationRules/VacationRuleController';
 import { dashboard } from '@/routes';
 
 export type NavLink = { label: string; href: string };
@@ -47,15 +42,7 @@ const OWNED: [Section['id'], string[]][] = [
     ['solicitudes', ['/expense-requests']],
     ['presupuestos', ['/budgets']],
     ['reportes', ['/reports', '/admin/reports']],
-    [
-        'admin',
-        [
-            '/admin',
-            '/expense-concepts',
-            '/approval-policies',
-            '/vacation-rules',
-        ],
-    ],
+    ['admin', ['/admin', '/expense-concepts', '/approval-policies']],
 ];
 
 const nonEmpty = <T extends { links: unknown[] }>(groups: T[]) =>
@@ -113,13 +100,6 @@ export function useNavigation() {
         });
     }
 
-    if (has('report.vacations.view')) {
-        reportesTabs.push({
-            label: 'Vacaciones',
-            href: VacationReportController.index.url(),
-        });
-    }
-
     const adminGroups = nonEmpty([
         {
             label: 'Personas',
@@ -161,20 +141,6 @@ export function useNavigation() {
                 has('approval_policy.view_any', 'approval_policy.manage') && {
                     label: 'Políticas de aprobación',
                     href: ApprovalPolicyController.index.url(),
-                },
-            ].filter(Boolean) as NavLink[],
-        },
-        {
-            // ponytail: vacaciones sale de la app; estas ligas se van cuando se quite el módulo.
-            label: 'Vacaciones',
-            links: [
-                has('vacation_rule.manage') && {
-                    label: 'Reglas de vacaciones',
-                    href: VacationRuleController.index.url(),
-                },
-                has('admin.holidays.manage') && {
-                    label: 'Días festivos',
-                    href: HolidayController.index.url(),
                 },
             ].filter(Boolean) as NavLink[],
         },
@@ -224,25 +190,10 @@ export function useNavigation() {
         prefixes.some((p) => path === p || path.startsWith(`${p}/`)),
     )?.[0];
 
-    const vacaciones: NavLink[] = [
-        {
-            label: 'Mis vacaciones',
-            href: VacationRequestController.index.url(),
-        },
-    ];
-
-    if (has('vacation_request.approve', 'vacation_request.reject')) {
-        vacaciones.push({
-            label: 'Vacaciones por aprobar',
-            href: VacationRequestApprovalController.pending.url(),
-        });
-    }
-
     return {
         path,
         sections,
         active: sections.find((s) => s.id === activeId),
-        vacaciones,
         newRequestHref: ExpenseRequestController.create.url(),
     };
 }

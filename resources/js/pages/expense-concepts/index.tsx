@@ -1,24 +1,16 @@
-import { Head, Link, router } from '@inertiajs/react';
-import { Layers3, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Head, router, useForm } from '@inertiajs/react';
+import { Lock, Search, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-
+import type { FormEvent } from 'react';
 import ExpenseConceptController from '@/actions/App/Http/Controllers/ExpenseConcepts/ExpenseConceptController';
 import ConfirmationDialog from '@/components/confirmation-dialog';
-import { EmptyState } from '@/components/empty-state';
-import { PageHeader } from '@/components/idhyal';
-import { TableToolbar } from '@/components/table-toolbar';
-import { Badge } from '@/components/ui/badge';
+import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from '@/components/ui/table';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/app-layout';
-import { dashboard } from '@/routes';
+import { cn } from '@/lib/utils';
 import type { BreadcrumbItem } from '@/types';
 
 type ConceptRow = {
@@ -29,179 +21,366 @@ type ConceptRow = {
     expense_requests_count: number;
 };
 
+type Filter = 'all' | 'active' | 'inactive';
+
 const breadcrumbs: BreadcrumbItem[] = [
-    { title: 'Dashboard', href: dashboard() },
-    {
-        title: 'Conceptos de gasto',
-        href: ExpenseConceptController.index.url(),
-    },
+    { title: 'Conceptos de gasto', href: ExpenseConceptController.index.url() },
 ];
+
+export function ActivePill({ active }: { active: boolean }) {
+    return (
+        <span
+            className={cn(
+                'inline-flex items-center gap-1.5 rounded-xs px-1.5 py-0.5 text-xs',
+                active ? 'bg-done-soft text-done-ink' : 'bg-sunken text-ink-3',
+            )}
+        >
+            <span
+                className={cn(
+                    'size-1.5 rounded-full',
+                    active ? 'bg-done-solid' : 'bg-ink-3',
+                )}
+            />
+            {active ? 'Activo' : 'Inactivo'}
+        </span>
+    );
+}
+
+/** Alta o edición en el panel lateral: con `concept` edita, sin él da de alta. */
+function ConceptPanel({
+    concept,
+    nextSortOrder,
+    onDone,
+}: {
+    concept: ConceptRow | null;
+    nextSortOrder: number;
+    onDone: () => void;
+}) {
+    const { data, setData, post, put, processing, errors, reset } = useForm({
+        name: concept?.name ?? '',
+        sort_order: concept?.sort_order ?? nextSortOrder,
+        is_active: concept?.is_active ?? true,
+    });
+
+    function submit(e: FormEvent) {
+        e.preventDefault();
+        const options = {
+            preserveScroll: true,
+            onSuccess: () => {
+                reset();
+                onDone();
+            },
+        };
+
+        if (concept) {
+            put(ExpenseConceptController.update.url(concept.id), options);
+        } else {
+            post(ExpenseConceptController.store.url(), options);
+        }
+    }
+
+    return (
+        <form
+            onSubmit={submit}
+            className="overflow-hidden rounded-md border border-line bg-sheet lg:sticky lg:top-4"
+        >
+            <div className="border-b border-line px-5 py-3">
+                {concept ? (
+                    <span className="t-overline">Editar concepto</span>
+                ) : null}
+                <p className="font-semibold">
+                    {concept ? concept.name : 'Nuevo concepto'}
+                </p>
+            </div>
+            <div className="flex flex-col gap-4 p-5">
+                <div className="grid gap-2">
+                    <Label htmlFor="name">Nombre</Label>
+                    <Input
+                        id="name"
+                        value={data.name}
+                        onChange={(e) => setData('name', e.target.value)}
+                        placeholder="Mantenimiento de vehículos"
+                        autoComplete="off"
+                        required
+                    />
+                    <p className="text-xs text-ink-3">
+                        Así lo verá quien haga la solicitud.
+                    </p>
+                    <InputError message={errors.name} />
+                </div>
+                <div className="grid gap-2">
+                    <Label htmlFor="sort_order">Orden</Label>
+                    <Input
+                        id="sort_order"
+                        type="number"
+                        min={0}
+                        className="w-32 tabular-nums"
+                        value={data.sort_order}
+                        onChange={(e) =>
+                            setData('sort_order', Number(e.target.value))
+                        }
+                    />
+                    <p className="text-xs text-ink-3">
+                        Posición en la lista; el menor va primero.
+                    </p>
+                    <InputError message={errors.sort_order} />
+                </div>
+                <label className="flex items-start gap-2.5">
+                    <Checkbox
+                        className="mt-0.5"
+                        checked={data.is_active}
+                        onCheckedChange={(v) =>
+                            setData('is_active', v === true)
+                        }
+                    />
+                    <span>
+                        <span className="block text-sm">Activo</span>
+                        <span className="block text-xs text-ink-3">
+                            Se ofrece en solicitudes nuevas.
+                        </span>
+                    </span>
+                </label>
+            </div>
+            <div className="flex justify-end gap-2 border-t border-line bg-sunken px-5 py-3">
+                {concept ? (
+                    <Button type="button" variant="outline" onClick={onDone}>
+                        Cancelar
+                    </Button>
+                ) : null}
+                <Button type="submit" disabled={processing}>
+                    Guardar concepto
+                </Button>
+            </div>
+        </form>
+    );
+}
 
 export default function ExpenseConceptsIndex({
     concepts,
-    filters,
+    nextSortOrder,
 }: {
     concepts: ConceptRow[];
-    filters: Record<string, string>;
+    nextSortOrder: number;
 }) {
-    const [deleteTarget, setDeleteTarget] = useState<ConceptRow | null>(null);
+    const [filter, setFilter] = useState<Filter>('all');
+    const [search, setSearch] = useState('');
+    const [editing, setEditing] = useState<ConceptRow | null>(null);
+    const [toDelete, setToDelete] = useState<ConceptRow | null>(null);
     const [deleting, setDeleting] = useState(false);
 
-    function handleConfirmDelete() {
-        if (!deleteTarget) {
-            return;
-        }
-
-        setDeleting(true);
-        router.delete(ExpenseConceptController.destroy.url(deleteTarget.id), {
-            preserveScroll: true,
-            onFinish: () => {
-                setDeleting(false);
-                setDeleteTarget(null);
-            },
-        });
-    }
+    const counts = {
+        all: concepts.length,
+        active: concepts.filter((c) => c.is_active).length,
+        inactive: concepts.filter((c) => !c.is_active).length,
+    };
+    const q = search.trim().toLocaleLowerCase('es');
+    const rows = concepts.filter(
+        (c) =>
+            (filter === 'all' || c.is_active === (filter === 'active')) &&
+            (!q || c.name.toLocaleLowerCase('es').includes(q)),
+    );
+    const requests = rows.reduce((s, c) => s + c.expense_requests_count, 0);
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Conceptos de gasto" />
-            <div className="flex animate-fade-in flex-col gap-5 p-4 sm:p-6">
-                <PageHeader
-                    eyebrow="Administración"
-                    title="Conceptos de gasto"
-                    subtitle="Catálogo normalizado para clasificar solicitudes. Los solicitantes eligen de la lista; puedes desactivar sin borrar el historial."
-                    actions={
-                        <Button asChild>
-                            <Link href={ExpenseConceptController.create.url()}>
-                                <Plus />
-                                Nuevo concepto
-                            </Link>
-                        </Button>
-                    }
-                />
-
-                <div className="rounded-xl border border-border bg-card p-3.5">
-                    <TableToolbar
-                        currentUrl={ExpenseConceptController.index.url()}
-                        filters={filters}
-                        searchPlaceholder="Buscar por nombre…"
-                        filterDefinitions={[
-                            {
-                                key: 'active',
-                                label: 'Estado',
-                                options: [
-                                    { value: '1', label: 'Activo' },
-                                    { value: '0', label: 'Inactivo' },
-                                ],
-                                allLabel: 'Todos',
-                            },
-                        ]}
-                    />
+            <div className="flex flex-col gap-6 p-4 sm:p-6">
+                <div className="flex flex-col gap-1">
+                    <span className="t-overline">Administración · Reglas</span>
+                    <h1 className="t-h1">Conceptos de gasto</h1>
+                    <p className="text-ink-3">
+                        La lista de la que elige quien pide dinero. Desactiva un
+                        concepto para retirarlo sin perder su historial.
+                    </p>
                 </div>
 
-                <div className="overflow-hidden rounded-xl border border-border bg-card">
-                    {concepts.length === 0 ? (
-                        <EmptyState
-                            icon={Layers3}
-                            title="Sin conceptos"
-                            description="Crea el primer concepto para que las solicitudes usen el catálogo."
-                        />
-                    ) : (
-                        <Table>
-                            <TableHeader>
-                                <TableRow className="bg-[var(--card-soft)]">
-                                    <TableHead className="w-[48%]">
-                                        Nombre
-                                    </TableHead>
-                                    <TableHead>Orden</TableHead>
-                                    <TableHead>Estado</TableHead>
-                                    <TableHead className="text-right">
-                                        Solicitudes
-                                    </TableHead>
-                                    <TableHead className="w-[120px] text-right">
-                                        Acciones
-                                    </TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {concepts.map((row) => (
-                                    <TableRow key={row.id}>
-                                        <TableCell className="font-medium">
-                                            {row.name}
-                                        </TableCell>
-                                        <TableCell className="t-num text-muted-foreground">
-                                            {row.sort_order}
-                                        </TableCell>
-                                        <TableCell>
-                                            {row.is_active ? (
-                                                <span className="inline-flex items-center rounded-full bg-[var(--success-bg)] px-2.5 py-0.5 text-xs font-semibold text-[var(--success-fg)]">
-                                                    Activo
-                                                </span>
-                                            ) : (
-                                                <Badge variant="secondary">
-                                                    Inactivo
-                                                </Badge>
+                <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+                    <section className="overflow-hidden rounded-md border border-line bg-sheet">
+                        <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-4">
+                            {(
+                                [
+                                    ['all', 'Todos'],
+                                    ['active', 'Activos'],
+                                    ['inactive', 'Inactivos'],
+                                ] as const
+                            ).map(([v, label]) => (
+                                <button
+                                    key={v}
+                                    type="button"
+                                    aria-pressed={filter === v}
+                                    onClick={() => setFilter(v)}
+                                    className="group inline-flex h-8 items-center gap-1.5 rounded-sm border border-line-strong bg-sheet px-2.5 text-sm aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-sheet"
+                                >
+                                    {label}
+                                    <span className="text-ink-3 tabular-nums group-aria-pressed:text-sheet/70">
+                                        {counts[v]}
+                                    </span>
+                                </button>
+                            ))}
+                            <label className="ms-auto flex h-9 w-60 items-center gap-2 rounded-sm border border-line-strong bg-sheet px-2.5">
+                                <Search
+                                    className="size-4 text-ink-3"
+                                    aria-hidden
+                                />
+                                <input
+                                    value={search}
+                                    onChange={(e) => setSearch(e.target.value)}
+                                    placeholder="Nombre del concepto"
+                                    aria-label="Buscar concepto"
+                                    autoComplete="off"
+                                    className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-ink-3"
+                                />
+                            </label>
+                        </div>
+                        <div className="overflow-x-auto">
+                            <table className="w-full min-w-[600px] text-sm">
+                                <thead className="bg-sunken text-left">
+                                    <tr className="t-overline">
+                                        <th className="px-5 py-2.5 font-medium">
+                                            Concepto
+                                        </th>
+                                        <th className="px-3 py-2.5 text-right font-medium">
+                                            Orden
+                                        </th>
+                                        <th className="px-3 py-2.5 font-medium">
+                                            Estado
+                                        </th>
+                                        <th className="px-3 py-2.5 text-right font-medium">
+                                            Solicitudes
+                                        </th>
+                                        <th className="px-5 py-2.5 text-right font-medium">
+                                            Acciones
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-line">
+                                    {rows.map((c) => (
+                                        <tr
+                                            key={c.id}
+                                            className={cn(
+                                                'hover:bg-paper',
+                                                editing?.id === c.id &&
+                                                    'bg-brand-soft/50',
                                             )}
-                                        </TableCell>
-                                        <TableCell className="t-num text-right">
-                                            {row.expense_requests_count}
-                                        </TableCell>
-                                        <TableCell className="text-right">
-                                            <div className="flex justify-end gap-1">
-                                                <Button
-                                                    variant="ghost"
-                                                    size="icon"
-                                                    asChild
-                                                >
-                                                    <Link
-                                                        href={ExpenseConceptController.edit.url(
-                                                            row.id,
-                                                        )}
+                                        >
+                                            <td className="px-5 py-3 font-medium">
+                                                {c.name}
+                                            </td>
+                                            <td className="px-3 py-3 text-right text-ink-2 tabular-nums">
+                                                {c.sort_order}
+                                            </td>
+                                            <td className="px-3 py-3">
+                                                <ActivePill
+                                                    active={c.is_active}
+                                                />
+                                            </td>
+                                            <td className="px-3 py-3 text-right tabular-nums">
+                                                {c.expense_requests_count}
+                                            </td>
+                                            <td className="px-5 py-3">
+                                                <span className="flex justify-end gap-2">
+                                                    <Button
+                                                        variant="outline"
+                                                        size="sm"
+                                                        onClick={() =>
+                                                            setEditing(c)
+                                                        }
                                                     >
-                                                        <Pencil className="size-4" />
-                                                        <span className="sr-only">
-                                                            Editar
-                                                        </span>
-                                                    </Link>
-                                                </Button>
-                                                <Button
-                                                    variant="ghost"
-                                                    size="icon"
-                                                    disabled={
-                                                        row.expense_requests_count >
-                                                        0
-                                                    }
-                                                    onClick={() =>
-                                                        setDeleteTarget(row)
-                                                    }
-                                                >
-                                                    <Trash2 className="size-4" />
-                                                    <span className="sr-only">
-                                                        Eliminar
-                                                    </span>
-                                                </Button>
-                                            </div>
-                                        </TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    )}
+                                                        Editar
+                                                    </Button>
+                                                    <Button
+                                                        variant="outline"
+                                                        size="icon"
+                                                        className="size-8 text-danger-ink"
+                                                        disabled={
+                                                            c.expense_requests_count >
+                                                            0
+                                                        }
+                                                        aria-label={`Eliminar ${c.name}`}
+                                                        title={
+                                                            c.expense_requests_count >
+                                                            0
+                                                                ? 'Tiene solicitudes: desactívalo en su lugar'
+                                                                : undefined
+                                                        }
+                                                        onClick={() =>
+                                                            setToDelete(c)
+                                                        }
+                                                    >
+                                                        <Trash2 />
+                                                    </Button>
+                                                </span>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                    {rows.length === 0 ? (
+                                        <tr>
+                                            <td
+                                                colSpan={5}
+                                                className="px-5 py-10 text-center text-ink-3"
+                                            >
+                                                No hay conceptos con estos
+                                                filtros.
+                                            </td>
+                                        </tr>
+                                    ) : null}
+                                </tbody>
+                                <tfoot className="border-t-2 border-ink font-semibold">
+                                    <tr>
+                                        <td className="px-5 py-2.5" colSpan={3}>
+                                            {rows.length}{' '}
+                                            {rows.length === 1
+                                                ? 'concepto'
+                                                : 'conceptos'}
+                                        </td>
+                                        <td className="px-3 py-2.5 text-right tabular-nums">
+                                            {requests}
+                                        </td>
+                                        <td />
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                        <p className="flex items-center gap-2 border-t border-line px-5 py-3 text-[13px] text-ink-3">
+                            <Lock className="size-3.5" aria-hidden />
+                            Un concepto con solicitudes no se puede eliminar;
+                            desactívalo.
+                        </p>
+                    </section>
+
+                    <ConceptPanel
+                        key={editing?.id ?? `nuevo-${nextSortOrder}`}
+                        concept={editing}
+                        nextSortOrder={nextSortOrder}
+                        onDone={() => setEditing(null)}
+                    />
                 </div>
             </div>
             <ConfirmationDialog
-                open={deleteTarget !== null}
-                onOpenChange={(open) => {
-                    if (!open) {
-                        setDeleteTarget(null);
-                    }
-                }}
-                title="Eliminar concepto"
-                description="¿Eliminar este concepto? Solo es posible si no hay solicitudes vinculadas."
+                open={toDelete !== null}
+                onOpenChange={(o) => !o && setToDelete(null)}
+                title={`¿Eliminar ${toDelete?.name ?? ''}?`}
+                description="No tiene solicitudes. Esta acción no se puede deshacer."
                 confirmLabel="Eliminar"
                 variant="destructive"
                 processing={deleting}
-                onConfirm={handleConfirmDelete}
+                onConfirm={() => {
+                    if (!toDelete) {
+                        return;
+                    }
+
+                    setDeleting(true);
+                    router.delete(
+                        ExpenseConceptController.destroy.url(toDelete.id),
+                        {
+                            preserveScroll: true,
+                            onFinish: () => {
+                                setDeleting(false);
+                                setToDelete(null);
+                            },
+                        },
+                    );
+                }}
             />
         </AppLayout>
     );

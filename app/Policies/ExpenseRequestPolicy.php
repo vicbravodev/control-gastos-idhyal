@@ -15,6 +15,7 @@ use App\Models\ExpenseRequestApproval;
 use App\Models\Payment;
 use App\Models\Settlement;
 use App\Models\User;
+use App\Services\Approvals\ApprovalTerritory;
 use App\Services\Approvals\CanUserActOnApproval;
 
 class ExpenseRequestPolicy
@@ -59,7 +60,8 @@ class ExpenseRequestPolicy
                         ->where('approver_id', $user->id);
                 });
             })
-            ->exists();
+            ->get()
+            ->contains(fn ($approval): bool => ApprovalTerritory::covers($user, $approval));
     }
 
     public function create(User $user): bool

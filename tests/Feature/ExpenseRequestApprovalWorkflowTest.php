@@ -10,8 +10,12 @@ use App\Models\ApprovalPolicy;
 use App\Models\ApprovalPolicyStep;
 use App\Models\DocumentEvent;
 use App\Models\ExpenseRequest;
+use App\Models\Region;
 use App\Models\Role;
+use App\Models\State;
 use App\Models\User;
+use App\Services\Approvals\ApprovalTerritory;
+use App\Services\Approvals\CanUserActOnApproval;
 use App\Services\Approvals\Exceptions\InvalidApprovalStateException;
 use App\Services\Approvals\Exceptions\NoActiveApprovalPolicyException;
 use App\Services\Approvals\ExpenseRequestApprovalService;
@@ -321,5 +325,43 @@ class ExpenseRequestApprovalWorkflowTest extends TestCase
         $service->approve($step2->fresh(), $contaUser);
 
         $this->assertSame(ExpenseRequestStatus::PendingPayment, $expense->fresh()->status);
+    }
+
+    public function test_role_approvers_are_limited_to_their_territory(): void
+    {
+        $this->seedRoles();
+        $this->createExpensePolicyWithTwoAndSteps();
+
+        $north = Region::query()->create(['code' => 'N', 'name' => 'Norte']);
+        $south = Region::query()->create(['code' => 'S', 'name' => 'Sur']);
+        $northA = State::query()->create(['code' => 'NA', 'name' => 'Norte A', 'region_id' => $north->id]);
+        $northB = State::query()->create(['code' => 'NB', 'name' => 'Norte B', 'region_id' => $north->id]);
+
+        $requester = User::factory()->forRole('asesor')->create(['region_id' => $north->id, 'state_id' => $northA->id]);
+        $expense = ExpenseRequest::factory()->create([
+            'user_id' => $requester->id,
+            'status' => ExpenseRequestStatus::Submitted,
+            'requested_amount_cents' => 10_000,
+        ]);
+        app(ExpenseRequestApprovalService::class)->startWorkflow($expense);
+        $step1 = $expense->approvals()->where('step_order', 1)->firstOrFail();
+        $step2 = $expense->approvals()->where('step_order', 2)->firstOrFail();
+
+        $coordNorth = User::factory()->forRole('coord_regional')->create(['region_id' => $north->id]);
+        $coordSouth = User::factory()->forRole('coord_regional')->create(['region_id' => $south->id]);
+        $this->assertTrue($coordNorth->can('approve', $step1));
+        $this->assertFalse($coordSouth->can('approve', $step1));
+
+        // Contabilidad, sin territorio, aprueba en todo el país.
+        $conta = User::factory()->forRole('contabilidad')->create();
+        $this->assertTrue(app(CanUserActOnApproval::class)->check($conta, $step2));
+
+        // Un coordinador estatal solo cubre su estado.
+        $this->assertTrue(ApprovalTerritory::covers(
+            User::factory()->create(['region_id' => $north->id, 'state_id' => $northA->id]), $step1,
+        ));
+        $this->assertFalse(ApprovalTerritory::covers(
+            User::factory()->create(['region_id' => $north->id, 'state_id' => $northB->id]), $step1,
+        ));
     }
 }

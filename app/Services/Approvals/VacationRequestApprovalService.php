@@ -7,6 +7,7 @@ use App\Enums\ApprovalInstanceStatus;
 use App\Enums\ApprovalPolicyDocumentType;
 use App\Enums\DocumentEventType;
 use App\Enums\VacationRequestStatus;
+use App\Models\ApprovalPolicyStep;
 use App\Models\DocumentEvent;
 use App\Models\User;
 use App\Models\VacationRequest;
@@ -14,6 +15,7 @@ use App\Models\VacationRequestApproval;
 use App\Services\Approvals\Exceptions\InvalidApprovalStateException;
 use App\Services\Approvals\Exceptions\NoActiveApprovalPolicyException;
 use App\Services\VacationRequests\VacationRequestNotificationDispatcher;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
@@ -44,6 +46,7 @@ class VacationRequestApprovalService
                     'step_order' => $step->step_order,
                     'approver_type' => $step->approver_type,
                     'approver_id' => $step->approver_id,
+                    'step_mode' => $step->step_mode,
                     'status' => ApprovalInstanceStatus::Pending,
                 ]);
             }
@@ -78,15 +81,8 @@ class VacationRequestApprovalService
                 throw new InvalidApprovalStateException('This approval step is not pending.');
             }
 
-            $policy = $this->resolver->resolve(
-                ApprovalPolicyDocumentType::VacationRequest,
-                $vacationRequest->user,
-            );
-
             $approvals = $vacationRequest->approvals->sortBy('step_order')->values();
-            ApprovalChainValidator::assertApprovalsMatchPolicy($approvals, $policy);
-
-            $orderedSteps = $policy->steps->sortBy('step_order')->values();
+            $orderedSteps = $this->stepsFor($vacationRequest, $approvals);
             $groups = ApprovalStepGrouper::stepOrderGroups($orderedSteps);
             $activeIndex = ApprovalStepGrouper::firstIncompleteGroupIndex($approvals, $groups, $orderedSteps);
             if ($activeIndex === null) {
@@ -158,15 +154,8 @@ class VacationRequestApprovalService
                 throw new InvalidApprovalStateException('This approval step is not pending.');
             }
 
-            $policy = $this->resolver->resolve(
-                ApprovalPolicyDocumentType::VacationRequest,
-                $vacationRequest->user,
-            );
-
             $approvals = $vacationRequest->approvals->sortBy('step_order')->values();
-            ApprovalChainValidator::assertApprovalsMatchPolicy($approvals, $policy);
-
-            $orderedSteps = $policy->steps->sortBy('step_order')->values();
+            $orderedSteps = $this->stepsFor($vacationRequest, $approvals);
             $groups = ApprovalStepGrouper::stepOrderGroups($orderedSteps);
             $activeIndex = ApprovalStepGrouper::firstIncompleteGroupIndex($approvals, $groups, $orderedSteps);
             if ($activeIndex === null) {
@@ -224,13 +213,8 @@ class VacationRequestApprovalService
         }
 
         try {
-            $policy = $this->resolver->resolve(
-                ApprovalPolicyDocumentType::VacationRequest,
-                $vacationRequest->user,
-            );
             $approvals = $vacationRequest->approvals->sortBy('step_order')->values();
-            ApprovalChainValidator::assertApprovalsMatchPolicy($approvals, $policy);
-            $orderedSteps = $policy->steps->sortBy('step_order')->values();
+            $orderedSteps = $this->stepsFor($vacationRequest, $approvals);
             $groups = ApprovalStepGrouper::stepOrderGroups($orderedSteps);
             $activeIndex = ApprovalStepGrouper::firstIncompleteGroupIndex($approvals, $groups, $orderedSteps);
             if ($activeIndex === null) {
@@ -242,5 +226,31 @@ class VacationRequestApprovalService
         } catch (InvalidApprovalStateException|NoActiveApprovalPolicyException) {
             return false;
         }
+    }
+
+    /**
+     * Pasos de la cadena: la copia guardada en las filas, o la política vigente
+     * (validada) para filas anteriores a esa copia.
+     *
+     * @param  Collection<int, VacationRequestApproval>  $approvals
+     * @return Collection<int, ApprovalPolicyStep>
+     *
+     * @throws InvalidApprovalStateException
+     * @throws NoActiveApprovalPolicyException
+     */
+    private function stepsFor(VacationRequest $vacationRequest, Collection $approvals): Collection
+    {
+        $snapshot = ApprovalChainSnapshot::steps($approvals);
+        if ($snapshot !== null) {
+            return $snapshot;
+        }
+
+        $policy = $this->resolver->resolve(
+            ApprovalPolicyDocumentType::VacationRequest,
+            $vacationRequest->user,
+        );
+        ApprovalChainValidator::assertApprovalsMatchPolicy($approvals, $policy);
+
+        return $policy->steps->sortBy('step_order')->values();
     }
 }

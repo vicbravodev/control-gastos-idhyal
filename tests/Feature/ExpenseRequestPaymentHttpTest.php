@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\DocumentEventType;
 use App\Enums\ExpenseRequestStatus;
+use App\Enums\PaymentMethod;
 use App\Models\CfdiTraslado;
 use App\Models\DocumentEvent;
 use App\Models\ExpenseReport;
@@ -12,7 +13,10 @@ use App\Models\Payment;
 use App\Models\User;
 use App\Notifications\ExpenseRequests\ExpenseRequestPaidNotification;
 use App\Services\ExpenseRequests\ExpenseRequestPaymentReceiptPdf;
+use App\Services\Payments\Exceptions\InvalidExpenseRequestPaymentException;
+use App\Services\Payments\RecordExpenseRequestPayment;
 use Database\Seeders\RoleSeeder;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
@@ -355,5 +359,68 @@ class ExpenseRequestPaymentHttpTest extends TestCase
         $this->actingAs($requester)
             ->get(route('expense-requests.receipts.payment', $expenseRequest))
             ->assertForbidden();
+    }
+
+    public function test_accounting_cannot_pay_their_own_request(): void
+    {
+        $this->seedRoles();
+        Storage::fake('local');
+        $accounting = User::factory()->forRole('contabilidad')->create();
+        $expenseRequest = ExpenseRequest::factory()->create([
+            'user_id' => $accounting->id,
+            'status' => ExpenseRequestStatus::PendingPayment,
+            'requested_amount_cents' => 100_000,
+            'approved_amount_cents' => 100_000,
+        ]);
+
+        $this->actingAs($accounting)
+            ->post(route('expense-requests.payments.store', $expenseRequest), [
+                'amount_cents' => 100_000,
+                'payment_method' => 'transfer',
+                'paid_on' => '2026-03-20',
+                'transfer_reference' => 'TRF-SELF',
+                'evidence' => UploadedFile::fake()->create('x.pdf', 50, 'application/pdf'),
+            ])
+            ->assertForbidden();
+
+        $this->assertSame(0, Payment::query()->where('expense_request_id', $expenseRequest->id)->count());
+    }
+
+    public function test_service_rejects_second_payment_even_with_stale_model(): void
+    {
+        $this->seedRoles();
+        Storage::fake('local');
+        Notification::fake();
+        [, $expenseRequest] = $this->pendingPaymentSetup();
+        $accounting = User::factory()->forRole('contabilidad')->create();
+        $stale = ExpenseRequest::query()->findOrFail($expenseRequest->id);
+        $service = app(RecordExpenseRequestPayment::class);
+
+        $service->record($expenseRequest, $accounting, 100_000, PaymentMethod::Transfer, now(), 'A', UploadedFile::fake()->create('a.pdf', 10, 'application/pdf'));
+
+        try {
+            $service->record($stale, $accounting, 100_000, PaymentMethod::Transfer, now(), 'B', UploadedFile::fake()->create('b.pdf', 10, 'application/pdf'));
+            $this->fail('Se registró un segundo pago.');
+        } catch (InvalidExpenseRequestPaymentException) {
+        }
+
+        $this->assertSame(1, Payment::query()->where('expense_request_id', $expenseRequest->id)->count());
+    }
+
+    public function test_database_refuses_two_payments_for_one_request(): void
+    {
+        [, $expenseRequest] = $this->pendingPaymentSetup();
+        $recorder = User::factory()->create();
+        $row = [
+            'expense_request_id' => $expenseRequest->id,
+            'recorded_by_user_id' => $recorder->id,
+            'amount_cents' => 100_000,
+            'payment_method' => 'transfer',
+            'paid_on' => '2026-03-20',
+        ];
+        Payment::query()->create($row);
+
+        $this->expectException(UniqueConstraintViolationException::class);
+        Payment::query()->create($row);
     }
 }

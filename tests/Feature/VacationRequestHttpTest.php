@@ -368,4 +368,60 @@ class VacationRequestHttpTest extends TestCase
 
         $this->assertSame(0, VacationRequest::query()->count());
     }
+
+    public function test_store_rejects_overlapping_request(): void
+    {
+        $this->seedRoles();
+        $this->createVacationPolicyWithTwoAndSteps();
+        $this->seedVacationRule();
+        $requester = User::factory()->forRole('asesor')->withHireDate()->create();
+
+        $this->actingAs($requester)
+            ->post(route('vacation-requests.store'), ['starts_on' => '2026-03-23', 'ends_on' => '2026-03-24'])
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($requester)
+            ->post(route('vacation-requests.store'), ['starts_on' => '2026-03-24', 'ends_on' => '2026-03-25'])
+            ->assertSessionHasErrors('starts_on');
+
+        $this->assertSame(1, VacationRequest::query()->count());
+    }
+
+    public function test_store_rejects_period_with_blackout_date(): void
+    {
+        $this->seedRoles();
+        $this->createVacationPolicyWithTwoAndSteps();
+        $this->seedVacationRule()->update(['blackout_dates' => ['2026-03-25']]);
+        $requester = User::factory()->forRole('asesor')->withHireDate()->create();
+
+        $this->actingAs($requester)
+            ->post(route('vacation-requests.store'), ['starts_on' => '2026-03-23', 'ends_on' => '2026-03-27'])
+            ->assertSessionHasErrors('starts_on');
+
+        $this->assertSame(0, VacationRequest::query()->count());
+    }
+
+    public function test_store_enforces_max_days_per_month_across_requests(): void
+    {
+        $this->seedRoles();
+        $this->createVacationPolicyWithTwoAndSteps();
+        $this->seedVacationRule()->update(['max_days_per_month' => 3]);
+        $requester = User::factory()->forRole('asesor')->withHireDate()->create();
+
+        $this->actingAs($requester)
+            ->post(route('vacation-requests.store'), ['starts_on' => '2026-03-02', 'ends_on' => '2026-03-03'])
+            ->assertSessionHasNoErrors();
+
+        // 2 + 2 = 4 días en marzo, el tope es 3.
+        $this->actingAs($requester)
+            ->post(route('vacation-requests.store'), ['starts_on' => '2026-03-09', 'ends_on' => '2026-03-10'])
+            ->assertSessionHasErrors('ends_on');
+
+        // En abril sí cabe.
+        $this->actingAs($requester)
+            ->post(route('vacation-requests.store'), ['starts_on' => '2026-04-06', 'ends_on' => '2026-04-07'])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(2, VacationRequest::query()->count());
+    }
 }

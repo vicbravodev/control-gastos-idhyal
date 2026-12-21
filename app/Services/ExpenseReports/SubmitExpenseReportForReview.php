@@ -10,9 +10,7 @@ use App\Models\DocumentEvent;
 use App\Models\ExpenseReport;
 use App\Models\ExpenseRequest;
 use App\Models\User;
-use App\Services\Approvals\ExpenseRequestApprovalService;
 use App\Services\ExpenseReports\Exceptions\InvalidExpenseReportException;
-use App\Services\ExpenseRequests\ExpenseRequestNotificationDispatcher;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 
@@ -20,9 +18,8 @@ final class SubmitExpenseReportForReview
 {
     public function __construct(
         private readonly ExpenseReportAttachmentWriter $attachments,
-        private readonly ExpenseRequestNotificationDispatcher $notifications,
         private readonly CfdiComprobanteIngestor $cfdiIngestor,
-        private readonly ExpenseRequestApprovalService $approvalService,
+        private readonly FinishExpenseReporting $finisher,
     ) {}
 
     /**
@@ -42,15 +39,16 @@ final class SubmitExpenseReportForReview
             throw new InvalidExpenseReportException(__('No puedes enviar esta comprobación.'));
         }
 
+        // Mientras contabilidad revisa no se cargan facturas; vuelve a abrirse si algo se rechaza.
         if (! in_array($expenseRequest->status, [
             ExpenseRequestStatus::AwaitingExpenseReport,
             ExpenseRequestStatus::ExpenseReportRejected,
-            ExpenseRequestStatus::ExpenseReportInReview,
         ], true)) {
             throw new InvalidExpenseReportException(__('La solicitud no admite envío de comprobación en este momento.'));
         }
 
-        if (! $expenseRequest->payments()->exists()) {
+        // Un reembolso no tiene pago previo: la empresa paga al aprobar la comprobación.
+        if (! $expenseRequest->is_reimbursement && ! $expenseRequest->payments()->exists()) {
             throw new InvalidExpenseReportException(__('La solicitud no tiene pago registrado.'));
         }
 
@@ -63,7 +61,7 @@ final class SubmitExpenseReportForReview
                 throw new InvalidExpenseReportException(__('La comprobación no pertenece a esta solicitud.'));
             }
 
-            if ($report->status !== ExpenseReportStatus::Rejected) {
+            if (! in_array($report->status, [ExpenseReportStatus::Rejected, ExpenseReportStatus::Submitted], true)) {
                 throw new InvalidExpenseReportException(__('La comprobación ya fue enviada o cerrada.'));
             }
         }
@@ -109,12 +107,12 @@ final class SubmitExpenseReportForReview
             if ($report === null) {
                 $report = ExpenseReport::query()->create(array_merge([
                     'expense_request_id' => $expenseRequest->id,
-                    'status' => ExpenseReportStatus::AccountingReview,
+                    'status' => ExpenseReportStatus::Submitted,
                     'submitted_at' => now(),
                 ], $payload));
             } else {
                 $report->update(array_merge($payload, [
-                    'status' => ExpenseReportStatus::AccountingReview,
+                    'status' => ExpenseReportStatus::Submitted,
                     'submitted_at' => now(),
                 ]));
             }
@@ -154,16 +152,19 @@ final class SubmitExpenseReportForReview
                 ));
             }
 
-            if ($expenseRequest->status !== ExpenseRequestStatus::ExpenseReportInReview) {
+            // En un reembolso lo aprobado es lo comprobado; si no, el reenvío pediría ampliación.
+            if ($expenseRequest->is_reimbursement) {
+                $total = $expenseRequest->recognizedReportedCents();
                 $expenseRequest->update([
-                    'status' => ExpenseRequestStatus::ExpenseReportInReview,
+                    'requested_amount_cents' => $total,
+                    'approved_amount_cents' => $total,
                 ]);
             }
 
             DocumentEvent::query()->create([
                 'subject_type' => $expenseRequest->getMorphClass(),
                 'subject_id' => $expenseRequest->getKey(),
-                'event_type' => DocumentEventType::ExpenseReportSubmitted,
+                'event_type' => DocumentEventType::ExpenseReportUploaded,
                 'actor_user_id' => $actor->id,
                 'note' => '-',
                 'metadata' => [
@@ -177,20 +178,10 @@ final class SubmitExpenseReportForReview
             return $report->fresh(['attachments']);
         });
 
-        // Over-cap check: if total reported across all receipts exceeds approved, request a new approval chain.
-        $expenseRequest->refresh();
-        $approved = (int) ($expenseRequest->approved_amount_cents ?? 0);
-        $totalReported = (int) $expenseRequest->expenseReports()->sum('reported_amount_cents');
-        if ($approved > 0 && $totalReported > $approved) {
-            $this->approvalService->requestOverCapExtension($expenseRequest);
+        // Un reembolso trae una sola factura: se envía en cuanto se carga.
+        if ($expenseRequest->is_reimbursement) {
+            $this->finisher->finish($expenseRequest->fresh(), $actor);
         }
-
-        DB::afterCommit(function () use ($expenseRequest): void {
-            $fresh = $expenseRequest->fresh(['user']);
-            if ($fresh !== null) {
-                $this->notifications->notifyAccountingOnExpenseReportSubmitted($fresh);
-            }
-        });
 
         return $submitted;
     }

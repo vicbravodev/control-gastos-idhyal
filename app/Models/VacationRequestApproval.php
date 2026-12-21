@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\ApprovalApproverType;
 use App\Enums\ApprovalInstanceStatus;
+use App\Enums\ApprovalStepMode;
 use Database\Factories\VacationRequestApprovalFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -23,6 +24,7 @@ class VacationRequestApproval extends Model
         'step_order',
         'approver_type',
         'approver_id',
+        'step_mode',
         'status',
         'approver_user_id',
         'note',
@@ -36,6 +38,7 @@ class VacationRequestApproval extends Model
     {
         return [
             'approver_type' => ApprovalApproverType::class,
+            'step_mode' => ApprovalStepMode::class,
             'status' => ApprovalInstanceStatus::class,
             'acted_at' => 'datetime',
         ];

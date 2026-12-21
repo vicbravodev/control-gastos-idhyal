@@ -73,6 +73,7 @@ class PermissionSeeder extends Seeder
                 'approval_policy.view_any' => 'Ver políticas de aprobación',
                 'approval_policy.manage' => 'Crear/editar políticas de aprobación',
                 'approval_policy.delete' => 'Eliminar políticas de aprobación',
+                'approval.fallback' => 'Aprobar cualquier paso pendiente como respaldo',
             ],
             'vacation_rules' => [
                 'vacation_rule.manage' => 'Gestionar reglas de vacaciones',

@@ -11,6 +11,8 @@ return [
             'logo_alt' => 'IDHYAL',
             'pdf' => ['primary' => '#1a3a73', 'accent' => '#c09940'],
             'modules' => ['syndicates' => false, 'receipts' => false],
+            // Las facturas deben venir a nombre de la empresa (RFC en EXPENSE_REPORT_CFDI_EXPECTED_RECEIVER_RFC).
+            'validates_cfdi_receiver_rfc' => true,
         ],
         'conasim' => [
             'name' => 'CONASIM',
@@ -19,6 +21,7 @@ return [
             'logo_alt' => 'Confederación de Agrupaciones Sindicales Mexicanas — CONASIM',
             'pdf' => ['primary' => '#0076B3', 'accent' => '#005A8A'],
             'modules' => ['syndicates' => false, 'receipts' => false],
+            'validates_cfdi_receiver_rfc' => false,
         ],
     ],
 ];

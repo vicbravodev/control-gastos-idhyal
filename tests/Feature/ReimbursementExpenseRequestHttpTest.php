@@ -7,12 +7,9 @@ use App\Enums\ExpenseReportDocumentType;
 use App\Enums\ExpenseReportStatus;
 use App\Enums\ExpenseRequestStatus;
 use App\Enums\SettlementStatus;
-use App\Models\ApprovalPolicy;
-use App\Models\ApprovalPolicyStep;
 use App\Models\DocumentEvent;
 use App\Models\ExpenseConcept;
 use App\Models\ExpenseRequest;
-use App\Models\Role;
 use App\Models\Settlement;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
@@ -160,5 +157,41 @@ class ReimbursementExpenseRequestHttpTest extends TestCase
         $this->assertSame(75_000, $settlement->reported_amount_cents);
         $this->assertSame(-75_000, $settlement->difference_cents);
         $this->assertSame(SettlementStatus::PendingCompanyPayment, $settlement->status);
+    }
+
+    public function test_rejected_reimbursement_can_be_resubmitted(): void
+    {
+        Storage::fake('local');
+        $employee = User::factory()->forRole('asesor')->create();
+        $accounting = User::factory()->forRole('contabilidad')->create();
+
+        $this->actingAs($employee)
+            ->post(route('expense-requests.reimbursements.store'), [
+                'reported_amount_cents' => 75_000,
+                'expense_concept_id' => $this->expenseConcept()->id,
+                'document_type' => 'recibo',
+                'pdf' => UploadedFile::fake()->create('r.pdf', 100, 'application/pdf'),
+            ]);
+        $expenseRequest = ExpenseRequest::query()->where('user_id', $employee->id)->firstOrFail();
+
+        $this->actingAs($accounting)
+            ->post(route('expense-requests.expense-report.reject', $expenseRequest), ['note' => 'Ilegible'])
+            ->assertRedirect(route('expense-requests.show', $expenseRequest));
+        $this->assertSame(ExpenseRequestStatus::ExpenseReportRejected, $expenseRequest->fresh()->status);
+
+        $this->actingAs($employee)
+            ->post(route('expense-requests.expense-report.submit', $expenseRequest), [
+                'reported_amount_cents' => 70_000,
+                'document_type' => 'recibo',
+                'pdf' => UploadedFile::fake()->create('r2.pdf', 100, 'application/pdf'),
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('expense-requests.show', $expenseRequest));
+
+        $expenseRequest->refresh();
+        $this->assertSame(ExpenseRequestStatus::ExpenseReportInReview, $expenseRequest->status);
+        $this->assertSame(70_000, $expenseRequest->approved_amount_cents);
+        $this->assertSame(ExpenseReportStatus::AccountingReview, $expenseRequest->expenseReports()->firstOrFail()->status);
+        $this->assertSame(0, $expenseRequest->approvals()->count());
     }
 }

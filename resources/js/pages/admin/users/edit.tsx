@@ -79,10 +79,11 @@ export default function AdminUsersEdit({
             user.department_id != null ? String(user.department_id) : NONE,
     });
 
+    // Sin región no hay estados que elegir.
+    const visibleStateOptions = data.region_id === NONE ? [] : stateOptions;
+
     useEffect(() => {
         if (data.region_id === NONE) {
-            setStateOptions([]);
-
             return;
         }
 
@@ -139,7 +140,7 @@ export default function AdminUsersEdit({
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={`Editar usuario — ${user.name}`} />
-            <div className="relative mx-auto flex w-full max-w-3xl flex-col gap-4 p-4 animate-fade-in">
+            <div className="relative mx-auto flex w-full max-w-3xl animate-fade-in flex-col gap-4 p-4">
                 <Heading
                     title="Editar usuario"
                     description="La contraseña no se cambia aquí; use recuperación o seguridad de la cuenta."
@@ -151,10 +152,7 @@ export default function AdminUsersEdit({
                         </CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <form
-                            onSubmit={submit}
-                            className="flex flex-col gap-5"
-                        >
+                        <form onSubmit={submit} className="flex flex-col gap-5">
                             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                                 <div className="grid gap-2">
                                     <Label htmlFor="name">Nombre</Label>
@@ -318,7 +316,7 @@ export default function AdminUsersEdit({
                                         }
                                         disabled={
                                             data.region_id === NONE ||
-                                            stateOptions.length === 0
+                                            visibleStateOptions.length === 0
                                         }
                                     >
                                         <SelectTrigger>
@@ -328,7 +326,7 @@ export default function AdminUsersEdit({
                                             <SelectItem value={NONE}>
                                                 Sin estado
                                             </SelectItem>
-                                            {stateOptions.map((s) => (
+                                            {visibleStateOptions.map((s) => (
                                                 <SelectItem
                                                     key={s.id}
                                                     value={String(s.id)}

@@ -33,6 +33,7 @@ Hasta que exista, cada instancia tiene sus propios usuarios.
 No correr `migrate --seed` ni `db:seed` sin clase: incluye datos de demo con un super admin de contraseña
 conocida. Correr `migrate --force` y luego, uno por uno con `db:seed --class=`: `RoleSeeder`,
 `PermissionSeeder`, `RolePermissionSeeder`, `ApprovalPolicySeeder`. El primer administrador se crea aparte.
+Guía completa del VPS (Horizon, scheduler, Nginx): `docs/despliegue.md`.
 
 ## Partes
 1. Gemelo Conasim (hecho).

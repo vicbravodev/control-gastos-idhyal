@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\ApprovalInstanceStatus;
 use App\Enums\ApprovalPolicyDocumentType;
 use App\Enums\ApprovalStepMode;
 use App\Enums\DocumentEventType;
@@ -10,8 +11,12 @@ use App\Models\ApprovalPolicy;
 use App\Models\ApprovalPolicyStep;
 use App\Models\DocumentEvent;
 use App\Models\ExpenseRequest;
+use App\Models\Region;
 use App\Models\Role;
+use App\Models\State;
 use App\Models\User;
+use App\Services\Approvals\ApprovalTerritory;
+use App\Services\Approvals\CanUserActOnApproval;
 use App\Services\Approvals\Exceptions\InvalidApprovalStateException;
 use App\Services\Approvals\Exceptions\NoActiveApprovalPolicyException;
 use App\Services\Approvals\ExpenseRequestApprovalService;
@@ -283,5 +288,148 @@ class ExpenseRequestApprovalWorkflowTest extends TestCase
         $this->expectException(AuthorizationException::class);
 
         $service->approve($step1, $requester);
+    }
+
+    public function test_editing_the_policy_does_not_freeze_requests_in_progress(): void
+    {
+        $this->seedRoles();
+        $policy = $this->createExpensePolicyWithTwoAndSteps();
+
+        $requester = User::factory()->forRole('asesor')->create();
+        $expense = ExpenseRequest::factory()->create([
+            'user_id' => $requester->id,
+            'status' => ExpenseRequestStatus::Submitted,
+            'requested_amount_cents' => 50_000,
+            'approved_amount_cents' => null,
+        ]);
+        $service = app(ExpenseRequestApprovalService::class);
+        $service->startWorkflow($expense);
+
+        // El administrador cambia la política con la solicitud a medio camino.
+        $sec = Role::query()->where('slug', 'secretario_general')->firstOrFail();
+        $policy->steps()->where('step_order', 2)->update(['approver_id' => $sec->id]);
+        ApprovalPolicyStep::factory()->create([
+            'approval_policy_id' => $policy->id,
+            'step_order' => 3,
+            'approver_type' => 'role',
+            'approver_id' => $sec->id,
+            'step_mode' => ApprovalStepMode::Sequential,
+        ]);
+
+        $coordUser = User::factory()->forRole('coord_regional')->create();
+        $contaUser = User::factory()->forRole('contabilidad')->create();
+        $step1 = $expense->approvals()->where('step_order', 1)->firstOrFail();
+        $step2 = $expense->approvals()->where('step_order', 2)->firstOrFail();
+
+        $this->assertTrue($service->isPendingStepActive($step1));
+        $service->approve($step1, $coordUser);
+        $service->approve($step2->fresh(), $contaUser);
+
+        $this->assertSame(ExpenseRequestStatus::PendingPayment, $expense->fresh()->status);
+    }
+
+    public function test_role_approvers_are_limited_to_their_territory(): void
+    {
+        $this->seedRoles();
+        $this->createExpensePolicyWithTwoAndSteps();
+
+        $north = Region::query()->create(['code' => 'N', 'name' => 'Norte']);
+        $south = Region::query()->create(['code' => 'S', 'name' => 'Sur']);
+        $northA = State::query()->create(['code' => 'NA', 'name' => 'Norte A', 'region_id' => $north->id]);
+        $northB = State::query()->create(['code' => 'NB', 'name' => 'Norte B', 'region_id' => $north->id]);
+
+        $requester = User::factory()->forRole('asesor')->create(['region_id' => $north->id, 'state_id' => $northA->id]);
+        $expense = ExpenseRequest::factory()->create([
+            'user_id' => $requester->id,
+            'status' => ExpenseRequestStatus::Submitted,
+            'requested_amount_cents' => 10_000,
+        ]);
+        app(ExpenseRequestApprovalService::class)->startWorkflow($expense);
+        $step1 = $expense->approvals()->where('step_order', 1)->firstOrFail();
+        $step2 = $expense->approvals()->where('step_order', 2)->firstOrFail();
+
+        $coordNorth = User::factory()->forRole('coord_regional')->create(['region_id' => $north->id]);
+        $coordSouth = User::factory()->forRole('coord_regional')->create(['region_id' => $south->id]);
+        $this->assertTrue($coordNorth->can('approve', $step1));
+        $this->assertFalse($coordSouth->can('approve', $step1));
+
+        // Contabilidad, sin territorio, aprueba en todo el país.
+        $conta = User::factory()->forRole('contabilidad')->create();
+        $this->assertTrue(app(CanUserActOnApproval::class)->check($conta, $step2));
+
+        // Un coordinador estatal solo cubre su estado.
+        $this->assertTrue(ApprovalTerritory::covers(
+            User::factory()->create(['region_id' => $north->id, 'state_id' => $northA->id]), $step1,
+        ));
+        $this->assertFalse(ApprovalTerritory::covers(
+            User::factory()->create(['region_id' => $north->id, 'state_id' => $northB->id]), $step1,
+        ));
+    }
+
+    public function test_coordinators_only_see_requests_in_their_territory(): void
+    {
+        $this->seedRoles();
+        $north = Region::query()->create(['code' => 'N', 'name' => 'Norte']);
+        $south = Region::query()->create(['code' => 'S', 'name' => 'Sur']);
+        $northA = State::query()->create(['code' => 'NA', 'name' => 'Norte A', 'region_id' => $north->id]);
+        $southA = State::query()->create(['code' => 'SA', 'name' => 'Sur A', 'region_id' => $south->id]);
+
+        $make = function (State $state): ExpenseRequest {
+            $requester = User::factory()->forRole('asesor')->create(['region_id' => $state->region_id, 'state_id' => $state->id]);
+            $expense = ExpenseRequest::factory()->create([
+                'user_id' => $requester->id,
+                'status' => ExpenseRequestStatus::SettlementPending,
+                'requested_amount_cents' => 10_000,
+            ]);
+            \App\Models\Settlement::query()->create([
+                'expense_request_id' => $expense->id,
+                'status' => \App\Enums\SettlementStatus::PendingUserReturn,
+                'basis_amount_cents' => 10_000,
+                'reported_amount_cents' => 5_000,
+                'difference_cents' => 5_000,
+            ]);
+
+            return $expense;
+        };
+        $inNorth = $make($northA);
+        $inSouth = $make($southA);
+
+        $coordNorth = User::factory()->forRole('coord_regional')->create(['region_id' => $north->id]);
+        $this->assertTrue($coordNorth->can('view', $inNorth));
+        $this->assertFalse($coordNorth->can('view', $inSouth));
+        $this->assertTrue(User::factory()->forRole('contabilidad')->create()->can('view', $inSouth));
+
+        $this->actingAs($coordNorth)
+            ->get(route('expense-requests.settlements.pending-balances'))
+            ->assertInertia(fn ($page) => $page
+                ->has('expenseRequests.data', 1)
+                ->where('expenseRequests.data.0.id', $inNorth->id));
+    }
+
+    public function test_fallback_approver_can_act_on_any_step_but_not_their_own_request(): void
+    {
+        $this->seedRoles();
+        $this->createExpensePolicyWithTwoAndSteps();
+        $requester = User::factory()->forRole('asesor')->create();
+        $expense = ExpenseRequest::factory()->create([
+            'user_id' => $requester->id,
+            'status' => ExpenseRequestStatus::Submitted,
+            'requested_amount_cents' => 10_000,
+        ]);
+        app(ExpenseRequestApprovalService::class)->startWorkflow($expense);
+        $step1 = $expense->approvals()->where('step_order', 1)->firstOrFail();
+
+        $secretary = User::factory()->forRole('secretario_general')->create();
+        $this->assertTrue($secretary->can('approve', $step1));
+        app(ExpenseRequestApprovalService::class)->approve($step1, $secretary);
+        $this->assertSame(ApprovalInstanceStatus::Approved, $step1->fresh()->status);
+
+        $own = ExpenseRequest::factory()->create([
+            'user_id' => $secretary->id,
+            'status' => ExpenseRequestStatus::Submitted,
+            'requested_amount_cents' => 10_000,
+        ]);
+        app(ExpenseRequestApprovalService::class)->startWorkflow($own);
+        $this->assertFalse($secretary->can('approve', $own->approvals()->where('step_order', 1)->firstOrFail()));
     }
 }

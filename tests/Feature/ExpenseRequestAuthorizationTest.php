@@ -479,4 +479,42 @@ class ExpenseRequestAuthorizationTest extends TestCase
         $this->assertTrue($owner->can('downloadExpenseReportVerificationReceipt', $expenseRequest->fresh()));
         $this->assertTrue($accounting->can('downloadExpenseReportVerificationReceipt', $expenseRequest->fresh()));
     }
+
+    public function test_accounting_cannot_review_or_settle_their_own_request(): void
+    {
+        $this->seed(RoleSeeder::class);
+        $accounting = User::factory()->forRole('contabilidad')->create();
+        $colleague = User::factory()->forRole('contabilidad')->create();
+
+        $inReview = ExpenseRequest::factory()->create([
+            'user_id' => $accounting->id,
+            'status' => ExpenseRequestStatus::ExpenseReportInReview,
+            'approved_amount_cents' => 50_000,
+        ]);
+        $report = ExpenseReport::factory()->create([
+            'expense_request_id' => $inReview->id,
+            'status' => ExpenseReportStatus::AccountingReview,
+        ]);
+
+        $this->assertFalse($accounting->can('reviewExpenseReport', $inReview));
+        $this->assertFalse($accounting->can('validateReceipt', $report));
+        $this->assertTrue($colleague->can('reviewExpenseReport', $inReview));
+        $this->assertTrue($colleague->can('validateReceipt', $report));
+
+        $pendingSettlement = ExpenseRequest::factory()->create([
+            'user_id' => $accounting->id,
+            'status' => ExpenseRequestStatus::SettlementPending,
+            'approved_amount_cents' => 50_000,
+        ]);
+        Settlement::query()->create([
+            'expense_request_id' => $pendingSettlement->id,
+            'status' => SettlementStatus::PendingCompanyPayment,
+            'basis_amount_cents' => 50_000,
+            'reported_amount_cents' => 60_000,
+            'difference_cents' => -10_000,
+        ]);
+
+        $this->assertFalse($accounting->can('recordSettlementLiquidation', $pendingSettlement));
+        $this->assertTrue($colleague->can('recordSettlementLiquidation', $pendingSettlement));
+    }
 }

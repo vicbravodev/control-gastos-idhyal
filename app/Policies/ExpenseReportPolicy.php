@@ -51,6 +51,7 @@ class ExpenseReportPolicy
         $expenseRequest = $expenseReport->expenseRequest;
 
         return $expenseRequest !== null
+            && $expenseRequest->user_id !== $user->id
             && $expenseRequest->status === ExpenseRequestStatus::ExpenseReportInReview
             && $expenseReport->status === ExpenseReportStatus::AccountingReview;
     }

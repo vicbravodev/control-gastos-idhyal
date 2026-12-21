@@ -295,6 +295,11 @@ class ExpenseRequestPolicy
 
     public function recordPayment(User $user, ExpenseRequest $expenseRequest): bool
     {
+        // Nadie paga, valida ni liquida su propia solicitud.
+        if ($user->id === $expenseRequest->user_id) {
+            return false;
+        }
+
         if (! $user->can('create', Payment::class)) {
             return false;
         }
@@ -322,6 +327,11 @@ class ExpenseRequestPolicy
 
     public function reviewExpenseReport(User $user, ExpenseRequest $expenseRequest): bool
     {
+        // Nadie paga, valida ni liquida su propia solicitud.
+        if ($user->id === $expenseRequest->user_id) {
+            return false;
+        }
+
         if (! $user->hasPermission('expense_report.review')) {
             return false;
         }
@@ -340,6 +350,11 @@ class ExpenseRequestPolicy
 
     public function recordSettlementLiquidation(User $user, ExpenseRequest $expenseRequest): bool
     {
+        // Nadie paga, valida ni liquida su propia solicitud.
+        if ($user->id === $expenseRequest->user_id) {
+            return false;
+        }
+
         if (! $user->hasPermission('expense_request.record_settlement')) {
             return false;
         }
@@ -364,6 +379,11 @@ class ExpenseRequestPolicy
 
     public function closeSettlement(User $user, ExpenseRequest $expenseRequest): bool
     {
+        // Nadie paga, valida ni liquida su propia solicitud.
+        if ($user->id === $expenseRequest->user_id) {
+            return false;
+        }
+
         if (! $user->hasPermission('expense_request.close_settlement')) {
             return false;
         }

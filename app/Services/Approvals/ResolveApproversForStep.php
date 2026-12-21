@@ -49,8 +49,9 @@ class ResolveApproversForStep
     public function resolveForType(ApprovalApproverType $type, int $id): Collection
     {
         return match ($type) {
-            ApprovalApproverType::Role => User::query()->where('role_id', $id)->get(),
-            ApprovalApproverType::Department => User::query()->where('department_id', $id)->get(),
+            // Quien está de baja ya no firma por su rol o departamento.
+            ApprovalApproverType::Role => User::query()->whereNull('deactivated_at')->where('role_id', $id)->get(),
+            ApprovalApproverType::Department => User::query()->whereNull('deactivated_at')->where('department_id', $id)->get(),
             ApprovalApproverType::User => User::query()->whereKey($id)->get(),
         };
     }

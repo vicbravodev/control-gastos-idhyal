@@ -1,7 +1,14 @@
 <?php
 
 use App\Http\Controllers\DashboardController;
+use App\Support\AppMode;
 use Illuminate\Support\Facades\Route;
+
+if (AppMode::cuentas()) {
+    require __DIR__.'/cuentas.php';
+
+    return;
+}
 
 Route::get('/', function () {
     if (auth()->check()) {

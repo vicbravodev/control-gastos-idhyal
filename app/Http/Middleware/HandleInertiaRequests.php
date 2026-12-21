@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Enums\UserGender;
 use App\Models\ApprovalPolicy;
 use App\Services\Inbox\PendingInbox;
+use App\Support\AppMode;
 use App\Support\Brand;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -40,6 +41,10 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        if (AppMode::cuentas()) {
+            return $this->shareForCuentas($request);
+        }
+
         $user = $request->user();
         $authUser = null;
 
@@ -69,6 +74,37 @@ class HandleInertiaRequests extends Middleware
             ],
             // ponytail: arma la bandeja completa en cada página; cachear por persona si se vuelve lenta.
             'inboxCount' => fn (): int => $user === null ? 0 : count(app(PendingInbox::class)->for($user)),
+            'flash' => [
+                'status' => fn (): mixed => $request->session()->get('status'),
+            ],
+        ];
+    }
+
+    /**
+     * Cuentas no tiene roles ni bandejas: solo la persona y una marca neutra con los logos de todas las empresas.
+     *
+     * @return array<string, mixed>
+     */
+    private function shareForCuentas(Request $request): array
+    {
+        $account = $request->user();
+        $brands = config('brand.brands');
+        $first = reset($brands);
+
+        return [
+            ...parent::share($request),
+            'name' => config('app.name'),
+            'brand' => [
+                'key' => 'cuentas',
+                'name' => config('app.name'),
+                'logo' => $first['logo'],
+                'logo_alt' => $first['logo_alt'],
+                'logos' => array_values(array_map(fn (array $b) => Arr::only($b, ['logo', 'logo_alt']), $brands)),
+                'modules' => ['syndicates' => false, 'receipts' => false],
+            ],
+            'auth' => [
+                'user' => $account?->only(['uuid', 'name', 'email', 'is_admin']),
+            ],
             'flash' => [
                 'status' => fn (): mixed => $request->session()->get('status'),
             ],

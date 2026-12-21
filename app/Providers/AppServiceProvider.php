@@ -12,6 +12,7 @@ use App\Models\Role;
 use App\Models\Settlement;
 use App\Models\State;
 use App\Models\User;
+use App\Support\AppMode;
 use App\Support\Brand;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -37,7 +38,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        Brand::apply();
+        if (! AppMode::cuentas()) {
+            Brand::apply();
+        }
         View::composer('pdf.*', fn ($view) => $view->with('brand', Brand::current()));
         $this->configureMorphMap();
         $this->configureAuthorization();

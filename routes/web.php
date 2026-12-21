@@ -73,3 +73,4 @@ require __DIR__.'/expense-concepts.php';
 require __DIR__.'/approval-policies.php';
 require __DIR__.'/reports.php';
 require __DIR__.'/syndicates.php';
+require __DIR__.'/sales.php';

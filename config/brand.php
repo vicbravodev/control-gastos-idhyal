@@ -11,7 +11,7 @@ return [
             'logo_alt' => 'IDHYAL',
             // Correos y PDFs: tokens brand-deep, brand-accent, brand y brand-soft del design system.
             'colors' => ['bar' => '#0B2238', 'accent' => '#E2A520', 'brand' => '#005993', 'soft' => '#E6EEF5'],
-            'modules' => ['syndicates' => false, 'receipts' => false],
+            'modules' => ['syndicates' => false, 'receipts' => false, 'sales' => true],
             // Las facturas deben venir a nombre de la empresa (RFC en EXPENSE_REPORT_CFDI_EXPECTED_RECEIVER_RFC).
             'validates_cfdi_receiver_rfc' => true,
             // Con qué tipo de comprobante arranca el formulario: aquí casi todo es factura.
@@ -29,7 +29,7 @@ return [
             'logo' => 'images/logo-conasim.png',
             'logo_alt' => 'Confederación de Agrupaciones Sindicales Mexicanas — CONASIM',
             'colors' => ['bar' => '#00669B', 'accent' => '#9FD8F5', 'brand' => '#0076B3', 'soft' => '#E3F1F9'],
-            'modules' => ['syndicates' => true, 'receipts' => true],
+            'modules' => ['syndicates' => true, 'receipts' => true, 'sales' => false],
             'validates_cfdi_receiver_rfc' => false,
             // Sin RFC no se deduce: lo común es comprobar con recibos o notas, no con CFDI.
             'default_document_type' => 'recibo',

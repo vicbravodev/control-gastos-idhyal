@@ -29,7 +29,7 @@ type DatePickerProps = {
     disableFuture?: boolean;
     /**
      * Forbid past dates. Sets `startMonth` to today and disables days before
-     * today. Useful for vacation start/end dates.
+     * today.
      */
     disablePast?: boolean;
     /** Muestra "Quitar fecha" para dejarla vacía (fechas opcionales y filtros). */

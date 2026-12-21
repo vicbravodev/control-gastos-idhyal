@@ -4,7 +4,6 @@ namespace App\Http\Middleware;
 
 use App\Enums\UserGender;
 use App\Models\ApprovalPolicy;
-use App\Models\VacationRule;
 use App\Services\Inbox\PendingInbox;
 use App\Support\Brand;
 use Illuminate\Http\Request;
@@ -52,10 +51,8 @@ class HandleInertiaRequests extends Middleware
                 : null;
             $payload['permissions'] = $user->permissionSlugs();
             $payload['has_expense_request_oversight'] = $user->hasExpenseRequestOversight();
-            $payload['has_vacation_request_oversight'] = $user->hasVacationRequestOversight();
             $payload['can_manage_budgets'] = $user->hasPermission('budget.manage');
             $payload['can_manage_approval_policies'] = $user->can('viewAny', ApprovalPolicy::class);
-            $payload['can_manage_vacation_rules'] = $user->can('viewAny', VacationRule::class);
             $payload['can_manage_roles'] = $user->hasPermission('admin.roles.manage');
             $payload['can_view_reports'] = $user->hasPermission('report.expenses.view');
             $payload['unread_notifications_count'] = $user->unreadNotifications()->count();

@@ -17,7 +17,6 @@ class InAppNotificationPresenterTest extends TestCase
         ]);
 
         $this->assertSame(12, $presented['expense_request_id']);
-        $this->assertNull($presented['vacation_request_id']);
         $this->assertNotSame('', $presented['title']);
         $this->assertNotEmpty($presented['body_lines']);
     }
@@ -30,21 +29,6 @@ class InAppNotificationPresenterTest extends TestCase
         ]);
 
         $this->assertSame(3, $presented['expense_request_id']);
-        $this->assertNull($presented['vacation_request_id']);
         $this->assertIsArray($presented['body_lines']);
-    }
-
-    public function test_presents_vacation_fully_approved_with_vacation_request_link(): void
-    {
-        $presented = InAppNotificationPresenter::present([
-            'type' => 'vacation_request.fully_approved',
-            'vacation_request_id' => 7,
-            'folio' => 'V-1',
-            'last_approver_name' => 'Ana',
-        ]);
-
-        $this->assertSame(7, $presented['vacation_request_id']);
-        $this->assertNull($presented['expense_request_id']);
-        $this->assertNotEmpty($presented['body_lines']);
     }
 }

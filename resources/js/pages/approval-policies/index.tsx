@@ -82,7 +82,7 @@ export default function ApprovalPoliciesIndex({
                 <PageHeader
                     eyebrow="Administración"
                     title="Políticas de aprobación"
-                    subtitle="Configura las cadenas de aprobación para solicitudes de gasto y vacaciones."
+                    subtitle="Configura las cadenas de aprobación para solicitudes de gasto."
                     actions={
                         <Button asChild>
                             <Link href={ApprovalPolicyController.create.url()}>

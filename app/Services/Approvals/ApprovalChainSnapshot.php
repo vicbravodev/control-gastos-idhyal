@@ -4,7 +4,6 @@ namespace App\Services\Approvals;
 
 use App\Models\ApprovalPolicyStep;
 use App\Models\ExpenseRequestApproval;
-use App\Models\VacationRequestApproval;
 use Illuminate\Support\Collection;
 
 /**
@@ -17,7 +16,7 @@ final class ApprovalChainSnapshot
      * Pasos reconstruidos desde las filas de aprobación, o null si alguna fila
      * es anterior al guardado de step_mode (entonces se usa la política vigente).
      *
-     * @param  Collection<int, ExpenseRequestApproval|VacationRequestApproval>  $approvals
+     * @param  Collection<int, ExpenseRequestApproval>  $approvals
      * @return Collection<int, ApprovalPolicyStep>|null
      */
     public static function steps(Collection $approvals): ?Collection

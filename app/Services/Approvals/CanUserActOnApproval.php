@@ -5,7 +5,6 @@ namespace App\Services\Approvals;
 use App\Enums\ApprovalApproverType;
 use App\Models\ExpenseRequestApproval;
 use App\Models\User;
-use App\Models\VacationRequestApproval;
 
 /**
  * Single source of truth for "can this user act on this approval row?"
@@ -16,7 +15,7 @@ class CanUserActOnApproval
 {
     public function __construct(private readonly ResolveApproversForStep $resolver) {}
 
-    public function check(User $user, ExpenseRequestApproval|VacationRequestApproval $approval): bool
+    public function check(User $user, ExpenseRequestApproval $approval): bool
     {
         $requesterId = $this->requesterIdFor($approval);
         if ($requesterId !== null && $user->id === $requesterId) {
@@ -38,16 +37,10 @@ class CanUserActOnApproval
         };
     }
 
-    private function requesterIdFor(ExpenseRequestApproval|VacationRequestApproval $approval): ?int
+    private function requesterIdFor(ExpenseRequestApproval $approval): ?int
     {
-        if ($approval instanceof ExpenseRequestApproval) {
-            return $approval->expense_request_id !== null
-                ? (int) ($approval->expenseRequest?->user_id ?? 0) ?: null
-                : null;
-        }
-
-        return $approval->vacation_request_id !== null
-            ? (int) ($approval->vacationRequest?->user_id ?? 0) ?: null
+        return $approval->expense_request_id !== null
+            ? (int) ($approval->expenseRequest?->user_id ?? 0) ?: null
             : null;
     }
 }

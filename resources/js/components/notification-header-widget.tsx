@@ -3,7 +3,6 @@ import { Bell } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import ExpenseRequestController from '@/actions/App/Http/Controllers/ExpenseRequests/ExpenseRequestController';
 import NotificationInboxController from '@/actions/App/Http/Controllers/NotificationInboxController';
-import VacationRequestController from '@/actions/App/Http/Controllers/VacationRequests/VacationRequestController';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -21,7 +20,6 @@ type Row = {
     title: string;
     body_lines: string[];
     expense_request_id: number | null;
-    vacation_request_id: number | null;
 };
 
 function formatWhen(iso: string | null): string {
@@ -157,23 +155,6 @@ export function NotificationHeaderWidget() {
                                                         )}
                                                     >
                                                         Ver gasto
-                                                    </Link>
-                                                </Button>
-                                            ) : null}
-                                            {row.vacation_request_id !==
-                                            null ? (
-                                                <Button
-                                                    variant="outline"
-                                                    size="sm"
-                                                    className="h-7 text-xs"
-                                                    asChild
-                                                >
-                                                    <Link
-                                                        href={VacationRequestController.show.url(
-                                                            row.vacation_request_id,
-                                                        )}
-                                                    >
-                                                        Ver vacaciones
                                                     </Link>
                                                 </Button>
                                             ) : null}

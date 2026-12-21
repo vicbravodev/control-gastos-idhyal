@@ -2,7 +2,6 @@ import { Form, Head, Link, usePage } from '@inertiajs/react';
 import { Bell } from 'lucide-react';
 import ExpenseRequestController from '@/actions/App/Http/Controllers/ExpenseRequests/ExpenseRequestController';
 import NotificationInboxController from '@/actions/App/Http/Controllers/NotificationInboxController';
-import VacationRequestController from '@/actions/App/Http/Controllers/VacationRequests/VacationRequestController';
 import { EmptyState } from '@/components/empty-state';
 import Heading from '@/components/heading';
 import { PaginationNav } from '@/components/pagination-nav';
@@ -27,7 +26,6 @@ type Row = {
     title: string;
     body_lines: string[];
     expense_request_id: number | null;
-    vacation_request_id: number | null;
 };
 
 type Paginator = {
@@ -82,7 +80,7 @@ export default function NotificationsIndex({
                 <div className="flex flex-wrap items-start justify-between gap-4">
                     <Heading
                         title="Notificaciones"
-                        description="Alertas del sistema relacionadas con solicitudes de gasto, vacaciones y tareas pendientes."
+                        description="Alertas del sistema relacionadas con solicitudes de gasto y tareas pendientes."
                     />
                     <Form
                         {...NotificationInboxController.markAllRead.form.post()}
@@ -164,21 +162,6 @@ export default function NotificationsIndex({
                                                                 )}
                                                             >
                                                                 Ver solicitud
-                                                            </Link>
-                                                        </Button>
-                                                    ) : null}
-                                                    {row.vacation_request_id !==
-                                                    null ? (
-                                                        <Button
-                                                            asChild
-                                                            size="sm"
-                                                        >
-                                                            <Link
-                                                                href={VacationRequestController.show.url(
-                                                                    row.vacation_request_id,
-                                                                )}
-                                                            >
-                                                                Ver vacaciones
                                                             </Link>
                                                         </Button>
                                                     ) : null}

@@ -100,22 +100,6 @@ class User extends Authenticatable
     }
 
     /**
-     * @return HasMany<VacationRequest, $this>
-     */
-    public function vacationRequests(): HasMany
-    {
-        return $this->hasMany(VacationRequest::class);
-    }
-
-    /**
-     * @return HasMany<VacationEntitlement, $this>
-     */
-    public function vacationEntitlements(): HasMany
-    {
-        return $this->hasMany(VacationEntitlement::class);
-    }
-
-    /**
      * @return HasMany<Payment, $this>
      */
     public function paymentsRecorded(): HasMany
@@ -145,14 +129,6 @@ class User extends Authenticatable
     public function expenseRequestApprovalsAsApprover(): HasMany
     {
         return $this->hasMany(ExpenseRequestApproval::class, 'approver_user_id');
-    }
-
-    /**
-     * @return HasMany<VacationRequestApproval, $this>
-     */
-    public function vacationRequestApprovalsAsApprover(): HasMany
-    {
-        return $this->hasMany(VacationRequestApproval::class, 'approver_user_id');
     }
 
     /**
@@ -232,10 +208,5 @@ class User extends Authenticatable
     public function hasExpenseRequestOversight(): bool
     {
         return $this->hasPermission('expense_request.oversight');
-    }
-
-    public function hasVacationRequestOversight(): bool
-    {
-        return $this->hasPermission('vacation_request.oversight');
     }
 }

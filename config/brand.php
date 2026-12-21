@@ -14,6 +14,8 @@ return [
             'modules' => ['syndicates' => false, 'receipts' => false],
             // Las facturas deben venir a nombre de la empresa (RFC en EXPENSE_REPORT_CFDI_EXPECTED_RECEIVER_RFC).
             'validates_cfdi_receiver_rfc' => true,
+            // Consulta cada factura en el SAT y cruza al emisor con la lista 69-B (deduce gastos).
+            'verifies_cfdi_with_sat' => true,
         ],
         'conasim' => [
             'name' => 'CONASIM',
@@ -23,6 +25,8 @@ return [
             'colors' => ['bar' => '#00669B', 'accent' => '#9FD8F5', 'brand' => '#0076B3', 'soft' => '#E3F1F9'],
             'modules' => ['syndicates' => false, 'receipts' => false],
             'validates_cfdi_receiver_rfc' => false,
+            // Sin RFC propio: casi todo se comprueba con recibos y nada se deduce.
+            'verifies_cfdi_with_sat' => false,
         ],
     ],
 ];

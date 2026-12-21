@@ -12,6 +12,8 @@ use App\Models\Settlement;
 use App\Models\User;
 use App\Services\ExpenseReports\Exceptions\InvalidExpenseReportException;
 use App\Services\ExpenseRequests\ExpenseRequestNotificationDispatcher;
+use App\Services\Sat\CfdiSatVerifier;
+use App\Services\Sat\SatCfdiVerification;
 use Illuminate\Support\Facades\DB;
 
 final class ApproveExpenseReport
@@ -40,6 +42,13 @@ final class ApproveExpenseReport
 
         if ($expenseRequest->status !== ExpenseRequestStatus::ExpenseReportInReview) {
             throw new InvalidExpenseReportException(__('La solicitud no está en revisión de comprobación.'));
+        }
+
+        if (CfdiSatVerifier::enabled()) {
+            $satBlockingReason = SatCfdiVerification::fromReport($report)->blockingReason();
+            if ($satBlockingReason !== null) {
+                throw new InvalidExpenseReportException(__('No se puede aprobar: :reason', ['reason' => $satBlockingReason]));
+            }
         }
 
         $settlement = DB::transaction(function () use ($expenseRequest, $report, $actor, $note): ?Settlement {

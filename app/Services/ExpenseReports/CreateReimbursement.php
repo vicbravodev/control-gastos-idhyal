@@ -54,7 +54,7 @@ final class CreateReimbursement
         if ($xml !== null) {
             $ingestion = $this->cfdiIngestor->ingest($xml, $reportedAmountCents);
             $resolvedAmount = $ingestion->resolvedAmountCents;
-            $cfdiAttributes = $this->cfdiIngestor->metadataAttributes($ingestion->cfdi);
+            $cfdiAttributes = $this->cfdiIngestor->metadataAttributes($ingestion->cfdi, $ingestion->sat);
             $cfdiDto = $ingestion->cfdi;
         }
 

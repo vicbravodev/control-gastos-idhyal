@@ -27,6 +27,8 @@ type Opcion = { id: number; name: string };
 type Acceso = {
     sistema: { id: string; nombre: string };
     error: string | null;
+    /** El sistema da su propio rol y alcance (Informes): aquí solo se enlaza. */
+    enlace: string | null;
     datos: {
         persona: {
             role_id: number | null;
@@ -453,6 +455,25 @@ function AccesoSistema({
     const errors = form.errors as Record<string, string | undefined>;
     const id = (campo: string) => `${sistema.id}-${campo}`;
     const sinRol = datos !== null && form.data.role_id === null;
+
+    if (acceso.enlace) {
+        return (
+            <Hoja title={`En ${sistema.nombre}`}>
+                <p className="text-sm text-ink-2">
+                    El rol, el alcance y las empresas se asignan en{' '}
+                    <a
+                        href={acceso.enlace}
+                        className="text-brand underline"
+                        target="_blank"
+                        rel="noreferrer"
+                    >
+                        {sistema.nombre}
+                    </a>
+                    .
+                </p>
+            </Hoja>
+        );
+    }
 
     if (acceso.error || !datos) {
         return (

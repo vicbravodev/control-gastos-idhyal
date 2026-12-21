@@ -17,7 +17,7 @@ class HomeController
                 ? $account->systems()->where('revoked', false)->orderBy('name')->get()->map(fn ($c) => [
                     'nombre' => $c->name,
                     'url' => $c->homeUrl(),
-                    'logo' => collect(config('brand.brands'))->first(fn (array $b) => strcasecmp($b['name'], $c->name) === 0)['logo'] ?? null,
+                    'logo' => config('brand.brands.'.$c->brandKey().'.logo'),
                 ])
                 : [],
             'dos_factores' => $account->two_factor_confirmed_at !== null,

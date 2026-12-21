@@ -4,8 +4,11 @@ use App\Cuentas\Jobs\NotifySystem;
 use App\Cuentas\Models\Account;
 use App\Cuentas\Models\Client;
 use App\Models\Role;
+use App\Models\Syndicate;
 use App\Models\User;
 use App\Support\AppMode;
+use App\Support\Informes;
+use App\Support\InformesException;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -23,7 +26,7 @@ Artisan::command('inspire', function () {
 
 // --- Modo cuentas -------------------------------------------------------------
 
-Artisan::command('cuentas:sistema {nombre} {url : Dirección del sistema, p. ej. https://gastos.idhyal.com} {remitente : Desde dónde invita, p. ej. notificaciones@idhyal.com} {--aviso= : Dirección interna para los avisos, si no es la pública}', function (string $nombre, string $url, string $remitente) {
+Artisan::command('cuentas:sistema {nombre} {url : Dirección del sistema, p. ej. https://gastos.idhyal.com} {remitente : Desde dónde invita, p. ej. notificaciones@idhyal.com} {--aviso= : Dirección interna para los avisos, si no es la pública} {--sin-acceso : El rol y el alcance se dan en el propio sistema (Informes), no desde la ficha de cuentas}', function (string $nombre, string $url, string $remitente) {
     if (! AppMode::cuentas()) {
         $this->error('Solo en modo cuentas (APP_MODE=cuentas).');
 
@@ -33,13 +36,13 @@ Artisan::command('cuentas:sistema {nombre} {url : Dirección del sistema, p. ej.
     $url = rtrim($url, '/');
     $client = app(ClientRepository::class)->createAuthorizationCodeGrantClient($nombre, [$url.'/auth/cuentas/callback'], true);
     $webhookSecret = Str::random(64);
-    Client::whereKey($client->id)->first()->forceFill(['webhook_secret' => $webhookSecret, 'mail_from' => $remitente, 'webhook_url' => $this->option('aviso')])->save();
+    Client::whereKey($client->id)->first()->forceFill(['webhook_secret' => $webhookSecret, 'mail_from' => $remitente, 'webhook_url' => $this->option('aviso'), 'manages_access' => ! $this->option('sin-acceso')])->save();
 
-    $this->info("Sistema «{$nombre}» registrado. Pon esto en el Environment de ese gastos (no se vuelve a mostrar):");
+    $this->info("Sistema «{$nombre}» registrado. Pon esto en su Environment (no se vuelve a mostrar):");
     $this->line("CUENTAS_CLIENT_ID={$client->id}");
     $this->line("CUENTAS_CLIENT_SECRET={$client->plainSecret}");
     $this->line("CUENTAS_WEBHOOK_SECRET={$webhookSecret}");
-})->purpose('Registra un sistema de gastos que inicia sesión contra cuentas');
+})->purpose('Registra un sistema (gastos o Informes) que inicia sesión contra cuentas');
 
 Artisan::command('cuentas:admin {correo} {nombre}', function (string $correo, string $nombre) {
     if (! AppMode::cuentas()) {
@@ -59,7 +62,7 @@ Artisan::command('cuentas:admin {correo} {nombre}', function (string $correo, st
     $this->line('Al entrar se le pedirá activar el doble factor antes de usar el panel.');
 })->purpose('Crea o promueve al primer administrador de cuentas');
 
-Artisan::command('cuentas:importar {archivo : xlsx o csv con columnas de nombre, apellido (opcional) y correo} {--prueba : Solo muestra lo que haría, sin guardar nada} {--omitir=* : Correos que no se importan}', function (string $archivo) {
+Artisan::command('cuentas:importar {archivo : xlsx o csv con columnas de nombre, apellido (opcional) y correo} {--prueba : Solo muestra lo que haría, sin guardar nada} {--omitir=* : Correos que no se importan} {--sistema= : Nombre del sistema al que entran todos, en lugar de por dominio; a quien ya existía se le agrega}', function (string $archivo) {
     if (! AppMode::cuentas()) {
         $this->error('Solo en modo cuentas (APP_MODE=cuentas).');
 
@@ -93,8 +96,19 @@ Artisan::command('cuentas:importar {archivo : xlsx o csv con columnas de nombre,
         return 1;
     }
 
-    // El sistema sale del dominio del correo: el que invita desde ese mismo dominio.
-    $systemsByDomain = Client::where('revoked', false)->whereNotNull('mail_from')->get()
+    $only = null;
+    if ($this->option('sistema') !== null) {
+        $only = Client::where('revoked', false)->where('name', $this->option('sistema'))->first();
+        if ($only === null) {
+            $this->error('No existe ese sistema. Los registrados: '.Client::where('revoked', false)->pluck('name')->join(', ').'.');
+
+            return 1;
+        }
+    }
+
+    // Sin --sistema, el sistema sale del dominio del correo: el gastos que invita desde ese mismo dominio.
+    // Los que dan su propio acceso (Informes) no entran por dominio: comparten dominio con su gastos.
+    $systemsByDomain = Client::where('revoked', false)->where('manages_access', true)->whereNotNull('mail_from')->get()
         ->groupBy(fn (Client $c) => Str::after($c->mail_from, '@'))
         ->map(fn ($clients) => $clients->pluck('id')->all());
     // Buzón compartido: su «persona» se llama como la empresa (Cobranza Idhyal, Facturacion IDHYAL).
@@ -133,7 +147,7 @@ Artisan::command('cuentas:importar {archivo : xlsx o csv con columnas de nombre,
             continue;
         }
 
-        $systems = $systemsByDomain[Str::after($email, '@')] ?? [];
+        $systems = $only ? [$only->id] : ($systemsByDomain[Str::after($email, '@')] ?? []);
         $report[$systems === [] ? 'sin sistema' : 'nuevas'][] = $email;
         $new[] = compact('name', 'email', 'systems');
     }
@@ -155,8 +169,18 @@ Artisan::command('cuentas:importar {archivo : xlsx o csv con columnas de nombre,
     }
 
     // Volver a correrlo repite el aviso a los que ya existían: si alguno falló, así se arregla. Sin cambios, el gastos lo ignora.
+    // Con --sistema, a quien ya existía se le agrega ese sistema (sin quitarle los que tenía).
     Account::with('systems:id')->whereIn('email', $report['ya existían'])->get()
-        ->each(fn (Account $a) => $a->systems->each(fn (Client $c) => NotifySystem::dispatch($c->id, $a->id)));
+        ->each(function (Account $a) use ($only) {
+            if ($only !== null && ! $a->systems->contains($only)) {
+                $a->systems()->attach($only->id);
+                // Agregar un sistema no toca la fila: sin esto, el aviso llevaría la versión vieja y se ignoraría.
+                $a->forceFill(['version' => $a->version + 1])->saveQuietly();
+                DB::table('account_events')->insert(['account_id' => $a->id, 'action' => 'importacion', 'data' => json_encode(['sistemas' => [$only->id]]), 'created_at' => now()]);
+                $a->load('systems:id');
+            }
+            $a->systems->each(fn (Client $c) => NotifySystem::dispatch($c->id, $a->id));
+        });
 
     DB::transaction(function () use ($new) {
         foreach ($new as $person) {
@@ -222,3 +246,56 @@ Artisan::command('gastos:enlazar {correo} {uuid : el cuentas_id de la persona}',
     Log::warning('gastos: usuario enlazado a cuentas por consola', ['user_id' => $user->id, 'cuentas_id' => $uuid]);
     $this->info("{$user->email} quedó enlazado; conserva su rol y su historial.");
 })->purpose('Enlaza un usuario que ya existía aquí con su persona en cuentas');
+
+Artisan::command('gastos:emparejar-sindicatos {--par=* : Pareja manual id_aqui:id_informes, para los que no coinciden por nombre} {--prueba : Solo muestra lo que haría}', function () {
+    if (! Informes::enabled()) {
+        $this->error('Solo con informes conectado (INFORMES_URL e INFORMES_SECRET, en una marca con recibos).');
+
+        return 1;
+    }
+
+    try {
+        $remote = collect(Informes::syndicates());
+    } catch (InformesException $e) {
+        $this->error($e->getMessage());
+
+        return 1;
+    }
+
+    $key = fn (string $name) => Str::of($name)->ascii()->lower()->squish()->value();
+    $remoteByName = $remote->keyBy(fn (array $s) => $key($s['name']));
+    $pairs = collect($this->option('par'))->mapWithKeys(function (string $pair) {
+        [$here, $there] = array_map('intval', explode(':', $pair) + [1 => 0]);
+
+        return [$here => $there];
+    });
+
+    $rows = Syndicate::query()->orderBy('name')->get()->map(function (Syndicate $s) use ($pairs, $remote, $remoteByName, $key) {
+        $match = $pairs->has($s->id)
+            ? $remote->firstWhere('id', $pairs[$s->id])
+            : ($s->informes_id ? $remote->firstWhere('id', $s->informes_id) : $remoteByName->get($key($s->name)));
+
+        return ['local' => $s, 'remote' => $match];
+    });
+
+    $this->table(['Aquí', 'En informes'], $rows->map(fn ($r) => ["{$r['local']->id} {$r['local']->name}", $r['remote'] ? "{$r['remote']['id']} {$r['remote']['name']}" : '— sin pareja —'])->all());
+    $missing = $remote->whereNotIn('id', $rows->pluck('remote.id')->filter())->pluck('name');
+    if ($missing->isNotEmpty()) {
+        $this->line('<comment>En informes sin pareja aquí:</comment> '.$missing->join(', '));
+    }
+
+    if ($this->option('prueba')) {
+        $this->info('Modo prueba: no se guardó nada.');
+
+        return 0;
+    }
+
+    DB::transaction(function () use ($rows) {
+        // Primero se sueltan los que cambian, para que el índice único no choque al intercambiar parejas.
+        Syndicate::query()->whereIn('id', $rows->pluck('local.id'))->update(['informes_id' => null]);
+        $rows->filter(fn ($r) => $r['remote'] !== null)
+            ->each(fn ($r) => Syndicate::query()->whereKey($r['local']->id)->update(['informes_id' => $r['remote']['id']]));
+    });
+
+    $this->info('Emparejados: '.$rows->filter(fn ($r) => $r['remote'] !== null)->count().' de '.$rows->count().'. Las empresas de un sindicato sin pareja no salen al hacer recibos.');
+})->purpose('Empareja los sindicatos de aquí con los de informes (por nombre o a mano)');

@@ -23,9 +23,14 @@ type SyndicateOption = Option & { companies: Option[] };
 export default function CreateSyndicateReceipt({
     syndicates,
     today,
+    fromInformes,
+    informesError,
 }: {
     syndicates: SyndicateOption[];
     today: string;
+    /** Las empresas son las que la persona tiene en Informes. */
+    fromInformes: boolean;
+    informesError: string | null;
 }) {
     const { data, setData, post, processing, errors } = useForm({
         syndicate_id: syndicates.length === 1 ? String(syndicates[0].id) : '',
@@ -133,16 +138,30 @@ export default function CreateSyndicateReceipt({
                             </Select>
                         </Field>
                     </div>
-                    <p className="mt-3 text-sm text-ink-3">
-                        ¿No está la empresa?{' '}
-                        <Link
-                            href={CompanyController.index.url()}
-                            className="text-brand underline"
+                    {informesError ? (
+                        <p
+                            role="alert"
+                            className="mt-3 text-sm text-danger-ink"
                         >
-                            Regístrala aquí
-                        </Link>
-                        .
-                    </p>
+                            {informesError}
+                        </p>
+                    ) : fromInformes ? (
+                        <p className="mt-3 text-sm text-ink-3">
+                            Son las empresas activas que tienes en Informes.
+                            ¿Falta alguna? Pide que te la asignen allá.
+                        </p>
+                    ) : (
+                        <p className="mt-3 text-sm text-ink-3">
+                            ¿No está la empresa?{' '}
+                            <Link
+                                href={CompanyController.index.url()}
+                                className="text-brand underline"
+                            >
+                                Regístrala aquí
+                            </Link>
+                            .
+                        </p>
+                    )}
                 </Hoja>
                 <Hoja
                     title="El recibo"

@@ -54,6 +54,17 @@ class SystemAccessTest extends TestCase
             ->assertInertia(fn ($page) => $page->where('accesos.0.error', 'En CONASIM tu usuario no tiene permiso de administrar usuarios.'));
     }
 
+    public function test_a_system_with_its_own_access_only_gets_a_link(): void
+    {
+        $this->conasim->forceFill(['manages_access' => false])->save(); // como Informes
+
+        $this->withoutVite()->actingAs($this->admin)->get("/usuarios/{$this->ana->id}")
+            ->assertInertia(fn ($page) => $page->where('accesos.0.enlace', 'https://gastos.conasim.test')->where('accesos.0.datos', null));
+        $this->actingAs($this->admin)->put("/usuarios/{$this->ana->id}/acceso/{$this->conasim->id}", ['role_id' => 1])->assertNotFound();
+
+        Http::assertNothingSent();
+    }
+
     public function test_saving_forwards_to_the_system_and_brings_back_its_errors(): void
     {
         Http::fake(['*' => Http::sequence()

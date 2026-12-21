@@ -45,4 +45,10 @@ return [
         'webhook_secret' => env('CUENTAS_WEBHOOK_SECRET'),
     ],
 
+    // Gastos CONASIM: las empresas de los recibos vienen de informes. Sin INFORMES_URL, se registran aquí.
+    'informes' => [
+        'url' => env('INFORMES_URL'),
+        'secret' => env('INFORMES_SECRET'),
+    ],
+
 ];

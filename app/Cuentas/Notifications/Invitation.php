@@ -44,8 +44,8 @@ class Invitation extends Notification implements ShouldQueue
         }
 
         // Logo y colores de la empresa que invita; se regresan a los de siempre al enviarse (CuentasServiceProvider).
-        $key = strtolower($sender->name);
-        if (config("brand.brands.{$key}") !== null) {
+        $key = $sender->brandKey();
+        if ($key !== null) {
             config(['brand.key' => $key]);
         }
 

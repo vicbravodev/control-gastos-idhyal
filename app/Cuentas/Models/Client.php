@@ -6,6 +6,7 @@ use App\Support\CuentasSignature;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use Laravel\Passport\Client as PassportClient;
 
 /** Un sistema que inicia sesión contra cuentas (gastos IDHYAL, gastos CONASIM). */
@@ -13,7 +14,7 @@ class Client extends PassportClient
 {
     protected function casts(): array
     {
-        return ['webhook_secret' => 'encrypted'];
+        return ['webhook_secret' => 'encrypted', 'manages_access' => 'boolean'];
     }
 
     /** Son sistemas propios: no se pide "¿autorizas a esta app?". */
@@ -36,6 +37,16 @@ class Client extends PassportClient
             ->timeout(5);
 
         return $method === 'GET' ? $http->get($url) : $http->withBody($body, 'application/json')->send($method, $url);
+    }
+
+    /** Marca de config/brand.php del sistema: por su nombre o, si no (Informes CONASIM), por el dominio desde el que invita. */
+    public function brandKey(): ?string
+    {
+        $from = strtolower((string) $this->mail_from);
+
+        return collect(config('brand.brands'))->keys()->first(
+            fn (string $key) => strcasecmp(config("brand.brands.{$key}.name"), $this->name) === 0
+        ) ?? collect(config('brand.brands'))->keys()->first(fn (string $key) => str_contains(Str::after($from, '@'), $key));
     }
 
     public function homeUrl(): string

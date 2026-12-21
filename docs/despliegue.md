@@ -208,3 +208,44 @@ docker run --rm -p 8096:8080 -e APP_KEY=base64:$(openssl rand -base64 32) -e APP
   -e DB_CONNECTION=sqlite -e DB_DATABASE=/tmp/prueba.sqlite -e SESSION_DRIVER=file -e CACHE_STORE=file \
   -e QUEUE_CONNECTION=sync control-gastos
 ```
+
+## Informes CONASIM (informe.conasim.com)
+
+Repo aparte (`vicbravodev/informes-conasim`, su propio Dockerfile). Entra con cuentas y le da sus empresas a gastos CONASIM.
+
+En cuentas, una vez:
+
+```
+php artisan cuentas:sistema "Informes CONASIM" https://informe.conasim.com notificaciones@conasim.com --sin-acceso
+```
+
+`--sin-acceso`: rol, regiones, estados y empresas se asignan en Informes; la ficha de cuentas solo enlaza allá,
+y al importar por dominio Informes no se agrega solo. Para darles Informes a los asesores:
+`php artisan cuentas:importar /tmp/asesores.xlsx --sistema="Informes CONASIM"` (a quien ya existía se le agrega).
+
+Environment de Informes:
+
+```
+CUENTAS_URL=https://cuentas.idhyal.com
+CUENTAS_CLIENT_ID=...          # los tres de cuentas:sistema
+CUENTAS_CLIENT_SECRET=...
+CUENTAS_WEBHOOK_SECRET=...
+GASTOS_SECRET=...              # el mismo que INFORMES_SECRET de gastos CONASIM: openssl rand -hex 32
+```
+
+Quien ya está en Informes sin contraseña (importado del legacy o dado de alta por un admin) se enlaza por correo
+al llegar de cuentas y conserva rol y empresas. Quien ya entraba con su contraseña no se enlaza solo:
+`php artisan informes:enlazar <correo> <cuentas_id>` desde el contenedor de Informes. Quien llega nuevo entra
+como asesor sin empresas. Las bajas se hacen en cuentas: Informes da de baja aunque tenga empresas activas
+(hay que reasignarlas allá).
+
+Environment de gastos CONASIM, además de lo de cuentas:
+
+```
+INFORMES_URL=https://informe.conasim.com
+INFORMES_SECRET=...            # el mismo que GASTOS_SECRET de Informes
+```
+
+Y una vez, desde su contenedor `web`: `php artisan gastos:emparejar-sindicatos --prueba`, revisar la tabla, y
+correrlo sin `--prueba` (los que no coinciden por nombre: `--par=<id aquí>:<id en informes>`). Desde entonces,
+al hacer un recibo las empresas son las activas que la persona ve en Informes, y ya no se registran a mano.

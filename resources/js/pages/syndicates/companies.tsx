@@ -24,9 +24,12 @@ type CompanyRow = {
 export default function Companies({
     syndicates,
     companies,
+    fromInformes,
 }: {
     syndicates: Option[];
     companies: CompanyRow[];
+    /** Con Informes conectado las empresas se dan de alta allá; aquí solo las que ya tienen recibos. */
+    fromInformes: boolean;
 }) {
     const [search, setSearch] = useState('');
     const { data, setData, post, processing, errors, reset } = useForm({
@@ -59,11 +62,14 @@ export default function Companies({
                     <span className="t-overline">Recibos</span>
                     <h1 className="t-h1">Empresas afiliadas</h1>
                     <p className="text-ink-3">
-                        A quien se le hacen los recibos. Cada empresa pertenece
-                        a un sindicato; solo ves los que tienes asignados.
+                        {fromInformes
+                            ? 'Las empresas se dan de alta y se asignan en Informes. Aquí quedan las que ya tienen recibos, con el nombre que tenían al emitirlos.'
+                            : 'A quien se le hacen los recibos. Cada empresa pertenece a un sindicato; solo ves los que tienes asignados.'}
                     </p>
                 </div>
-                {syndicates.length === 0 && companies.length === 0 ? (
+                {!fromInformes &&
+                syndicates.length === 0 &&
+                companies.length === 0 ? (
                     <p className="rounded-md border border-line bg-sheet p-5 text-ink-2">
                         Aún no tienes sindicatos asignados. Pídele al
                         administrador que te dé acceso a los tuyos.
@@ -124,57 +130,59 @@ export default function Companies({
                                 </tbody>
                             </table>
                         </section>
-                        <div className="lg:sticky lg:top-4">
-                            <PanelForm
-                                title="Registrar empresa"
-                                editing={null}
-                                onSubmit={submit}
-                                onCancel={() => reset()}
-                                processing={processing}
-                                submitLabel="Registrar"
-                            >
-                                <Field
-                                    id="syndicate_id"
-                                    label="Sindicato al que está afiliada"
-                                    error={errors.syndicate_id}
+                        {fromInformes ? null : (
+                            <div className="lg:sticky lg:top-4">
+                                <PanelForm
+                                    title="Registrar empresa"
+                                    editing={null}
+                                    onSubmit={submit}
+                                    onCancel={() => reset()}
+                                    processing={processing}
+                                    submitLabel="Registrar"
                                 >
-                                    <Select
-                                        value={data.syndicate_id}
-                                        onValueChange={(v) =>
-                                            setData('syndicate_id', v)
-                                        }
+                                    <Field
+                                        id="syndicate_id"
+                                        label="Sindicato al que está afiliada"
+                                        error={errors.syndicate_id}
                                     >
-                                        <SelectTrigger id="syndicate_id">
-                                            <SelectValue placeholder="Elige el sindicato" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {syndicates.map((s) => (
-                                                <SelectItem
-                                                    key={s.id}
-                                                    value={String(s.id)}
-                                                >
-                                                    {s.name}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                </Field>
-                                <Field
-                                    id="name"
-                                    label="Nombre o razón social"
-                                    error={errors.name}
-                                >
-                                    <Input
+                                        <Select
+                                            value={data.syndicate_id}
+                                            onValueChange={(v) =>
+                                                setData('syndicate_id', v)
+                                            }
+                                        >
+                                            <SelectTrigger id="syndicate_id">
+                                                <SelectValue placeholder="Elige el sindicato" />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {syndicates.map((s) => (
+                                                    <SelectItem
+                                                        key={s.id}
+                                                        value={String(s.id)}
+                                                    >
+                                                        {s.name}
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                    </Field>
+                                    <Field
                                         id="name"
-                                        value={data.name}
-                                        onChange={(e) =>
-                                            setData('name', e.target.value)
-                                        }
-                                        required
-                                    />
-                                </Field>
-                            </PanelForm>
-                        </div>
+                                        label="Nombre o razón social"
+                                        error={errors.name}
+                                    >
+                                        <Input
+                                            id="name"
+                                            value={data.name}
+                                            onChange={(e) =>
+                                                setData('name', e.target.value)
+                                            }
+                                            required
+                                        />
+                                    </Field>
+                                </PanelForm>
+                            </div>
+                        )}
                     </div>
                 )}
             </div>

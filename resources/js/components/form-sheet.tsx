@@ -154,3 +154,13 @@ export function FileDrop({
         </div>
     );
 }
+
+/** Pone primero el tipo de comprobante con el que arranca cada empresa. */
+export function documentOptions<T extends { value: string }>(
+    first: string,
+    options: T[],
+): T[] {
+    return [...options].sort(
+        (a, b) => Number(b.value === first) - Number(a.value === first),
+    );
+}

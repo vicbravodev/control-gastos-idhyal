@@ -1,159 +1,126 @@
-import { Head, Link, router } from '@inertiajs/react';
-import { ArrowRight, Map, MapPinned, Pencil, Plus, Trash2 } from 'lucide-react';
-import { useState } from 'react';
-
+import { useForm } from '@inertiajs/react';
+import type { FormEvent } from 'react';
 import RegionController from '@/actions/App/Http/Controllers/Admin/RegionController';
-import ConfirmationDialog from '@/components/confirmation-dialog';
-import { EmptyState } from '@/components/empty-state';
-import { PageHeader } from '@/components/idhyal';
-import { TableToolbar } from '@/components/table-toolbar';
-import { Button } from '@/components/ui/button';
-import AppLayout from '@/layouts/app-layout';
-import { dashboard } from '@/routes';
-import type { BreadcrumbItem } from '@/types';
+import { Input } from '@/components/ui/input';
+import {
+    CatalogPage,
+    CodeInput,
+    Field,
+    PanelForm,
+} from '@/pages/admin/_catalog';
+import type { CatalogCounts } from '@/pages/admin/_catalog';
 
 type RegionRow = {
     id: number;
     code: string;
     name: string;
     states_count: number;
+    state_names: string[];
+    can_delete: boolean;
 };
 
-const breadcrumbs: BreadcrumbItem[] = [
-    { title: 'Dashboard', href: dashboard() },
-    { title: 'Regiones', href: RegionController.index.url() },
-];
-
-export default function AdminRegionsIndex({
-    regions,
-    filters,
+function RegionPanel({
+    region,
+    done,
 }: {
-    regions: RegionRow[];
-    filters: Record<string, string>;
+    region: RegionRow | null;
+    done: () => void;
 }) {
-    const [deleteTarget, setDeleteTarget] = useState<RegionRow | null>(null);
-    const [deleting, setDeleting] = useState(false);
+    const { data, setData, post, put, processing, errors } = useForm({
+        code: region?.code ?? '',
+        name: region?.name ?? '',
+    });
 
-    function handleConfirmDelete() {
-        if (!deleteTarget || deleteTarget.states_count > 0) {
-            return;
+    function submit(e: FormEvent) {
+        e.preventDefault();
+        const options = { preserveScroll: true, onSuccess: done };
+
+        if (region) {
+            put(RegionController.update.url(region.id), options);
+        } else {
+            post(RegionController.store.url(), options);
         }
-
-        setDeleting(true);
-        router.delete(RegionController.destroy.url(deleteTarget.id), {
-            preserveScroll: true,
-            onFinish: () => {
-                setDeleting(false);
-                setDeleteTarget(null);
-            },
-        });
     }
 
     return (
-        <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title="Regiones" />
-            <div className="relative flex animate-fade-in flex-col gap-5 p-4 sm:p-6">
-                <PageHeader
-                    eyebrow="Administración"
-                    title="Regiones"
-                    subtitle="Catálogo territorial de primer nivel. Los estados se asocian a una región."
-                    actions={
-                        <Button asChild>
-                            <Link href={RegionController.create.url()}>
-                                <Plus />
-                                Nueva región
-                            </Link>
-                        </Button>
-                    }
+        <PanelForm
+            title="Nueva región"
+            editing={region?.name ?? null}
+            onSubmit={submit}
+            onCancel={done}
+            processing={processing}
+            submitLabel="Guardar región"
+        >
+            <Field id="code" label="Código" error={errors.code}>
+                <CodeInput
+                    id="code"
+                    value={data.code}
+                    onChange={(e) => setData('code', e.target.value)}
+                    placeholder="CENTRO"
                 />
-                <div className="rounded-xl border border-border bg-card p-3.5">
-                    <TableToolbar
-                        currentUrl={RegionController.index.url()}
-                        filters={filters}
-                        searchPlaceholder="Buscar por nombre o código…"
-                    />
-                </div>
-                {regions.length === 0 ? (
-                    <div className="overflow-hidden rounded-xl border border-border bg-card">
-                        <EmptyState
-                            icon={MapPinned}
-                            title="Sin regiones"
-                            description="Cree regiones para asignar estados y usuarios."
-                        />
-                    </div>
-                ) : (
-                    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                        {regions.map((r) => (
-                            <article
-                                key={r.id}
-                                className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5"
-                            >
-                                <header className="flex items-start gap-3">
-                                    <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-[var(--brand-blue-50)] text-[var(--brand-blue-700)]">
-                                        <Map className="size-5" aria-hidden />
-                                    </div>
-                                    <div className="min-w-0 flex-1">
-                                        <p className="t-folio text-[var(--brand-blue-700)]">
-                                            {r.code}
-                                        </p>
-                                        <h3 className="text-base font-semibold tracking-[-0.01em]">
-                                            {r.name}
-                                        </h3>
-                                    </div>
-                                    <Button
-                                        variant="ghost"
-                                        size="icon"
-                                        disabled={r.states_count > 0}
-                                        onClick={() => setDeleteTarget(r)}
-                                    >
-                                        <Trash2 className="size-4" />
-                                        <span className="sr-only">
-                                            Eliminar
-                                        </span>
-                                    </Button>
-                                </header>
-                                <div className="flex items-center justify-between border-t border-border pt-3 text-sm">
-                                    <div className="text-muted-foreground">
-                                        Estados:{' '}
-                                        <span className="t-num font-semibold text-foreground">
-                                            {r.states_count}
-                                        </span>
-                                    </div>
-                                    <Button
-                                        variant="brand-soft"
-                                        size="sm"
-                                        asChild
-                                    >
-                                        <Link
-                                            href={RegionController.edit.url(
-                                                r.id,
-                                            )}
-                                        >
-                                            <Pencil />
-                                            Editar
-                                            <ArrowRight />
-                                        </Link>
-                                    </Button>
-                                </div>
-                            </article>
-                        ))}
-                    </div>
-                )}
-            </div>
-            <ConfirmationDialog
-                open={deleteTarget !== null}
-                onOpenChange={(open) => {
-                    if (!open) {
-                        setDeleteTarget(null);
-                    }
-                }}
-                title="Eliminar región"
-                description="¿Eliminar esta región? Solo es posible si no tiene estados asociados."
-                confirmLabel="Eliminar"
-                variant="destructive"
-                processing={deleting}
-                onConfirm={handleConfirmDelete}
-            />
-        </AppLayout>
+            </Field>
+            <Field id="name" label="Nombre" error={errors.name}>
+                <Input
+                    id="name"
+                    value={data.name}
+                    onChange={(e) => setData('name', e.target.value)}
+                    placeholder="Región Centro"
+                    required
+                />
+            </Field>
+        </PanelForm>
+    );
+}
+
+export default function AdminRegionsIndex({
+    regions,
+    counts,
+}: {
+    regions: RegionRow[];
+    counts: CatalogCounts;
+}) {
+    return (
+        <CatalogPage
+            tab="regions"
+            counts={counts}
+            intro="Primer nivel del territorio. Cada estado pertenece a una región."
+            rows={regions}
+            columns={[
+                { label: 'Región', cell: (r) => r.name },
+                {
+                    label: 'Código',
+                    cell: (r) => r.code,
+                    className: 'font-mono text-[13px] text-ink-2',
+                },
+                {
+                    label: 'Estados que agrupa',
+                    cell: (r) => r.state_names.join(', ') || '—',
+                    className: 'text-ink-2',
+                },
+                {
+                    label: 'Estados',
+                    align: 'right',
+                    cell: (r) => r.states_count,
+                },
+            ]}
+            footer={(shown) => (
+                <tr>
+                    <td className="px-5 py-2.5" colSpan={3}>
+                        {shown.length}{' '}
+                        {shown.length === 1 ? 'región' : 'regiones'}
+                    </td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">
+                        {shown.reduce((s, r) => s + r.states_count, 0)}
+                    </td>
+                    <td />
+                </tr>
+            )}
+            lockNote="Una región con estados o presupuestos no se puede eliminar: mueve o elimina antes sus estados."
+            canDelete={(r) => r.can_delete}
+            deleteUrl={(r) => RegionController.destroy.url(r.id)}
+            panel={(editing, done) => (
+                <RegionPanel region={editing} done={done} />
+            )}
+        />
     );
 }

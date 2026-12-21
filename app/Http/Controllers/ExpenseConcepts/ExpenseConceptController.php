@@ -7,20 +7,18 @@ use App\Http\Requests\ExpenseConcepts\StoreExpenseConceptRequest;
 use App\Http\Requests\ExpenseConcepts\UpdateExpenseConceptRequest;
 use App\Models\ExpenseConcept;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class ExpenseConceptController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(): Response
     {
         $this->authorize('viewAny', ExpenseConcept::class);
 
+        // Pocos conceptos: se traen todos y la lista filtra en el navegador.
         $concepts = ExpenseConcept::query()
             ->withCount('expenseRequests')
-            ->when($request->query('search'), fn ($q, $search) => $q->where('name', 'like', "%{$search}%"))
-            ->when($request->filled('active'), fn ($q) => $q->where('is_active', $request->boolean('active')))
             ->orderBy('sort_order')
             ->orderBy('name')
             ->get()
@@ -28,18 +26,8 @@ class ExpenseConceptController extends Controller
 
         return Inertia::render('expense-concepts/index', [
             'concepts' => $concepts,
-            'filters' => [
-                'search' => $request->query('search', ''),
-                'active' => $request->query('active', ''),
-            ],
+            'nextSortOrder' => (int) ExpenseConcept::query()->max('sort_order') + 10,
         ]);
-    }
-
-    public function create(): Response
-    {
-        $this->authorize('create', ExpenseConcept::class);
-
-        return Inertia::render('expense-concepts/create');
     }
 
     public function store(StoreExpenseConceptRequest $request): RedirectResponse
@@ -53,20 +41,6 @@ class ExpenseConceptController extends Controller
         return redirect()
             ->route('expense-concepts.index')
             ->with('status', __('Concepto creado.'));
-    }
-
-    public function edit(ExpenseConcept $expense_concept): Response
-    {
-        $this->authorize('update', $expense_concept);
-
-        $expense_concept->loadCount('expenseRequests');
-
-        return Inertia::render('expense-concepts/edit', [
-            'concept' => $this->presentRow($expense_concept),
-            'can' => [
-                'delete' => auth()->user()?->can('delete', $expense_concept) ?? false,
-            ],
-        ]);
     }
 
     public function update(UpdateExpenseConceptRequest $request, ExpenseConcept $expense_concept): RedirectResponse
@@ -105,7 +79,7 @@ class ExpenseConceptController extends Controller
             'name' => $c->name,
             'is_active' => $c->is_active,
             'sort_order' => $c->sort_order,
-            'expense_requests_count' => (int) ($c->expense_requests_count ?? $c->expenseRequests()->count()),
+            'expense_requests_count' => (int) $c->expense_requests_count,
         ];
     }
 }

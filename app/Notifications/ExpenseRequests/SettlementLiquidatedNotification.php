@@ -4,6 +4,8 @@ namespace App\Notifications\ExpenseRequests;
 
 use App\Models\ExpenseRequest;
 use App\Models\Settlement;
+use App\Notifications\ExpenseRequests\Concerns\BuildsExpenseRequestMail;
+use App\Notifications\ExpenseRequests\Concerns\RespectsMailPreferences;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -11,7 +13,9 @@ use Illuminate\Notifications\Notification;
 
 class SettlementLiquidatedNotification extends Notification implements ShouldQueue
 {
+    use BuildsExpenseRequestMail;
     use Queueable;
+    use RespectsMailPreferences;
 
     public function __construct(
         public ExpenseRequest $expenseRequest,
@@ -28,16 +32,11 @@ class SettlementLiquidatedNotification extends Notification implements ShouldQue
 
     public function toMail(object $notifiable): MailMessage
     {
-        $folio = $this->expenseRequest->folio ?? (string) $this->expenseRequest->id;
-
-        return (new MailMessage)
-            ->subject(__('Liquidación registrada'))
-            ->line(__('Contabilidad registró la evidencia de liquidación del balance de tu solicitud.'))
-            ->line(__('Folio: :folio', ['folio' => $folio]))
-            ->action(
-                __('Ver solicitud'),
-                route('expense-requests.show', $this->expenseRequest),
-            );
+        return $this->viewRequestAction($this->expenseRequestMail(
+            $this->expenseRequest, $notifiable,
+            __('Liquidación registrada'),
+            __('Contabilidad registró la evidencia de liquidación del saldo de tu solicitud.'),
+        ), $this->expenseRequest);
     }
 
     /**

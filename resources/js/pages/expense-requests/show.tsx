@@ -1,9 +1,15 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
-import { CheckCircle2, EllipsisVertical, Pencil, XCircle } from 'lucide-react';
+import {
+    CheckCircle2,
+    ChevronRight,
+    EllipsisVertical,
+    Pencil,
+    XCircle,
+} from 'lucide-react';
 import { useState } from 'react';
 
 import ExpenseRequestController from '@/actions/App/Http/Controllers/ExpenseRequests/ExpenseRequestController';
-import { ApprovalTimeline, DetailRow } from '@/components/idhyal';
+import { ApprovalTimeline } from '@/components/idhyal';
 import type { ApprovalTimelineStep } from '@/components/idhyal';
 import InputError from '@/components/input-error';
 import { Monto } from '@/components/monto';
@@ -30,7 +36,6 @@ import { formatDate, formatDateTime } from '@/lib/dates';
 import { formatCentsMx } from '@/lib/money';
 import type { ApprovalRow, BreadcrumbItem } from '@/types';
 import ActionRequiredCard from './_show/action-required-card';
-import { BudgetCheckNotice } from './_show/budget-check-notice';
 import type { BudgetCheck } from './_show/budget-check-notice';
 import DocumentTimelineCard from './_show/document-timeline-card';
 import DocumentsSection from './_show/documents-section';
@@ -95,6 +100,57 @@ function buildApprovalSteps(
             status,
             timestamp,
             note: approval.note ?? undefined,
+        });
+    }
+
+    // Después de aprobar: pago, comprobación y, si queda diferencia, cuadre.
+    if (
+        ['rejected', 'cancelled', 'draft', 'submitted'].includes(detail.status)
+    ) {
+        return steps;
+    }
+
+    const st = detail.status;
+    const step = (
+        done: boolean,
+        current: boolean,
+    ): ApprovalTimelineStep['status'] =>
+        done ? 'done' : current ? 'current' : 'pending';
+    const paid = detail.payment !== null;
+
+    steps.push({
+        actor: 'Pago',
+        status: step(paid, st === 'pending_payment'),
+        timestamp: detail.payment
+            ? `${formatDate(detail.payment.paid_on)} · ${formatCentsMx(detail.payment.amount_cents)}`
+            : st === 'pending_payment'
+              ? 'Lo registra contabilidad'
+              : 'Pendiente',
+    });
+
+    const reportDone = [
+        'expense_report_approved',
+        'settlement_pending',
+        'closed',
+    ].includes(st);
+    steps.push({
+        actor: 'Comprobación del gasto',
+        status: step(reportDone, paid && !reportDone),
+        timestamp: reportDone
+            ? `${formatCentsMx(detail.balance.reported_cents)} comprobados`
+            : st === 'expense_report_in_review'
+              ? 'La revisa contabilidad'
+              : `La sube ${detail.user.name}`,
+    });
+
+    if (detail.settlement || st === 'closed') {
+        steps.push({
+            actor: 'Cuadre y cierre',
+            status: step(st === 'closed', st === 'settlement_pending'),
+            timestamp:
+                st === 'closed'
+                    ? 'Cerrada'
+                    : 'Pendiente de cuadrar la diferencia',
         });
     }
 
@@ -167,8 +223,21 @@ export default function ExpenseRequestsShow({
         !!activeApproval ||
         canRecordPayment ||
         canSubmitExpenseReport ||
+        (canReviewExpenseReport &&
+            expenseRequest.expense_reports.some(
+                (r) => r.status === 'accounting_review',
+            )) ||
         canRecordSettlementLiquidation ||
         canCloseSettlement;
+
+    const readOnly =
+        expenseRequest.status === 'closed'
+            ? 'Cerrada: el gasto quedó comprobado y cuadrado. Es de solo lectura.'
+            : expenseRequest.status === 'cancelled'
+              ? 'Cancelada: ya no avanza. Es de solo lectura.'
+              : expenseRequest.status === 'rejected'
+                ? 'Rechazada en la aprobación. La razón está en la cadena. Es de solo lectura.'
+                : null;
 
     const deliveryLabel =
         expenseRequest.delivery_method === 'cash'
@@ -256,6 +325,22 @@ export default function ExpenseRequestsShow({
                     </Alert>
                 )}
 
+                <nav
+                    aria-label="Migas"
+                    className="hidden items-center gap-2 text-sm text-ink-3 lg:flex"
+                >
+                    <Link
+                        href={ExpenseRequestController.index.url()}
+                        className="hover:text-ink hover:underline"
+                    >
+                        Solicitudes
+                    </Link>
+                    <ChevronRight className="size-3.5" aria-hidden />
+                    <span className="text-ink-2">
+                        {expenseRequest.folio ?? `#${expenseRequest.id}`}
+                    </span>
+                </nav>
+
                 <header className="flex flex-wrap items-end justify-between gap-4">
                     <div className="flex min-w-0 flex-col gap-2">
                         <div className="flex flex-wrap items-center gap-3">
@@ -310,6 +395,12 @@ export default function ExpenseRequestsShow({
                     </div>
                 </header>
 
+                {readOnly ? (
+                    <p className="rounded-md border border-dashed border-line-strong bg-sunken px-4 py-3 text-sm text-ink-2">
+                        {readOnly}
+                    </p>
+                ) : null}
+
                 {hasAction && (
                     <ActionRequiredCard
                         expenseRequest={expenseRequest}
@@ -323,15 +414,13 @@ export default function ExpenseRequestsShow({
                             canDownloadSettlementLiquidationReceipt
                         }
                         activeApproval={activeApproval}
+                        canReviewExpenseReport={canReviewExpenseReport}
+                        budgetCheck={budgetCheck}
                     />
                 )}
 
                 <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
                     <div className="flex min-w-0 flex-col gap-5">
-                        {budgetCheck && (
-                            <BudgetCheckNotice check={budgetCheck} />
-                        )}
-
                         {visibleReports.length > 0 && (
                             <ExpenseReportsSection
                                 reports={visibleReports}
@@ -349,41 +438,41 @@ export default function ExpenseRequestsShow({
 
                         <Hoja title="Datos">
                             <div className="px-5 py-2">
-                                <DetailRow label="Concepto">
+                                <Fila label="Concepto">
                                     {expenseRequest.concept_label}
-                                </DetailRow>
+                                </Fila>
                                 {expenseRequest.concept_description ? (
-                                    <DetailRow label="Justificación">
+                                    <Fila label="Justificación">
                                         <span className="whitespace-pre-wrap">
                                             {expenseRequest.concept_description}
                                         </span>
-                                    </DetailRow>
+                                    </Fila>
                                 ) : null}
-                                <DetailRow label="Solicitante">
+                                <Fila label="Solicitante">
                                     {expenseRequest.user.name}
-                                </DetailRow>
-                                <DetailRow label="Región">
+                                </Fila>
+                                <Fila label="Región">
                                     {expenseRequest.region}
-                                </DetailRow>
-                                <DetailRow label="Forma de entrega">
+                                </Fila>
+                                <Fila label="Forma de entrega">
                                     {deliveryLabel}
-                                </DetailRow>
-                                <DetailRow label="Monto solicitado">
+                                </Fila>
+                                <Fila label="Monto solicitado">
                                     <Monto
                                         cents={
                                             expenseRequest.requested_amount_cents
                                         }
                                     />
-                                </DetailRow>
+                                </Fila>
                                 {expenseRequest.approved_amount_cents !==
                                 null ? (
-                                    <DetailRow label="Monto aprobado">
+                                    <Fila label="Monto aprobado">
                                         <Monto
                                             cents={
                                                 expenseRequest.approved_amount_cents
                                             }
                                         />
-                                    </DetailRow>
+                                    </Fila>
                                 ) : null}
                             </div>
                         </Hoja>
@@ -426,13 +515,9 @@ export default function ExpenseRequestsShow({
                             />
                         ) : null}
 
-                        {expenseRequest.document_timeline.length > 0 && (
-                            <section className="rounded-md border border-line bg-sheet px-5 py-3">
-                                <DocumentTimelineCard
-                                    timeline={expenseRequest.document_timeline}
-                                />
-                            </section>
-                        )}
+                        <DocumentTimelineCard
+                            timeline={expenseRequest.document_timeline}
+                        />
                     </aside>
                 </div>
             </div>
@@ -441,61 +526,56 @@ export default function ExpenseRequestsShow({
 }
 
 function BalanceCard({ balance }: { balance: BalanceSummary }) {
-    const remainingNegative = balance.remaining_cents < 0;
+    const over = balance.remaining_cents < 0;
+    const rows: [string, number, string?][] = [
+        ['Aprobado', balance.approved_cents],
+        ['Comprobado', balance.reported_cents],
+        over
+            ? ['Comprobado de más', -balance.remaining_cents, 'text-danger-ink']
+            : ['Falta comprobar', balance.remaining_cents],
+    ];
 
     return (
         <section className="overflow-hidden rounded-md border border-line bg-sheet">
             <header className="flex items-center border-b border-line px-5 py-3">
                 <h2 className="t-h4">Balance comprobado</h2>
             </header>
-            <div className="px-5 py-3">
-                <div className="flex items-baseline justify-between gap-4 py-1">
-                    <span className="text-sm text-muted-foreground">
-                        Aprobado
-                    </span>
-                    <span className="t-num text-sm font-medium">
-                        {formatCentsMx(balance.approved_cents)}
-                    </span>
-                </div>
-                <div className="flex items-baseline justify-between gap-4 py-1">
-                    <span className="text-sm text-muted-foreground">
-                        Comprobado
-                    </span>
-                    <span className="t-num text-sm font-medium">
-                        {formatCentsMx(balance.reported_cents)}
-                    </span>
-                </div>
-                <div className="flex items-baseline justify-between gap-4 py-1">
-                    <span className="text-sm text-muted-foreground">
-                        Restante
-                    </span>
-                    <span
-                        className={`t-num text-sm font-semibold ${remainingNegative ? 'text-destructive' : ''}`}
+            <div className="px-5 py-2">
+                {rows.map(([label, cents, tone]) => (
+                    <div
+                        key={label}
+                        className="flex items-baseline justify-between gap-4 border-b border-line py-2.5 text-sm last:border-b-0"
                     >
-                        {formatCentsMx(balance.remaining_cents)}
-                    </span>
-                </div>
+                        <span className="text-ink-3">{label}</span>
+                        <Monto cents={cents} className={tone} />
+                    </div>
+                ))}
                 {balance.over_cap ? (
-                    <Alert className="mt-3 border-warning/50 bg-warning-bg text-warning-fg">
-                        <AlertTitle>Excediste el monto aprobado</AlertTitle>
-                        <AlertDescription>
-                            {balance.over_cap_within_tolerance
-                                ? 'El exceso está dentro de la tolerancia: contabilidad lo revisa sin otra aprobación.'
-                                : 'El exceso necesita otra aprobación.'}
-                        </AlertDescription>
-                    </Alert>
-                ) : null}
-                {balance.over_cap_pending_extra_approval ? (
-                    <Alert className="mt-3 border-warning/50 bg-warning-bg text-warning-fg">
-                        <AlertTitle>Aprobación extra requerida</AlertTitle>
-                        <AlertDescription>
-                            Hay pasos de aprobación pendientes por el exceso de
-                            presupuesto.
-                        </AlertDescription>
-                    </Alert>
+                    <p className="my-3 rounded-md border border-pending-solid/40 bg-pending-soft px-3 py-2 text-sm text-pending-ink">
+                        {balance.over_cap_pending_extra_approval
+                            ? 'Se pasó del monto aprobado: el excedente espera otra aprobación.'
+                            : balance.over_cap_within_tolerance
+                              ? 'Se pasó del monto aprobado, dentro de la tolerancia: contabilidad lo revisa sin otra aprobación.'
+                              : 'Se pasó del monto aprobado: el excedente necesita otra aprobación.'}
+                    </p>
                 ) : null}
             </div>
         </section>
+    );
+}
+
+function Fila({
+    label,
+    children,
+}: {
+    label: string;
+    children: React.ReactNode;
+}) {
+    return (
+        <div className="flex items-baseline justify-between gap-6 border-b border-line py-2.5 text-sm last:border-b-0">
+            <span className="shrink-0 text-ink-3">{label}</span>
+            <span className="min-w-0 text-right font-medium">{children}</span>
+        </div>
     );
 }
 

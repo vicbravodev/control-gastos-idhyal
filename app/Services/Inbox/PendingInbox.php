@@ -2,9 +2,12 @@
 
 namespace App\Services\Inbox;
 
+use App\Enums\ApprovalInstanceStatus;
+use App\Enums\BudgetStatus;
 use App\Enums\ExpenseReportStatus;
 use App\Enums\ExpenseRequestStatus;
 use App\Enums\SettlementStatus;
+use App\Models\Budget;
 use App\Models\ExpenseReport;
 use App\Models\ExpenseRequest;
 use App\Models\Payment;
@@ -12,7 +15,9 @@ use App\Models\Settlement;
 use App\Models\User;
 use App\Services\Approvals\ApprovalTerritory;
 use App\Services\Approvals\ExpenseRequestApprovalService;
+use App\Services\Budgets\ExpenseRequestBudgetCheck;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Facades\DB;
 
 /**
  * La bandeja "Mis pendientes": todo lo que le toca mover a una persona, en una sola lista.
@@ -31,7 +36,10 @@ class PendingInbox
         'fix' => ['Por corregir', 'Corregir comprobación', 'Corregir'],
     ];
 
-    public function __construct(private ExpenseRequestApprovalService $approvals) {}
+    public function __construct(
+        private ExpenseRequestApprovalService $approvals,
+        private ExpenseRequestBudgetCheck $budgetCheck,
+    ) {}
 
     /**
      * @return list<array<string, mixed>> Lo más viejo primero.
@@ -41,7 +49,12 @@ class PendingInbox
         $rows = [];
 
         foreach ($this->approvals->pendingFor($user) as $approval) {
-            $rows[] = $this->row('approve', $approval->expenseRequest, $approval->expenseRequest->requested_amount_cents, $approval->created_at);
+            $check = $this->budgetCheck->check($approval->expenseRequest);
+            $rows[] = $this->row('approve', $approval->expenseRequest, $approval->expenseRequest->requested_amount_cents, $approval->created_at) + [
+                'step' => $approval->step_order,
+                // Cuánto quedaría en el presupuesto si se aprueba. Solo informa.
+                'budget_after_cents' => $check ? $check['available_cents'] - $check['requested_cents'] : null,
+            ];
         }
 
         if ($user->can('viewAny', Payment::class)) {
@@ -99,6 +112,84 @@ class PendingInbox
      */
     public function inFlightFor(User $user): array
     {
+        return $this->inFlightQuery($user)
+            ->with(['approvals' => fn ($q) => $q->where('status', ApprovalInstanceStatus::Pending)->orderBy('step_order')->with('approver')])
+            ->latest('updated_at')
+            ->limit(10)
+            ->get()
+            ->map(fn (ExpenseRequest $r) => [
+                'expense_request_id' => $r->id,
+                'folio' => $r->folio,
+                'concept_label' => $r->conceptLabel(),
+                'status' => $r->status->value,
+                'amount_cents' => (int) ($r->approved_amount_cents ?? $r->requested_amount_cents),
+                'created_at' => $r->created_at?->toIso8601String(),
+                'holder' => $this->holder($r),
+                'updated_at' => $r->updated_at?->toIso8601String(),
+            ])
+            ->all();
+    }
+
+    /**
+     * Cuántas solicitudes suyas siguen abiertas y cuánto dinero suman.
+     *
+     * @return array{active: int, amount_cents: int}
+     */
+    public function statsFor(User $user): array
+    {
+        $open = ExpenseRequest::query()
+            ->where('user_id', $user->id)
+            ->whereNotIn('status', [ExpenseRequestStatus::Closed, ExpenseRequestStatus::Cancelled, ExpenseRequestStatus::Rejected]);
+
+        return [
+            'active' => (clone $open)->count(),
+            'amount_cents' => (int) (clone $open)->sum(DB::raw('coalesce(approved_amount_cents, requested_amount_cents)')),
+        ];
+    }
+
+    /** Quién la tiene ahora: el aprobador del paso pendiente o contabilidad. */
+    /**
+     * El presupuesto vigente del territorio de quien aprueba, para la tarjeta del inicio.
+     *
+     * @return array{label: string, limit_cents: int, available_cents: int}|null
+     */
+    public function territoryBudgetFor(User $user): ?array
+    {
+        [$type, $id] = $user->state_id !== null ? ['state', $user->state_id] : ['region', $user->region_id];
+        if ($id === null) {
+            return null;
+        }
+
+        $budget = Budget::query()
+            ->where('status', BudgetStatus::Active)
+            ->where('budgetable_type', $type)
+            ->where('budgetable_id', $id)
+            ->whereDate('period_starts_on', '<=', today())
+            ->whereDate('period_ends_on', '>=', today())
+            ->first();
+
+        return $budget ? [
+            'label' => $budget->budgetableLabel(),
+            'limit_cents' => (int) $budget->amount_limit_cents,
+            'available_cents' => (int) $budget->amount_limit_cents - $budget->netCommittedCents(),
+        ] : null;
+    }
+
+    private function holder(ExpenseRequest $r): string
+    {
+        $approval = $r->approvals->first();
+
+        if ($approval !== null) {
+            return $approval->approver?->name ?? $approval->approver?->display_name ?? $approval->approver_type->label();
+        }
+
+        return in_array($r->status, [ExpenseRequestStatus::Submitted, ExpenseRequestStatus::ApprovalInProgress], true)
+            ? 'Aprobadores'
+            : 'Contabilidad';
+    }
+
+    private function inFlightQuery(User $user)
+    {
         return $this->base()
             ->where('user_id', $user->id)
             ->whereIn('status', [
@@ -109,19 +200,7 @@ class PendingInbox
                 ExpenseRequestStatus::ExpenseReportInReview,
                 ExpenseRequestStatus::ExpenseReportApproved,
                 ExpenseRequestStatus::SettlementPending,
-            ])
-            ->latest('updated_at')
-            ->limit(10)
-            ->get()
-            ->map(fn (ExpenseRequest $r) => [
-                'expense_request_id' => $r->id,
-                'folio' => $r->folio,
-                'concept_label' => $r->conceptLabel(),
-                'status' => $r->status->value,
-                'amount_cents' => (int) ($r->approved_amount_cents ?? $r->requested_amount_cents),
-                'updated_at' => $r->updated_at?->toIso8601String(),
-            ])
-            ->all();
+            ]);
     }
 
     private function base()

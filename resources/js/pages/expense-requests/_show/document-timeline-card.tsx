@@ -1,65 +1,66 @@
-import { ChevronDown, Clock } from 'lucide-react';
 import { useState } from 'react';
-import {
-    Collapsible,
-    CollapsibleContent,
-    CollapsibleTrigger,
-} from '@/components/ui/collapsible';
-import { cn } from '@/lib/utils';
-import { formatDate } from './types';
+import { formatDateTime } from '@/lib/dates';
 import type { DocumentTimelineRow } from './types';
 
+const SHOWN = 6;
+
+/** Bitácora abierta: fecha a la izquierda, quién hizo qué a la derecha. */
 export default function DocumentTimelineCard({
     timeline,
 }: {
     timeline: DocumentTimelineRow[];
 }) {
-    const [open, setOpen] = useState(false);
+    const [all, setAll] = useState(false);
 
     if (timeline.length === 0) {
         return null;
     }
 
+    const rows = all ? timeline : timeline.slice(0, SHOWN);
+
     return (
-        <Collapsible open={open} onOpenChange={setOpen}>
-            <CollapsibleTrigger className="flex w-full items-center gap-2 text-left">
-                <Clock className="size-4 text-muted-foreground" />
-                <span className="text-base font-semibold">Bitácora</span>
-                <span className="text-xs text-muted-foreground">
-                    ({timeline.length} evento{timeline.length !== 1 && 's'})
+        <section className="overflow-hidden rounded-md border border-line bg-sheet">
+            <header className="flex items-center justify-between border-b border-line px-5 py-3">
+                <h2 className="t-h4">Bitácora</h2>
+                <span className="text-[13px] text-ink-3">
+                    {timeline.length === 1
+                        ? '1 movimiento'
+                        : `${timeline.length} movimientos`}
                 </span>
-                <ChevronDown
-                    className={cn(
-                        'ml-auto size-4 text-muted-foreground transition-transform',
-                        open && 'rotate-180',
-                    )}
-                />
-            </CollapsibleTrigger>
-            <CollapsibleContent className="mt-3">
-                <div className="relative ml-3 border-l-2 border-muted pl-6">
-                    {timeline.map((row) => (
-                        <div key={row.id} className="relative pb-5 last:pb-0">
-                            <div className="absolute top-1 -left-[31px] size-3 rounded-full border-2 border-background bg-primary" />
-                            <div className="flex flex-wrap items-baseline justify-between gap-2">
-                                <span className="text-sm font-medium">
-                                    {row.label}
-                                </span>
-                                <span className="text-xs text-muted-foreground tabular-nums">
-                                    {formatDate(row.occurred_at)}
-                                </span>
-                            </div>
-                            <p className="mt-0.5 text-xs text-muted-foreground">
-                                Por: {row.actor_name}
-                            </p>
-                            {row.note && (
-                                <p className="mt-2 rounded-md bg-muted/50 px-3 py-2 text-sm whitespace-pre-wrap">
+            </header>
+            <ol className="divide-y divide-line px-5">
+                {rows.map((row) => (
+                    <li
+                        key={row.id}
+                        className="grid grid-cols-[92px_minmax(0,1fr)] gap-3 py-2.5 text-sm"
+                    >
+                        <span className="text-[13px] text-ink-3 tabular-nums">
+                            {formatDateTime(row.occurred_at)}
+                        </span>
+                        <span>
+                            <span className="text-ink">{row.label}</span>
+                            <span className="text-ink-3">
+                                {' '}
+                                · {row.actor_name}
+                            </span>
+                            {row.note ? (
+                                <span className="mt-1 block rounded-sm bg-sunken px-2 py-1 text-[13px] whitespace-pre-wrap text-ink-2">
                                     {row.note}
-                                </p>
-                            )}
-                        </div>
-                    ))}
-                </div>
-            </CollapsibleContent>
-        </Collapsible>
+                                </span>
+                            ) : null}
+                        </span>
+                    </li>
+                ))}
+            </ol>
+            {timeline.length > SHOWN ? (
+                <button
+                    type="button"
+                    onClick={() => setAll((v) => !v)}
+                    className="w-full border-t border-line px-5 py-2.5 text-left text-sm font-medium text-brand hover:bg-sunken"
+                >
+                    {all ? 'Ver menos' : `Ver los ${timeline.length}`}
+                </button>
+            ) : null}
+        </section>
     );
 }

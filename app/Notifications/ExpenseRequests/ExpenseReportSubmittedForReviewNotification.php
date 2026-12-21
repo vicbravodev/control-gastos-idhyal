@@ -3,6 +3,8 @@
 namespace App\Notifications\ExpenseRequests;
 
 use App\Models\ExpenseRequest;
+use App\Notifications\ExpenseRequests\Concerns\BuildsExpenseRequestMail;
+use App\Notifications\ExpenseRequests\Concerns\RespectsMailPreferences;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -10,7 +12,9 @@ use Illuminate\Notifications\Notification;
 
 class ExpenseReportSubmittedForReviewNotification extends Notification implements ShouldQueue
 {
+    use BuildsExpenseRequestMail;
     use Queueable;
+    use RespectsMailPreferences;
 
     public function __construct(
         public ExpenseRequest $expenseRequest,
@@ -26,16 +30,12 @@ class ExpenseReportSubmittedForReviewNotification extends Notification implement
 
     public function toMail(object $notifiable): MailMessage
     {
-        $folio = $this->expenseRequest->folio ?? (string) $this->expenseRequest->id;
-
-        return (new MailMessage)
-            ->subject(__('Comprobación de gasto por revisar'))
-            ->line(__('Un solicitante envió la comprobación (PDF/XML) para revisión.'))
-            ->line(__('Folio: :folio', ['folio' => $folio]))
-            ->action(
-                __('Ver solicitud'),
-                route('expense-requests.show', $this->expenseRequest),
-            );
+        return $this->viewRequestAction($this->expenseRequestMail(
+            $this->expenseRequest, $notifiable,
+            __('Comprobación por revisar'),
+            __('Se envió la comprobación de gasto (PDF y XML) para tu revisión.'),
+            showRequester: true,
+        ), $this->expenseRequest, __('Revisar comprobación'));
     }
 
     /**

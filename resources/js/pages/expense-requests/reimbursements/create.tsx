@@ -1,8 +1,13 @@
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
 import ExpenseRequestController from '@/actions/App/Http/Controllers/ExpenseRequests/ExpenseRequestController';
-import { FileDrop, FormSheet, Segmented } from '@/components/form-sheet';
+import {
+    documentOptions,
+    FileDrop,
+    FormSheet,
+    Segmented,
+} from '@/components/form-sheet';
 import { InfoAlert } from '@/components/idhyal';
 import InputError from '@/components/input-error';
 import { Monto } from '@/components/monto';
@@ -46,6 +51,7 @@ export default function ReimbursementCreate({
 }: {
     expenseConcepts?: ConceptOption[];
 }) {
+    const { brand } = usePage().props;
     const defaultConceptId =
         expenseConcepts[0]?.id !== undefined
             ? String(expenseConcepts[0].id)
@@ -55,7 +61,7 @@ export default function ReimbursementCreate({
         reported_amount_cents: 0,
         expense_concept_id: defaultConceptId,
         concept_description: '',
-        document_type: 'factura',
+        document_type: brand.default_document_type,
         pdf: null,
         xml: null,
     });
@@ -196,16 +202,19 @@ export default function ReimbursementCreate({
                                                 setData('xml', null);
                                             }
                                         }}
-                                        options={[
-                                            {
-                                                value: 'factura',
-                                                label: 'Factura (CFDI)',
-                                            },
-                                            {
-                                                value: 'recibo',
-                                                label: 'Recibo (sin CFDI)',
-                                            },
-                                        ]}
+                                        options={documentOptions(
+                                            brand.default_document_type,
+                                            [
+                                                {
+                                                    value: 'factura',
+                                                    label: 'Factura (CFDI)',
+                                                },
+                                                {
+                                                    value: 'recibo',
+                                                    label: 'Recibo o nota (sin CFDI)',
+                                                },
+                                            ],
+                                        )}
                                     />
                                     <InputError
                                         message={errors.document_type}
@@ -221,10 +230,25 @@ export default function ReimbursementCreate({
                                     <div className="grid content-start gap-2">
                                         <FileDrop
                                             id="pdf"
-                                            accept=".pdf,application/pdf"
+                                            accept={
+                                                !isFactura &&
+                                                brand.receipt_photos
+                                                    ? '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png'
+                                                    : '.pdf,application/pdf'
+                                            }
                                             required
-                                            title="PDF"
-                                            hint="Obligatorio."
+                                            title={
+                                                !isFactura &&
+                                                brand.receipt_photos
+                                                    ? 'PDF o foto'
+                                                    : 'PDF'
+                                            }
+                                            hint={
+                                                !isFactura &&
+                                                brand.receipt_photos
+                                                    ? 'Obligatorio. PDF, JPG o PNG.'
+                                                    : 'Obligatorio.'
+                                            }
                                             onFiles={(f) =>
                                                 setData('pdf', f[0] ?? null)
                                             }
@@ -271,7 +295,7 @@ export default function ReimbursementCreate({
                         </div>
 
                         <aside className="flex flex-col gap-5 lg:sticky lg:top-6">
-                            <FormSheet title="Resumen">
+                            <FormSheet title="Qué sigue">
                                 <div className="flex flex-col gap-1">
                                     <span className="t-overline">
                                         Te reembolsan
@@ -281,12 +305,50 @@ export default function ReimbursementCreate({
                                         className="text-[28px] leading-9 font-semibold"
                                     />
                                 </div>
-                                <p className="text-sm text-ink-3">
-                                    Entra directo a revisión contable. Al
-                                    aprobarse, la empresa te reembolsa el monto
-                                    comprobado.
-                                </p>
+                                <ol className="flex flex-col gap-3 text-sm">
+                                    {[
+                                        [
+                                            'Contabilidad revisa',
+                                            'Tu comprobante entra directo a revisión.',
+                                        ],
+                                        [
+                                            'Te reembolsan',
+                                            'Al aprobarse, te pagan el monto comprobado.',
+                                        ],
+                                        [
+                                            'Listo',
+                                            'No tienes que comprobar después.',
+                                        ],
+                                    ].map(([t, d], i) => (
+                                        <li key={t} className="flex gap-3">
+                                            <span className="grid size-6 shrink-0 place-items-center rounded-full border border-line text-xs font-medium text-ink-2">
+                                                {i + 1}
+                                            </span>
+                                            <span>
+                                                <span className="block font-medium">
+                                                    {t}
+                                                </span>
+                                                <span className="text-ink-3">
+                                                    {d}
+                                                </span>
+                                            </span>
+                                        </li>
+                                    ))}
+                                </ol>
                             </FormSheet>
+                            <section className="rounded-md border border-line bg-sunken p-5 text-sm">
+                                <h2 className="t-h4">¿Todavía no pagas?</h2>
+                                <p className="mt-1 text-ink-3">
+                                    Pide el dinero antes y compruebas después de
+                                    gastarlo.
+                                </p>
+                                <Link
+                                    href={ExpenseRequestController.create.url()}
+                                    className="mt-2 inline-block font-medium text-brand-text hover:underline"
+                                >
+                                    Nueva solicitud
+                                </Link>
+                            </section>
                         </aside>
                     </form>
                 )}

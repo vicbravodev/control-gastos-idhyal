@@ -3,17 +3,11 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import RoleController from '@/actions/App/Http/Controllers/Admin/RoleController';
 import ConfirmationDialog from '@/components/confirmation-dialog';
-import Heading from '@/components/heading';
-import InputError from '@/components/input-error';
-import { PermissionMatrix } from '@/components/permission-matrix';
 import type { PermissionGroup } from '@/components/permission-matrix';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
 import AppLayout from '@/layouts/app-layout';
-import { dashboard } from '@/routes';
+import { RoleFormSheet } from '@/pages/admin/roles/_form';
+import type { RoleData } from '@/pages/admin/roles/_form';
 import type { BreadcrumbItem } from '@/types';
 
 type RolePayload = {
@@ -22,7 +16,10 @@ type RolePayload = {
     name: string;
     description: string | null;
     permission_ids: number[];
+    users_count: number;
 };
+
+const usuarios = (n: number) => `${n} ${n === 1 ? 'usuario' : 'usuarios'}`;
 
 export default function AdminRolesEdit({
     role,
@@ -34,21 +31,16 @@ export default function AdminRolesEdit({
     can: { delete: boolean };
 }) {
     const breadcrumbs: BreadcrumbItem[] = [
-        { title: 'Dashboard', href: dashboard() },
         { title: 'Roles', href: RoleController.index.url() },
-        {
-            title: role.name,
-            href: RoleController.edit.url(role.id),
-        },
+        { title: role.name, href: RoleController.edit.url(role.id) },
     ];
-
-    const { data, setData, patch, processing, errors } = useForm({
+    const { data, setData, patch, processing, errors } = useForm<RoleData>({
+        slug: role.slug,
         name: role.name,
         description: role.description ?? '',
         permission_ids: role.permission_ids,
     });
-
-    const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+    const [confirming, setConfirming] = useState(false);
     const [deleting, setDeleting] = useState(false);
 
     function submit(e: FormEvent) {
@@ -56,120 +48,81 @@ export default function AdminRolesEdit({
         patch(RoleController.update.url(role.id), { preserveScroll: true });
     }
 
-    function handleConfirmDelete() {
-        if (!can.delete) {
-            return;
-        }
-
-        setDeleting(true);
-        router.delete(RoleController.destroy.url(role.id), {
-            onFinish: () => {
-                setDeleting(false);
-                setShowDeleteDialog(false);
-            },
-        });
-    }
+    const blocked =
+        role.users_count > 0
+            ? `Tiene ${usuarios(role.users_count)}: reasígnalos antes de eliminar.`
+            : 'Lo usa una política de aprobación: quítalo de ahí antes de eliminar.';
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={`Editar rol — ${role.name}`} />
-            <div className="relative mx-auto flex w-full max-w-3xl animate-fade-in flex-col gap-4 p-4">
-                <Heading
-                    title="Editar rol"
-                    description="Ajuste el nombre, descripción y permisos del rol."
-                />
-                <form onSubmit={submit} className="flex flex-col gap-4">
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Datos</CardTitle>
-                        </CardHeader>
-                        <CardContent className="grid gap-5 sm:grid-cols-2">
-                            <div className="grid gap-2">
-                                <Label htmlFor="slug">Slug (no editable)</Label>
-                                <Input
-                                    id="slug"
-                                    value={role.slug}
-                                    readOnly
-                                    className="font-mono opacity-70"
-                                />
-                            </div>
-                            <div className="grid gap-2">
-                                <Label htmlFor="name">Nombre</Label>
-                                <Input
-                                    id="name"
-                                    value={data.name}
-                                    onChange={(e) =>
-                                        setData('name', e.target.value)
-                                    }
-                                    required
-                                />
-                                <InputError message={errors.name} />
-                            </div>
-                            <div className="grid gap-2 sm:col-span-2">
-                                <Label htmlFor="description">Descripción</Label>
-                                <Textarea
-                                    id="description"
-                                    value={data.description}
-                                    onChange={(e) =>
-                                        setData('description', e.target.value)
-                                    }
-                                    rows={2}
-                                    maxLength={500}
-                                />
-                                <InputError message={errors.description} />
-                            </div>
-                        </CardContent>
-                    </Card>
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Permisos</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <PermissionMatrix
-                                permissions={permissions}
-                                selectedIds={data.permission_ids}
-                                onChange={(ids) =>
-                                    setData('permission_ids', ids)
-                                }
-                            />
-                            <InputError message={errors.permission_ids} />
-                        </CardContent>
-                    </Card>
-                    <div className="flex flex-wrap gap-3">
-                        <Button type="submit" disabled={processing}>
-                            Guardar cambios
-                        </Button>
-                        <Button variant="outline" asChild>
-                            <Link href={RoleController.index.url()}>
-                                Volver
-                            </Link>
-                        </Button>
-                        {can.delete ? (
+            <form onSubmit={submit} className="flex flex-col gap-6 p-4 sm:p-6">
+                <div className="flex flex-col gap-1">
+                    <span className="t-overline">
+                        Administración · Personas
+                    </span>
+                    <h1 className="t-h1">{role.name}</h1>
+                    <p className="text-ink-3">
+                        Lo que cambies aquí aplica en el acto a todas las
+                        personas con este rol.
+                    </p>
+                </div>
+                <RoleFormSheet
+                    overline="Editar rol"
+                    title={role.name}
+                    aside={`${usuarios(role.users_count)} con este rol`}
+                    data={data}
+                    setData={setData}
+                    errors={errors}
+                    permissions={permissions}
+                    slugLocked
+                    footer={
+                        <>
                             <Button
                                 type="button"
-                                variant="destructive"
-                                className="ms-auto"
-                                onClick={() => setShowDeleteDialog(true)}
+                                variant="outline"
+                                className="text-danger-ink"
+                                disabled={!can.delete}
+                                onClick={() => setConfirming(true)}
                             >
-                                Eliminar
+                                Eliminar rol
                             </Button>
-                        ) : null}
-                    </div>
-                </form>
-            </div>
-            <ConfirmationDialog
-                open={showDeleteDialog}
-                onOpenChange={(open) => {
-                    if (!open) {
-                        setShowDeleteDialog(false);
+                            {!can.delete ? (
+                                <span className="text-[13px] text-ink-3">
+                                    {blocked}
+                                </span>
+                            ) : null}
+                            <span className="ms-auto flex gap-2">
+                                <Button variant="outline" asChild>
+                                    <Link href={RoleController.index.url()}>
+                                        Cancelar
+                                    </Link>
+                                </Button>
+                                <Button type="submit" disabled={processing}>
+                                    Guardar cambios
+                                </Button>
+                            </span>
+                        </>
                     }
-                }}
-                title="Eliminar rol"
-                description="¿Eliminar este rol? Solo si no tiene usuarios ni políticas referenciándolo."
-                confirmLabel="Eliminar"
+                />
+            </form>
+            <ConfirmationDialog
+                open={confirming}
+                onOpenChange={setConfirming}
+                title={`¿Eliminar el rol ${role.name}?`}
+                description="Nadie lo tiene asignado. Esta acción no se puede deshacer."
+                confirmLabel="Eliminar rol"
                 variant="destructive"
                 processing={deleting}
-                onConfirm={handleConfirmDelete}
+                onConfirm={() => {
+                    setDeleting(true);
+                    router.delete(RoleController.destroy.url(role.id), {
+                        onFinish: () => {
+                            setDeleting(false);
+                            setConfirming(false);
+                        },
+                    });
+                }}
             />
         </AppLayout>
     );

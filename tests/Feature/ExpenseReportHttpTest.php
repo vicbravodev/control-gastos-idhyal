@@ -72,14 +72,18 @@ class ExpenseReportHttpTest extends TestCase
             ->assertRedirect(route('login'));
     }
 
-    public function test_non_accounting_forbidden_from_pending_review_tray(): void
+    public function test_only_accounting_opens_the_tolerance_page(): void
     {
         $this->seedRoles();
-        $user = User::factory()->forRole('asesor')->create();
 
-        $this->actingAs($user)
-            ->get(route('expense-requests.expense-reports.pending-review'))
+        $this->actingAs(User::factory()->forRole('asesor')->create())
+            ->get(route('expense-requests.expense-reports.tolerance'))
             ->assertForbidden();
+
+        $this->actingAs(User::factory()->forRole('contabilidad')->create())
+            ->get(route('expense-requests.expense-reports.tolerance'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('admin/tolerance'));
     }
 
     public function test_accounting_can_view_pending_review_tray(): void
@@ -106,14 +110,7 @@ class ExpenseReportHttpTest extends TestCase
             ->post(route('expense-requests.expense-reports.finish', $expenseRequest))
             ->assertSessionHasNoErrors();
 
-        $this->actingAs($accounting)
-            ->get(route('expense-requests.expense-reports.pending-review'))
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->component('expense-requests/expense-reports/pending-review')
-                ->has('expenseReports.data', 1)
-                ->has('filters')
-                ->where('expenseReports.data.0.expense_request.id', $expenseRequest->id));
+        $this->assertSame([$expenseRequest->id], $this->pendingIds($accounting, 'review'));
     }
 
     public function test_requester_submits_report_directly_to_accounting_review(): void
@@ -421,6 +418,34 @@ class ExpenseReportHttpTest extends TestCase
         $report = $expenseRequest->expenseReport->fresh();
         $this->assertSame(ExpenseReportStatus::AccountingReview, $report->status);
         $this->assertSame('recibo', $report->document_type->value);
+    }
+
+    public function test_recibo_photo_is_accepted_only_where_the_brand_allows_it(): void
+    {
+        $this->seedRoles();
+        Notification::fake();
+        Storage::fake('local');
+
+        [$requester, $expenseRequest] = $this->awaitingReportSetup(50_000);
+        $accounting = User::factory()->forRole('contabilidad')->create();
+        $expenseRequest->update(['status' => ExpenseRequestStatus::PendingPayment]);
+        $this->recordPaymentForRequest($expenseRequest, $accounting, 50_000);
+        $send = fn (string $type) => $this->actingAs($requester)
+            ->post(route('expense-requests.expense-report.submit', $expenseRequest), [
+                'reported_amount_cents' => 50_000,
+                'document_type' => $type,
+                'pdf' => UploadedFile::fake()->image('nota.jpg'),
+            ]);
+
+        config(['brand.key' => 'idhyal']);
+        $send('recibo')->assertSessionHasErrors('pdf');
+
+        config(['brand.key' => 'conasim']);
+        $send('factura')->assertSessionHasErrors('pdf');
+        $send('recibo')->assertSessionHasNoErrors()->assertRedirect(route('expense-requests.show', $expenseRequest));
+
+        $report = $expenseRequest->fresh()->expenseReport;
+        $this->assertNotNull(app(\App\Services\ExpenseReports\ExpenseReportAttachmentWriter::class)->findVerificationAttachment($report, 'pdf'));
     }
 
     public function test_submit_factura_without_xml_is_rejected(): void

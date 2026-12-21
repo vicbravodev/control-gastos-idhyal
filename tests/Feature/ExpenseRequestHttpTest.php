@@ -20,9 +20,12 @@ use App\Models\State;
 use App\Models\User;
 use App\Notifications\ExpenseRequests\ExpenseRequestApprovalProgressNotification;
 use App\Notifications\ExpenseRequests\ExpenseRequestFullyApprovedNotification;
+use App\Notifications\ExpenseRequests\ExpenseRequestPendingPaymentNotification;
 use App\Notifications\ExpenseRequests\ExpenseRequestRejectedNotification;
 use App\Notifications\ExpenseRequests\ExpenseRequestSubmittedNotification;
 use App\Services\Approvals\ExpenseRequestApprovalService;
+use Database\Seeders\PermissionSeeder;
+use Database\Seeders\RolePermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
@@ -151,6 +154,35 @@ class ExpenseRequestHttpTest extends TestCase
         ]);
 
         return $policy;
+    }
+
+    public function test_create_shows_who_approves_from_the_active_policy(): void
+    {
+        $this->seedRoles();
+        $this->createExpensePolicyWithTwoAndSteps();
+        $asesor = User::factory()->forRole('asesor')->create();
+
+        $chain = $this->actingAs($asesor)
+            ->get(route('expense-requests.create'))
+            ->assertOk()
+            ->viewData('page')['props']['approvalChain'];
+
+        $this->assertSame(['Coordinador regional', 'Contabilidad'], collect($chain)->pluck('steps.0.label')->all());
+    }
+
+    public function test_create_shows_budget_only_from_coordinator_up(): void
+    {
+        $this->seed([RoleSeeder::class, PermissionSeeder::class, RolePermissionSeeder::class]);
+
+        $this->actingAs(User::factory()->forRole('asesor')->create())
+            ->get(route('expense-requests.create'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->where('budgets', null));
+
+        $this->actingAs(User::factory()->forRole('coord_estatal')->create())
+            ->get(route('expense-requests.create'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->has('budgets'));
     }
 
     public function test_guests_cannot_view_expense_request_index(): void
@@ -675,19 +707,8 @@ class ExpenseRequestHttpTest extends TestCase
                 'delivery_method' => 'cash',
             ]);
 
-        $this->actingAs($conta)
-            ->get(route('expense-requests.approvals.pending'))
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->component('expense-requests/approvals/pending')
-                ->where('items', []));
-
-        $this->actingAs($coord)
-            ->get(route('expense-requests.approvals.pending'))
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->component('expense-requests/approvals/pending')
-                ->has('items', 1));
+        $this->assertSame([], $this->pendingIds($conta, 'approve'));
+        $this->assertCount(1, $this->pendingIds($coord, 'approve'));
     }
 
     public function test_is_pending_step_active_false_before_prior_step_completes(): void
@@ -745,6 +766,7 @@ class ExpenseRequestHttpTest extends TestCase
 
         $requester = User::factory()->forRole('asesor')->create();
         $coordinator = User::factory()->forRole('coord_regional')->create();
+        $accounting = User::factory()->forRole('contabilidad')->create();
         $concept = $this->activeExpenseConcept();
 
         $this->actingAs($requester)
@@ -769,6 +791,8 @@ class ExpenseRequestHttpTest extends TestCase
 
         Notification::assertSentTo($requester, ExpenseRequestApprovalProgressNotification::class);
         Notification::assertNotSentTo($requester, ExpenseRequestFullyApprovedNotification::class);
+        Notification::assertSentTo($accounting, ExpenseRequestSubmittedNotification::class);
+        Notification::assertNotSentTo($coordinator, ExpenseRequestSubmittedNotification::class);
     }
 
     public function test_final_approval_notifies_requester_fully_approved(): void
@@ -776,6 +800,7 @@ class ExpenseRequestHttpTest extends TestCase
         Notification::fake();
 
         $this->seedRoles();
+        $this->seed([PermissionSeeder::class, RolePermissionSeeder::class]);
         $this->createExpensePolicyWithTwoAndSteps();
 
         $requester = User::factory()->forRole('asesor')->create();
@@ -812,6 +837,8 @@ class ExpenseRequestHttpTest extends TestCase
             ->assertRedirect();
 
         Notification::assertSentTo($requester, ExpenseRequestFullyApprovedNotification::class);
+        Notification::assertSentTo($accounting, ExpenseRequestPendingPaymentNotification::class);
+        Notification::assertNotSentTo($requester, ExpenseRequestPendingPaymentNotification::class);
     }
 
     public function test_reject_notifies_requester(): void

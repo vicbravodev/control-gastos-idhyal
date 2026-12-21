@@ -8,11 +8,19 @@ use App\Http\Controllers\ExpenseRequests\ExpenseRequestSettlementController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'verified'])->group(function (): void {
-    Route::get('expense-requests/expense-reports/pending-review', [ExpenseReportController::class, 'pendingReview'])
-        ->name('expense-requests.expense-reports.pending-review');
+    // Las bandejas de antes viven ahora en Pendientes, con su ficha puesta.
+    Route::redirect('expense-requests/approvals/pending', '/dashboard?kind=approve')->name('expense-requests.approvals.pending');
+    Route::redirect('expense-requests/payments/pending', '/dashboard?kind=pay')->name('expense-requests.payments.pending');
+    Route::redirect('expense-requests/expense-reports/pending-review', '/dashboard?kind=review')->name('expense-requests.expense-reports.pending-review');
+    Route::redirect('expense-requests/settlements/pending-balances', '/dashboard?kind=settle')->name('expense-requests.settlements.pending-balances');
+
+    Route::get('expense-requests/expense-reports/tolerance', [ExpenseReportController::class, 'tolerance'])
+        ->name('expense-requests.expense-reports.tolerance');
 
     Route::put('expense-requests/expense-reports/tolerance', [ExpenseReportController::class, 'updateTolerance'])
         ->name('expense-requests.expense-reports.tolerance.update');
+    Route::put('expense-requests/settlements/reminders', [ExpenseReportController::class, 'updateReminders'])
+        ->name('expense-requests.settlements.reminders.update');
 
     Route::post('expense-requests/{expenseRequest}/expense-reports/finish', [ExpenseReportController::class, 'finish'])
         ->name('expense-requests.expense-reports.finish');
@@ -50,11 +58,7 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::post('expense-requests/{expenseRequest}/settlement/close', [ExpenseRequestSettlementController::class, 'close'])
         ->name('expense-requests.settlement.close');
 
-    Route::get('expense-requests/settlements/pending-balances', [ExpenseRequestSettlementController::class, 'pendingBalances'])
-        ->name('expense-requests.settlements.pending-balances');
 
-    Route::get('expense-requests/payments/pending', [ExpenseRequestPaymentController::class, 'pending'])
-        ->name('expense-requests.payments.pending');
 
     Route::post('expense-requests/{expenseRequest}/payments', [ExpenseRequestPaymentController::class, 'store'])
         ->name('expense-requests.payments.store');
@@ -71,8 +75,6 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::get('expense-requests/{expense_request}/submission-attachments/{attachment}', [ExpenseRequestController::class, 'downloadSubmissionAttachment'])
         ->name('expense-requests.submission-attachments.download');
 
-    Route::get('expense-requests/approvals/pending', [ExpenseRequestApprovalController::class, 'pending'])
-        ->name('expense-requests.approvals.pending');
 
     Route::post('expense-requests/{expenseRequest}/approvals/{approval}/approve', [ExpenseRequestApprovalController::class, 'approve'])
         ->name('expense-requests.approvals.approve');
@@ -106,6 +108,9 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
 
     Route::get('expense-requests/{expense_request}/payments/payment-evidence/{attachment}', [ExpenseRequestController::class, 'downloadPaymentEvidence'])
         ->name('expense-requests.payments.payment-evidence');
+
+    Route::get('expense-requests/search', [ExpenseRequestController::class, 'search'])
+        ->name('expense-requests.search');
 
     Route::get('expense-requests/export', [ExpenseRequestController::class, 'export'])
         ->name('expense-requests.export');

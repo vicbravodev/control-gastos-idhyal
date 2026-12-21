@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\Users\StoreStaffUserRequest;
 use App\Http\Requests\Admin\Users\UpdateStaffUserRequest;
 use App\Models\Department;
+use App\Models\Permission;
 use App\Models\Region;
 use App\Models\Role;
 use App\Models\User;
@@ -21,7 +22,14 @@ class StaffUserController extends Controller
     {
         $this->authorize('manageStaffDirectory', User::class);
 
-        $users = User::query()
+        $status = $request->query('status') === 'deactivated' ? 'deactivated' : 'active';
+        $base = User::query()->when(
+            $status === 'deactivated',
+            fn ($q) => $q->whereNotNull('deactivated_at'),
+            fn ($q) => $q->whereNull('deactivated_at'),
+        );
+
+        $users = (clone $base)
             ->with(['role:id,slug,name', 'region:id,name,code', 'state:id,name,code', 'department:id,name,code'])
             ->when($request->query('search'), fn ($q, $search) => $q->where(fn ($sub) => $sub->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%")))
             ->when($request->query('role'), fn ($q, $roleId) => $q->where('role_id', $roleId))
@@ -36,6 +44,13 @@ class StaffUserController extends Controller
                 'search' => $request->query('search', ''),
                 'role' => $request->query('role', ''),
                 'department' => $request->query('department', ''),
+                'status' => $status,
+            ],
+            // Conteos por rol de quienes están en la vista (activos o de baja), y cuántos hay de baja.
+            'roleCounts' => (clone $base)->whereNotNull('role_id')->groupBy('role_id')->selectRaw('role_id, count(*) as n')->pluck('n', 'role_id'),
+            'statusCounts' => [
+                'active' => User::query()->whereNull('deactivated_at')->count(),
+                'deactivated' => User::query()->whereNotNull('deactivated_at')->count(),
             ],
             'roles' => Role::query()->orderBy('name')->get(['id', 'name'])->map(fn ($r) => ['value' => (string) $r->id, 'label' => $r->name]),
             'departments' => Department::query()->where('is_active', true)->orderBy('position')->orderBy('name')->get(['id', 'name'])->map(fn ($d) => ['value' => (string) $d->id, 'label' => $d->name]),
@@ -82,6 +97,7 @@ class StaffUserController extends Controller
 
         return Inertia::render('admin/users/edit', array_merge($this->formShared(), [
             'user' => $this->presentUserRow($user),
+            'isSelf' => $user->is(auth()->user()),
         ]));
     }
 
@@ -109,13 +125,41 @@ class StaffUserController extends Controller
             ->with('status', __('Usuario actualizado.'));
     }
 
+    public function deactivate(Request $request, User $user): RedirectResponse
+    {
+        $this->authorize('manageStaffDirectory', User::class);
+        abort_if($user->is($request->user()), 422, __('No puedes darte de baja a ti mismo.'));
+
+        $user->forceFill(['deactivated_at' => now()])->save();
+
+        return back()->with('status', __(':name quedó dado de baja. Ya no puede entrar.', ['name' => $user->name]));
+    }
+
+    public function reactivate(User $user): RedirectResponse
+    {
+        $this->authorize('manageStaffDirectory', User::class);
+
+        $user->forceFill(['deactivated_at' => null])->save();
+
+        return back()->with('status', __(':name puede volver a entrar.', ['name' => $user->name]));
+    }
+
     /**
      * @return array<string, mixed>
      */
     private function formShared(): array
     {
         return [
-            'roles' => Role::query()->orderBy('name')->get(['id', 'slug', 'name']),
+            // Con la descripción y los permisos, para el panel "Con el rol elegido".
+            'roles' => Role::query()->with('permissions:id,name')->orderBy('name')->get(['id', 'slug', 'name', 'description'])
+                ->map(fn (Role $r): array => [
+                    'id' => $r->id,
+                    'slug' => $r->slug,
+                    'name' => $r->name,
+                    'description' => $r->description,
+                    'permissions' => $r->permissions->pluck('name')->sort()->values(),
+                ]),
+            'permissionsTotal' => Permission::query()->count(),
             'regions' => Region::query()->orderBy('name')->get(['id', 'name', 'code']),
             'departments' => Department::query()->where('is_active', true)->orderBy('position')->orderBy('name')->get(['id', 'name', 'code']),
         ];
@@ -150,6 +194,7 @@ class StaffUserController extends Controller
                 ? $u->department->only(['id', 'name', 'code'])
                 : null,
             'hire_date' => $u->hire_date?->toDateString(),
+            'deactivated_at' => $u->deactivated_at?->toIso8601String(),
         ];
     }
 }

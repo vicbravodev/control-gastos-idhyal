@@ -3,8 +3,10 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Enums\NotificationTopic;
 use App\Enums\UserGender;
 use Database\Factories\UserFactory;
+use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -29,7 +31,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
     'hire_date',
 ])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
-class User extends Authenticatable
+class User extends Authenticatable implements HasLocalePreference
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, TwoFactorAuthenticatable;
@@ -55,8 +57,18 @@ class User extends Authenticatable
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
             'hire_date' => 'date',
+            'deactivated_at' => 'datetime',
             'gender' => UserGender::class,
+            'notification_preferences' => 'array',
         ];
+    }
+
+    /**
+     * Correos que la persona apagó: ['to_approve' => false, ...]. Sin dato, llega.
+     */
+    public function wantsMailFor(NotificationTopic $topic): bool
+    {
+        return ($this->notification_preferences['mail'][$topic->value] ?? true) !== false;
     }
 
     /**
@@ -208,5 +220,13 @@ class User extends Authenticatable
     public function hasExpenseRequestOversight(): bool
     {
         return $this->hasPermission('expense_request.oversight');
+    }
+
+    /**
+     * Correos y avisos siempre en español, sin importar APP_LOCALE.
+     */
+    public function preferredLocale(): string
+    {
+        return 'es';
     }
 }

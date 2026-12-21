@@ -1,110 +1,83 @@
 @extends('pdf.layout')
+@php use App\Support\DocumentFormat as F; @endphp
 
-@section('title', 'Recibo de pago ejecutado')
-@section('doc-title', 'Recibo de pago ejecutado')
-@section('doc-subtitle', 'Comprobante de dispersión de recursos')
-@section('folio', $expenseRequest->folio ?? '—')
+@section('doc-type', 'Recibo de pago')
+@section('folio', $expenseRequest->folio ?? '#'.$expenseRequest->id)
+@section('doc-title', 'Recibo de pago')
+@section('doc-subtitle', 'Constancia de entrega de recursos al solicitante')
 
 @section('content')
-    <h3 class="section-title">Datos de la solicitud</h3>
+    <table class="hero"><tr>
+        <td style="width: 46%;">
+            <div class="overline">Monto pagado</div>
+            <div class="amount-xl">{{ F::moneyHtml((int) $payment->amount_cents) }} <span class="currency">MXN</span></div>
+        </td>
+        <td class="side">
+            <table class="facts">
+                <tr><td class="k">Fecha de pago</td><td>{{ F::date($payment->paid_on) }}</td></tr>
+                <tr><td class="k">Método</td><td>{{ $payment->payment_method->label() }}</td></tr>
+                @if ($payment->transfer_reference)
+                    <tr><td class="k">Referencia</td><td class="mono">{{ $payment->transfer_reference }}</td></tr>
+                @endif
+            </table>
+        </td>
+    </tr></table>
 
-    <table class="detail-grid">
-        <tr>
-            <td class="label">Folio solicitud</td>
-            <td class="value">{{ $expenseRequest->folio ?? '—' }}</td>
-        </tr>
-        <tr>
-            <td class="label">Solicitante</td>
-            <td class="value">{{ $expenseRequest->user->name }}</td>
-        </tr>
-        <tr>
-            <td class="label">Concepto</td>
-            <td class="value">{{ $expenseRequest->expenseConcept?->name ?? '—' }}</td>
-        </tr>
-        @if(filled($expenseRequest->concept_description))
-        <tr>
-            <td class="label">Detalle</td>
-            <td class="value">{{ $expenseRequest->concept_description }}</td>
-        </tr>
+    <h2>Solicitud</h2>
+    <table class="facts">
+        <tr><td class="k">Solicitante</td><td>{{ $expenseRequest->user->name }}</td></tr>
+        <tr><td class="k">Concepto</td><td>{{ $expenseRequest->conceptLabel() }}</td></tr>
+        @if (filled($expenseRequest->concept_description))
+            <tr><td class="k">Detalle</td><td>{{ $expenseRequest->concept_description }}</td></tr>
         @endif
+        <tr><td class="k">Monto aprobado</td><td>{{ F::moneyHtml((int) ($expenseRequest->approved_amount_cents ?? $expenseRequest->requested_amount_cents)) }} MXN</td></tr>
+        <tr><td class="k">Pago registrado por</td><td>{{ $payment->recordedBy->name }}</td></tr>
     </table>
 
-    <div class="amount-card" style="margin-top: 16px;">
-        <p class="amount-label">Monto pagado</p>
-        <p class="amount-value">${{ number_format($payment->amount_cents / 100, 2) }}</p>
-    </div>
-
-    <h3 class="section-title">Detalle del pago</h3>
-
-    <table class="detail-grid">
-        <tr>
-            <td class="label">Método de pago</td>
-            <td class="value">{{ $payment->payment_method->label() }}</td>
-        </tr>
-        <tr>
-            <td class="label">Fecha de pago</td>
-            <td class="value">{{ $payment->paid_on->format('d/m/Y') }}</td>
-        </tr>
-        @if($payment->transfer_reference)
-        <tr class="highlight-row">
-            <td class="label">Referencia de transferencia</td>
-            <td class="value" style="font-weight: bold;">{{ $payment->transfer_reference }}</td>
-        </tr>
-        @endif
-        <tr>
-            <td class="label">Registrado por</td>
-            <td class="value">{{ $payment->recordedBy->name }}</td>
-        </tr>
-    </table>
-
-    @if(count($cfdiSummaries) > 0)
+    @if (count($cfdiSummaries) > 0)
         @php
-            $sumSubtotal = array_sum(array_column($cfdiSummaries, 'subtotal_cents'));
-            $sumTraslados = array_sum(array_column($cfdiSummaries, 'traslados_cents'));
-            $sumRetenciones = array_sum(array_column($cfdiSummaries, 'retenciones_cents'));
-            $sumLocales = array_sum(array_column($cfdiSummaries, 'locales_cents'));
-            $sumTotal = array_sum(array_column($cfdiSummaries, 'total_cents'));
+            $sum = fn (string $k) => array_sum(array_column($cfdiSummaries, $k));
         @endphp
-
-        <h3 class="section-title">Comprobantes fiscales (CFDI)</h3>
-
-        <table class="data-table">
-            <thead>
-                <tr>
-                    <th>Folio</th>
-                    <th>Emisor</th>
-                    <th>Fecha</th>
-                    <th style="text-align: right;">Subtotal</th>
-                    <th style="text-align: right;">IVA / Traslados</th>
-                    <th style="text-align: right;">Retenciones</th>
-                    <th style="text-align: right;">Imp. locales</th>
-                    <th style="text-align: right;">Total</th>
-                </tr>
-            </thead>
+        <h2>Comprobantes fiscales (CFDI)</h2>
+        <table class="ledger">
+            <thead><tr>
+                <th>Emisor y folio</th>
+                <th>Fecha</th>
+                <th class="num">Subtotal</th>
+                <th class="num">IVA</th>
+                <th class="num">Retenciones</th>
+                <th class="num">Imp. locales</th>
+                <th class="num">Total</th>
+            </tr></thead>
             <tbody>
-                @foreach($cfdiSummaries as $s)
+                @foreach ($cfdiSummaries as $s)
                     <tr>
-                        <td>{{ $s['folio'] }}</td>
-                        <td>{{ $s['emisor'] }}</td>
-                        <td>{{ $s['fecha'] ?? '—' }}</td>
-                        <td style="text-align: right;">${{ number_format($s['subtotal_cents'] / 100, 2) }}</td>
-                        <td style="text-align: right;">${{ number_format($s['traslados_cents'] / 100, 2) }}</td>
-                        <td style="text-align: right;">${{ number_format($s['retenciones_cents'] / 100, 2) }}</td>
-                        <td style="text-align: right;">${{ number_format($s['locales_cents'] / 100, 2) }}</td>
-                        <td style="text-align: right; font-weight: bold;">${{ number_format($s['total_cents'] / 100, 2) }}</td>
+                        <td>{{ $s['emisor'] }}<span class="sub mono">{{ \Illuminate\Support\Str::limit($s['folio'], 23) }}</span></td>
+                        <td style="white-space: nowrap;">{{ $s['fecha'] ? F::date(\Illuminate\Support\Carbon::createFromFormat('d/m/Y', $s['fecha'])) : '—' }}</td>
+                        <td class="num">{{ F::moneyHtml($s['subtotal_cents']) }}</td>
+                        <td class="num">{{ F::moneyHtml($s['traslados_cents']) }}</td>
+                        <td class="num">{{ F::moneyHtml($s['retenciones_cents']) }}</td>
+                        <td class="num">{{ F::moneyHtml($s['locales_cents']) }}</td>
+                        <td class="num"><b>{{ F::moneyHtml($s['total_cents']) }}</b></td>
                     </tr>
                 @endforeach
-                @if(count($cfdiSummaries) > 1)
-                    <tr style="background-color: #f0f4fb;">
-                        <td colspan="3" style="font-weight: bold; color: {{ $brand['pdf']['primary'] }};">TOTAL GENERAL</td>
-                        <td style="text-align: right; font-weight: bold;">${{ number_format($sumSubtotal / 100, 2) }}</td>
-                        <td style="text-align: right; font-weight: bold;">${{ number_format($sumTraslados / 100, 2) }}</td>
-                        <td style="text-align: right; font-weight: bold;">${{ number_format($sumRetenciones / 100, 2) }}</td>
-                        <td style="text-align: right; font-weight: bold;">${{ number_format($sumLocales / 100, 2) }}</td>
-                        <td style="text-align: right; font-weight: bold; color: {{ $brand['pdf']['primary'] }};">${{ number_format($sumTotal / 100, 2) }}</td>
-                    </tr>
-                @endif
             </tbody>
+            <tfoot>
+                <tr>
+                    <td colspan="2">Total comprobado</td>
+                    <td class="num">{{ F::moneyHtml($sum('subtotal_cents')) }}</td>
+                    <td class="num">{{ F::moneyHtml($sum('traslados_cents')) }}</td>
+                    <td class="num">{{ F::moneyHtml($sum('retenciones_cents')) }}</td>
+                    <td class="num">{{ F::moneyHtml($sum('locales_cents')) }}</td>
+                    <td class="num">{{ F::moneyHtml($sum('total_cents')) }}</td>
+                </tr>
+                <tr class="rule"><td colspan="7"></td></tr>
+            </tfoot>
         </table>
     @endif
+
+    <table class="signatures"><tr>
+        <td><div class="line">Entregó<br><span class="muted">{{ $payment->recordedBy->name }}</span></div></td>
+        <td><div class="line">Recibió<br><span class="muted">{{ $expenseRequest->user->name }}</span></div></td>
+    </tr></table>
 @endsection

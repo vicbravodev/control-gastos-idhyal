@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Reports;
 
+use App\Support\PdfDocument;
 use App\Enums\DeliveryMethod;
 use App\Enums\ExpenseRequestStatus;
 use App\Http\Controllers\Controller;
@@ -10,7 +11,6 @@ use App\Models\ExpenseRequest;
 use App\Models\Region;
 use App\Models\State;
 use App\Models\User;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -27,15 +27,22 @@ class ExpenseAnalyticsController extends Controller
 
         $summaryQuery = (clone $query);
 
+        // ponytail: suma en PHP sobre todo el filtro; pasar a SQL agrupado si el filtro llega a miles de filas.
+        $all = (clone $summaryQuery)->with(['user.region', 'expenseConcept', 'payments'])->get();
+        $paid = fn ($rows) => (int) $rows->sum(fn (ExpenseRequest $r) => $r->payments->sum('amount_cents'));
+
         $summary = [
+            'open_count' => $all->whereNotIn('status', [ExpenseRequestStatus::Closed, ExpenseRequestStatus::Rejected, ExpenseRequestStatus::Cancelled])->count(),
+            'by_region' => $all->groupBy(fn (ExpenseRequest $r) => $r->user->region?->name ?? 'Sin región')
+                ->map(fn ($rows, $name) => ['label' => $name, 'count' => $rows->count(), 'requested_cents' => (int) $rows->sum('requested_amount_cents'), 'paid_cents' => $paid($rows)])
+                ->sortByDesc('requested_cents')->values()->all(),
+            'by_concept' => $all->groupBy(fn (ExpenseRequest $r) => $r->conceptLabel())
+                ->map(fn ($rows, $name) => ['label' => $name, 'count' => $rows->count(), 'requested_cents' => (int) $rows->sum('requested_amount_cents')])
+                ->sortByDesc('requested_cents')->values()->all(),
             'total_count' => $summaryQuery->count(),
             'total_requested_cents' => (int) (clone $summaryQuery)->sum('requested_amount_cents'),
             'total_approved_cents' => (int) (clone $summaryQuery)->sum('approved_amount_cents'),
-            'total_paid_cents' => (int) (clone $summaryQuery)
-                ->whereHas('payments')
-                ->get()
-                ->flatMap->payments
-                ->sum('amount_cents'),
+            'total_paid_cents' => $paid($all),
             'by_status' => (clone $summaryQuery)
                 ->selectRaw('status, count(*) as count, sum(requested_amount_cents) as total_cents')
                 ->groupBy('status')
@@ -84,7 +91,7 @@ class ExpenseAnalyticsController extends Controller
                 'date_from' => $request->query('date_from', ''),
                 'date_to' => $request->query('date_to', ''),
             ],
-            'filter_options' => Inertia::lazy(fn () => $this->filterOptions()),
+            'filter_options' => $this->filterOptions(),
         ]);
     }
 
@@ -110,14 +117,12 @@ class ExpenseAnalyticsController extends Controller
 
         $activeFiltersLabels = $this->activeFilterLabels($request);
 
-        $pdf = Pdf::loadView('pdf.expense-analytics-report', [
+        $pdf = PdfDocument::make('pdf.expense-analytics-report', [
             'rows' => $rows,
             'summary' => $summary,
             'activeFilters' => $activeFiltersLabels,
             'generatedAt' => now(),
-        ]);
-
-        $pdf->setPaper('a4', 'landscape');
+        ], 'landscape');
 
         return $pdf->download('reporte-gastos-'.now()->format('Y-m-d-His').'.pdf');
     }

@@ -74,6 +74,7 @@ class PermissionSeeder extends Seeder
                 'admin.departments.manage' => 'Gestionar departamentos',
                 'admin.regions.manage' => 'Gestionar regiones',
                 'admin.states.manage' => 'Gestionar estados',
+                'admin.reminders.manage' => 'Configurar los recordatorios de saldo pendiente',
             ],
             'reports' => [
                 'report.expenses.view' => 'Ver y descargar reporte de gastos',

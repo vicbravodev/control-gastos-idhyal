@@ -20,47 +20,6 @@ use Inertia\Response;
 
 class ExpenseRequestSettlementController extends Controller
 {
-    public function pendingBalances(Request $request): Response
-    {
-        $this->authorize('viewPendingBalances', Settlement::class);
-
-        $expenseRequests = ExpenseRequest::query()
-            ->where('status', ExpenseRequestStatus::SettlementPending)
-            ->whereHas('settlement', function ($query): void {
-                $query->whereIn('status', [
-                    SettlementStatus::PendingUserReturn,
-                    SettlementStatus::PendingCompanyPayment,
-                ]);
-            })
-            ->tap(fn ($q) => ApprovalTerritory::scopeExpenseRequests($q, $request->user()))
-            ->with(['user', 'expenseConcept', 'settlement'])
-            ->when($request->query('search'), fn ($q, $search) => $q->where(fn ($sub) => $sub->where('folio', 'like', "%{$search}%")->orWhereHas('user', fn ($u) => $u->where('name', 'like', "%{$search}%"))))
-            ->latest()
-            ->paginate(15)
-            ->through(fn (ExpenseRequest $r) => [
-                'id' => $r->id,
-                'folio' => $r->folio,
-                'concept_label' => $r->conceptLabel(),
-                'created_at' => $r->created_at?->toIso8601String(),
-                'user' => [
-                    'id' => $r->user->id,
-                    'name' => $r->user->name,
-                ],
-                'settlement' => $r->settlement === null ? null : [
-                    'status' => $r->settlement->status->value,
-                    'difference_cents' => $r->settlement->difference_cents,
-                    'basis_amount_cents' => $r->settlement->basis_amount_cents,
-                    'reported_amount_cents' => $r->settlement->reported_amount_cents,
-                ],
-            ]);
-
-        return Inertia::render('expense-requests/settlements/pending-balances', [
-            'expenseRequests' => $expenseRequests,
-            'filters' => [
-                'search' => $request->query('search', ''),
-            ],
-        ]);
-    }
 
     public function storeLiquidation(
         StoreSettlementLiquidationRequest $request,

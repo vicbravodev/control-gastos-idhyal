@@ -399,11 +399,7 @@ class ExpenseRequestApprovalWorkflowTest extends TestCase
         $this->assertFalse($coordNorth->can('view', $inSouth));
         $this->assertTrue(User::factory()->forRole('contabilidad')->create()->can('view', $inSouth));
 
-        $this->actingAs($coordNorth)
-            ->get(route('expense-requests.settlements.pending-balances'))
-            ->assertInertia(fn ($page) => $page
-                ->has('expenseRequests.data', 1)
-                ->where('expenseRequests.data.0.id', $inNorth->id));
+        $this->assertSame([$inNorth->id], $this->pendingIds($coordNorth, 'settle'));
     }
 
     public function test_fallback_approver_can_act_on_any_step_but_not_their_own_request(): void

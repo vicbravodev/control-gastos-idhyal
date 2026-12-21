@@ -17,36 +17,6 @@ use Inertia\Response;
 
 class ExpenseRequestPaymentController extends Controller
 {
-    public function pending(Request $request): Response
-    {
-        $this->authorize('viewAny', Payment::class);
-
-        $expenseRequests = ExpenseRequest::query()
-            ->where('status', ExpenseRequestStatus::PendingPayment)
-            ->with(['user', 'expenseConcept'])
-            ->when($request->query('search'), fn ($q, $search) => $q->where(fn ($sub) => $sub->where('folio', 'like', "%{$search}%")->orWhereHas('user', fn ($u) => $u->where('name', 'like', "%{$search}%"))))
-            ->latest()
-            ->paginate(15)
-            ->through(fn (ExpenseRequest $r) => [
-                'id' => $r->id,
-                'folio' => $r->folio,
-                'concept_label' => $r->conceptLabel(),
-                'requested_amount_cents' => $r->requested_amount_cents,
-                'approved_amount_cents' => $r->approved_amount_cents,
-                'created_at' => $r->created_at?->toIso8601String(),
-                'user' => [
-                    'id' => $r->user->id,
-                    'name' => $r->user->name,
-                ],
-            ]);
-
-        return Inertia::render('expense-requests/payments/pending', [
-            'expenseRequests' => $expenseRequests,
-            'filters' => [
-                'search' => $request->query('search', ''),
-            ],
-        ]);
-    }
 
     public function store(
         StoreExpenseRequestPaymentRequest $request,

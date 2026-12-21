@@ -40,7 +40,7 @@ export default function ConfirmationDialog({
                 )}
                 <DialogFooter className="gap-2">
                     <DialogClose asChild>
-                        <Button variant="secondary">{cancelLabel}</Button>
+                        <Button variant="outline">{cancelLabel}</Button>
                     </DialogClose>
                     <Button
                         variant={variant}

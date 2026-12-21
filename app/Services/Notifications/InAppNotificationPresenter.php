@@ -80,6 +80,17 @@ final class InAppNotificationPresenter
                 ]),
                 'expense_request_id' => $expenseRequestId,
             ],
+            'expense_request.cancelled' => [
+                'title' => __('Solicitud cancelada'),
+                'body_lines' => self::filterLines([
+                    isset($data['actor_name']) && is_string($data['actor_name'])
+                        ? __('La canceló :name.', ['name' => $data['actor_name']])
+                        : null,
+                    isset($data['note']) && is_string($data['note']) ? __('Motivo: :note', ['note' => $data['note']]) : null,
+                    $folio !== null ? __('Folio: :folio', ['folio' => $folio]) : null,
+                ]),
+                'expense_request_id' => $expenseRequestId,
+            ],
             'expense_request.sat_alert' => [
                 'title' => __('Alerta del SAT en una factura comprobada'),
                 'body_lines' => self::filterLines([
@@ -135,6 +146,56 @@ final class InAppNotificationPresenter
                     $folio !== null ? __('Folio: :folio', ['folio' => $folio]) : null,
                     isset($data['settlement_status']) && is_string($data['settlement_status'])
                         ? __('Estado del balance: :s', ['s' => $data['settlement_status']])
+                        : null,
+                ]),
+                'expense_request_id' => $expenseRequestId,
+            ],
+            'expense_request.pending_payment' => [
+                'title' => __('Solicitud de gasto por pagar'),
+                'body_lines' => self::filterLines([
+                    $folio !== null ? __('Folio: :folio', ['folio' => $folio]) : null,
+                    self::stringOrNull($data['concept'] ?? null),
+                    isset($data['requester_name']) && is_string($data['requester_name'])
+                        ? __('Solicitante: :name', ['name' => $data['requester_name']])
+                        : null,
+                    isset($data['approved_amount_cents']) && is_int($data['approved_amount_cents'])
+                        ? __('Monto aprobado: :amount MXN', ['amount' => self::formatMxFromCents($data['approved_amount_cents'])])
+                        : null,
+                ]),
+                'expense_request_id' => $expenseRequestId,
+            ],
+            'expense_request.over_cap_extension_requested' => [
+                'title' => __('Re-autorización por excedente'),
+                'body_lines' => self::filterLines([
+                    __('La comprobación excede el monto aprobado y requiere tu autorización.'),
+                    $folio !== null ? __('Folio: :folio', ['folio' => $folio]) : null,
+                    isset($data['requester_name']) && is_string($data['requester_name'])
+                        ? __('Solicitante: :name', ['name' => $data['requester_name']])
+                        : null,
+                    isset($data['approved_amount_cents']) && is_int($data['approved_amount_cents'])
+                        ? __('Monto aprobado: :amount MXN', ['amount' => self::formatMxFromCents($data['approved_amount_cents'])])
+                        : null,
+                    isset($data['reported_amount_cents']) && is_int($data['reported_amount_cents'])
+                        ? __('Monto comprobado: :amount MXN', ['amount' => self::formatMxFromCents($data['reported_amount_cents'])])
+                        : null,
+                ]),
+                'expense_request_id' => $expenseRequestId,
+            ],
+            'expense_request.over_cap_extension_approved' => [
+                'title' => __('Re-autorización aprobada'),
+                'body_lines' => self::filterLines([
+                    __('Se autorizó el excedente de tu comprobación.'),
+                    $folio !== null ? __('Folio: :folio', ['folio' => $folio]) : null,
+                ]),
+                'expense_request_id' => $expenseRequestId,
+            ],
+            'expense_request.over_cap_extension_rejected' => [
+                'title' => __('Re-autorización rechazada'),
+                'body_lines' => self::filterLines([
+                    __('No se autorizó el excedente de tu comprobación.'),
+                    $folio !== null ? __('Folio: :folio', ['folio' => $folio]) : null,
+                    isset($data['note']) && is_string($data['note'])
+                        ? __('Motivo: :note', ['note' => $data['note']])
                         : null,
                 ]),
                 'expense_request_id' => $expenseRequestId,

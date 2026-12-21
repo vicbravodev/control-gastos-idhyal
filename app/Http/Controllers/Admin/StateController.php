@@ -3,25 +3,24 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Support\CatalogCounts;
 use App\Http\Requests\Admin\States\StoreStateRequest;
 use App\Http\Requests\Admin\States\UpdateStateRequest;
 use App\Models\Region;
 use App\Models\State;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class StateController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(): Response
     {
         $this->authorize('viewAny', State::class);
 
         $states = State::query()
             ->with('region:id,name,code')
-            ->when($request->query('search'), fn ($q, $search) => $q->where(fn ($sub) => $sub->where('name', 'like', "%{$search}%")->orWhere('code', 'like', "%{$search}%")))
-            ->when($request->query('region'), fn ($q, $regionId) => $q->where('region_id', $regionId))
+            ->withCount('budgets')
             ->orderBy('name')
             ->get()
             ->map(fn (State $s): array => [
@@ -35,23 +34,14 @@ class StateController extends Controller
                         'code' => $s->region->code,
                     ]
                     : null,
+                'can_delete' => $s->budgets_count === 0,
             ]);
 
         return Inertia::render('admin/states/index', [
             'states' => $states,
-            'filters' => [
-                'search' => $request->query('search', ''),
-                'region' => $request->query('region', ''),
-            ],
+            'counts' => CatalogCounts::all(),
             'regions' => Region::query()->orderBy('name')->get(['id', 'name', 'code'])->map(fn ($r) => ['value' => (string) $r->id, 'label' => $r->name]),
         ]);
-    }
-
-    public function create(): Response
-    {
-        $this->authorize('create', State::class);
-
-        return Inertia::render('admin/states/create', $this->formShared());
     }
 
     public function store(StoreStateRequest $request): RedirectResponse
@@ -65,24 +55,6 @@ class StateController extends Controller
         return redirect()
             ->route('admin.states.index')
             ->with('status', __('Estado creado.'));
-    }
-
-    public function edit(State $state): Response
-    {
-        $this->authorize('update', $state);
-
-        return Inertia::render('admin/states/edit', array_merge($this->formShared(), [
-            'state' => [
-                'id' => $state->id,
-                'region_id' => $state->region_id,
-                'code' => $state->code,
-                'name' => $state->name,
-            ],
-            'can' => [
-                'delete' => (auth()->user()?->can('delete', $state) ?? false)
-                    && ! $state->budgets()->exists(),
-            ],
-        ]));
     }
 
     public function update(UpdateStateRequest $request, State $state): RedirectResponse
@@ -117,13 +89,4 @@ class StateController extends Controller
             ->with('status', __('Estado eliminado.'));
     }
 
-    /**
-     * @return array<string, mixed>
-     */
-    private function formShared(): array
-    {
-        return [
-            'regions' => Region::query()->orderBy('name')->get(['id', 'name', 'code']),
-        ];
-    }
 }

@@ -21,6 +21,7 @@ use App\Models\Role;
 use App\Models\Settlement;
 use App\Models\User;
 use App\Notifications\ExpenseRequests\ExpenseRequestOverCapExtensionRequestedNotification;
+use App\Notifications\ExpenseRequests\ExpenseRequestOverCapExtensionResolvedNotification;
 use App\Services\Approvals\ExpenseRequestApprovalService;
 use App\Services\ExpenseReports\ApproveExpenseReport;
 use App\Services\ExpenseReports\RejectExpenseReport;
@@ -336,13 +337,7 @@ class ExpenseRequestMultiReceiptTest extends TestCase
             fn ($n) => $n->expenseRequest->id === $expenseRequest->id,
         );
 
-        $this->actingAs($accounting)
-            ->get(route('expense-requests.approvals.pending'))
-            ->assertOk()
-            ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('expense-requests/approvals/pending')
-                ->has('items', 1)
-                ->where('items.0.expense_request_id', $expenseRequest->id));
+        $this->assertSame([$expenseRequest->id], $this->pendingIds($accounting, 'approve'));
     }
 
     public function test_uploads_stay_with_requester_until_finished(): void
@@ -355,9 +350,7 @@ class ExpenseRequestMultiReceiptTest extends TestCase
 
         $this->assertSame(ExpenseReportStatus::Submitted, $hotel->status);
         $this->assertSame(ExpenseRequestStatus::AwaitingExpenseReport, $expenseRequest->fresh()->status);
-        $this->actingAs($accounting)
-            ->get(route('expense-requests.expense-reports.pending-review'))
-            ->assertInertia(fn (AssertableInertia $page) => $page->has('expenseReports.data', 0));
+        $this->assertSame([], $this->pendingIds($accounting, 'review'));
         Notification::assertNothingSentTo($accounting);
 
         $this->finishReporting($requester, $expenseRequest);
@@ -434,6 +427,12 @@ class ExpenseRequestMultiReceiptTest extends TestCase
         $approver = User::factory()->forRole('contabilidad')->create();
         app(ExpenseRequestApprovalService::class)->reject($extension, $approver, 'Sin autorización previa');
 
+        Notification::assertSentTo(
+            $requester,
+            ExpenseRequestOverCapExtensionResolvedNotification::class,
+            fn ($n) => $n->approved === false && $n->note === 'Sin autorización previa',
+        );
+
         $settlement = $expenseRequest->fresh()->settlement;
         $this->assertSame(10_000_000, $settlement->reported_amount_cents);
         $this->assertSame(0, $settlement->difference_cents);
@@ -451,6 +450,11 @@ class ExpenseRequestMultiReceiptTest extends TestCase
         $extension = $expenseRequest->approvals()->where('reason', ExpenseRequestApprovalReason::OverCapExtension)->firstOrFail();
         app(ExpenseRequestApprovalService::class)->approve($extension, User::factory()->forRole('contabilidad')->create());
         $this->assertSame(2_000_000, (int) $expenseRequest->fresh()->over_cap_approved_cents);
+        Notification::assertSentTo(
+            $requester,
+            ExpenseRequestOverCapExtensionResolvedNotification::class,
+            fn ($n) => $n->approved === true,
+        );
 
         app(RejectExpenseReport::class)->reject($expenseRequest->fresh(), $hotel->fresh(), $accounting, 'Ilegible');
         $this->actingAs($requester)->delete(route('expense-requests.expense-reports.destroy', [$expenseRequest, $hotel]));

@@ -23,49 +23,22 @@ use Inertia\Response;
 
 class ExpenseReportController extends Controller
 {
-    public function pendingReview(Request $request): Response
+    /**
+     * Reglas de comprobación: tolerancia de excedente (contabilidad) y recordatorio de saldo
+     * pendiente (permiso admin.reminders.manage). Cada parte se ve solo con su permiso.
+     */
+    public function tolerance(Request $request): Response
     {
-        $this->authorize('viewAny', ExpenseReport::class);
+        $tolerance = $request->user()->hasPermission('expense_request.review_accounting');
+        $reminders = $request->user()->hasPermission('admin.reminders.manage');
+        abort_unless($tolerance || $reminders, 403);
 
-        $reports = ExpenseReport::query()
-            ->where('status', ExpenseReportStatus::AccountingReview)
-            ->whereHas('expenseRequest', function ($q): void {
-                $q->where('status', ExpenseRequestStatus::ExpenseReportInReview);
-            })
-            ->with(['expenseRequest.user', 'expenseRequest.expenseConcept'])
-            ->when($request->query('search'), function ($q, $search): void {
-                $q->whereHas('expenseRequest', function ($sub) use ($search): void {
-                    $sub->where('folio', 'like', "%{$search}%")
-                        ->orWhereHas('user', fn ($u) => $u->where('name', 'like', "%{$search}%"));
-                });
-            })
-            ->orderByDesc('submitted_at')
-            ->paginate(15)
-            ->through(fn (ExpenseReport $r) => [
-                'id' => $r->id,
-                'reported_amount_cents' => $r->reported_amount_cents,
-                'submitted_at' => $r->submitted_at?->toIso8601String(),
-                'label' => $r->label,
-                'expense_request' => [
-                    'id' => $r->expenseRequest->id,
-                    'folio' => $r->expenseRequest->folio,
-                    'concept_label' => $r->expenseRequest->conceptLabel(),
-                    'approved_amount_cents' => $r->expenseRequest->approved_amount_cents,
-                    'created_at' => $r->expenseRequest->created_at?->toIso8601String(),
-                    'user' => [
-                        'id' => $r->expenseRequest->user->id,
-                        'name' => $r->expenseRequest->user->name,
-                    ],
-                ],
-            ]);
-
-        return Inertia::render('expense-requests/expense-reports/pending-review', [
-            'expenseReports' => $reports,
-            'overCapTolerancePercent' => AppSetting::overCapTolerancePercent(),
-            'canEditTolerance' => $request->user()->hasPermission('expense_request.review_accounting'),
-            'filters' => [
-                'search' => $request->query('search', ''),
-            ],
+        return Inertia::render('admin/tolerance', [
+            'overCapTolerancePercent' => $tolerance ? AppSetting::overCapTolerancePercent() : null,
+            'reminders' => $reminders ? [
+                'days' => AppSetting::settlementReminderDays(),
+                'repeat_days' => AppSetting::settlementReminderRepeatDays(),
+            ] : null,
         ]);
     }
 
@@ -156,6 +129,27 @@ class ExpenseReportController extends Controller
         AppSetting::put(AppSetting::OVER_CAP_TOLERANCE_PERCENT, (string) $data['over_cap_tolerance_percent']);
 
         return redirect()->back()->with('status', __('Tolerancia guardada.'));
+    }
+
+    /**
+     * Días en que sale el recordatorio de saldo pendiente y cada cuánto se repite después.
+     */
+    public function updateReminders(Request $request): RedirectResponse
+    {
+        abort_unless($request->user()->hasPermission('admin.reminders.manage'), 403);
+
+        $data = $request->validate([
+            'days' => ['required', 'array', 'min:1', 'max:10'],
+            'days.*' => ['integer', 'min:1', 'max:365', 'distinct'],
+            'repeat_days' => ['required', 'integer', 'min:0', 'max:90'],
+        ]);
+
+        $days = array_map('intval', $data['days']);
+        sort($days);
+        AppSetting::put(AppSetting::SETTLEMENT_REMINDER_DAYS, implode(',', $days));
+        AppSetting::put(AppSetting::SETTLEMENT_REMINDER_REPEAT_DAYS, (string) $data['repeat_days']);
+
+        return redirect()->back()->with('status', __('Recordatorios guardados.'));
     }
 
     public function approve(

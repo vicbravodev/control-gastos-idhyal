@@ -6,6 +6,7 @@ use App\Enums\ApprovalPolicyDocumentType;
 use App\Enums\ExpenseRequestApprovalReason;
 use App\Models\ExpenseReport;
 use App\Models\ExpenseRequest;
+use App\Models\ExpenseRequestApproval;
 use App\Models\Payment;
 use App\Models\Settlement;
 use App\Models\User;
@@ -14,9 +15,12 @@ use App\Notifications\ExpenseRequests\ExpenseReportApprovedNotification;
 use App\Notifications\ExpenseRequests\ExpenseReportRejectedNotification;
 use App\Notifications\ExpenseRequests\ExpenseReportSubmittedForReviewNotification;
 use App\Notifications\ExpenseRequests\ExpenseRequestApprovalProgressNotification;
+use App\Notifications\ExpenseRequests\ExpenseRequestCancelledNotification;
 use App\Notifications\ExpenseRequests\ExpenseRequestFullyApprovedNotification;
 use App\Notifications\ExpenseRequests\ExpenseRequestOverCapExtensionRequestedNotification;
+use App\Notifications\ExpenseRequests\ExpenseRequestOverCapExtensionResolvedNotification;
 use App\Notifications\ExpenseRequests\ExpenseRequestPaidNotification;
+use App\Notifications\ExpenseRequests\ExpenseRequestPendingPaymentNotification;
 use App\Notifications\ExpenseRequests\ExpenseRequestRejectedNotification;
 use App\Notifications\ExpenseRequests\ExpenseRequestSubmittedNotification;
 use App\Notifications\ExpenseRequests\SettlementClosedNotification;
@@ -58,20 +62,7 @@ final class ExpenseRequestNotificationDispatcher
         $approvalsInFirstGroup = $expenseRequest->approvals
             ->filter(fn ($a) => in_array($a->step_order, $firstGroupOrders, true));
 
-        $approverResolver = app(ResolveApproversForStep::class);
-
-        $approvers = collect();
-        foreach ($approvalsInFirstGroup as $approval) {
-            $approvers = $approvers->merge($approverResolver->resolveForApproval($approval));
-        }
-
-        $approvers = $approvers->unique('id')
-            ->reject(fn (User $u): bool => $u->id === $expenseRequest->user_id)
-            ->values();
-
-        foreach ($approvers as $approver) {
-            $approver->notify(new ExpenseRequestSubmittedNotification($expenseRequest));
-        }
+        $this->notifyApproversOf($expenseRequest, $approvalsInFirstGroup, ExpenseRequestApprovalReason::Initial);
     }
 
     public function notifyApproversOnOverCapRequested(ExpenseRequest $expenseRequest): void
@@ -105,10 +96,20 @@ final class ExpenseRequestNotificationDispatcher
         $approvalsInFirstGroup = $overCapApprovals
             ->filter(fn ($a) => in_array($a->step_order - $offset, $firstGroupVirtualOrders, true));
 
+        $this->notifyApproversOf($expenseRequest, $approvalsInFirstGroup, ExpenseRequestApprovalReason::OverCapExtension);
+    }
+
+    /**
+     * Avisa a quienes deben aprobar los pasos dados (el siguiente grupo de la cadena).
+     *
+     * @param  iterable<ExpenseRequestApproval>  $approvals
+     */
+    public function notifyApproversOf(ExpenseRequest $expenseRequest, iterable $approvals, ExpenseRequestApprovalReason $reason): void
+    {
         $approverResolver = app(ResolveApproversForStep::class);
 
         $approvers = collect();
-        foreach ($approvalsInFirstGroup as $approval) {
+        foreach ($approvals as $approval) {
             $approvers = $approvers->merge($approverResolver->resolveForApproval($approval));
         }
 
@@ -117,8 +118,27 @@ final class ExpenseRequestNotificationDispatcher
             ->values();
 
         foreach ($approvers as $approver) {
-            $approver->notify(new ExpenseRequestOverCapExtensionRequestedNotification($expenseRequest));
+            $approver->notify($reason === ExpenseRequestApprovalReason::OverCapExtension
+                ? new ExpenseRequestOverCapExtensionRequestedNotification($expenseRequest)
+                : new ExpenseRequestSubmittedNotification($expenseRequest));
         }
+    }
+
+    public function notifyPayersOnPendingPayment(ExpenseRequest $expenseRequest): void
+    {
+        $payers = $this->staffFor($expenseRequest, 'expense_request.record_payment')
+            ->reject(fn (User $u): bool => $u->id === $expenseRequest->user_id)
+            ->values();
+
+        foreach ($payers as $payer) {
+            $payer->notify(new ExpenseRequestPendingPaymentNotification($expenseRequest));
+        }
+    }
+
+    public function notifyRequesterOnOverCapResolved(ExpenseRequest $expenseRequest, bool $approved, ?string $note = null): void
+    {
+        $expenseRequest->loadMissing('user');
+        $expenseRequest->user?->notify(new ExpenseRequestOverCapExtensionResolvedNotification($expenseRequest, $approved, $note));
     }
 
     public function notifyRequesterAfterApproval(ExpenseRequest $expenseRequest, User $actor, bool $workflowComplete): void
@@ -163,7 +183,7 @@ final class ExpenseRequestNotificationDispatcher
 
     public function notifyAccountingOnExpenseReportSubmitted(ExpenseRequest $expenseRequest): void
     {
-        $reviewers = $this->usersWithPermission('expense_report.review')
+        $reviewers = $this->staffFor($expenseRequest, 'expense_report.review')
             ->reject(fn (User $u): bool => $u->id === $expenseRequest->user_id)
             ->values();
 
@@ -174,19 +194,49 @@ final class ExpenseRequestNotificationDispatcher
 
     public function notifyAccountingOnSatAlert(ExpenseRequest $expenseRequest, ExpenseReport $report, string $reason): void
     {
-        foreach ($this->usersWithPermission('expense_report.review') as $reviewer) {
+        foreach ($this->staffFor($expenseRequest, 'expense_report.review') as $reviewer) {
             $reviewer->notify(new CfdiSatAlertNotification($expenseRequest, $report, $reason));
         }
     }
 
     /**
+     * Quienes tienen el permiso y además pueden ver la solicitud: un contador de región
+     * solo recibe lo de su región; sin región asignada, recibe todo.
+     *
      * @return Collection<int, User>
      */
-    private function usersWithPermission(string $slug): Collection
+    private function staffFor(ExpenseRequest $expenseRequest, string $slug): Collection
     {
         return User::query()
+            ->whereNull('deactivated_at')
             ->whereHas('role.permissions', fn ($q) => $q->where('slug', $slug))
-            ->get();
+            ->get()
+            ->filter(fn (User $u): bool => $u->can('view', $expenseRequest))
+            ->values();
+    }
+
+    /**
+     * Al cancelar: al solicitante (si no fue él), a quienes tenían que aprobarla ahora
+     * y, si ya estaba por pagar, a quien paga. Nunca a quien canceló.
+     *
+     * @param  iterable<ExpenseRequestApproval>  $activeApprovals
+     */
+    public function notifyOnCancelled(ExpenseRequest $expenseRequest, User $actor, string $note, iterable $activeApprovals, bool $wasPendingPayment): void
+    {
+        $expenseRequest->loadMissing('user');
+        $resolver = app(ResolveApproversForStep::class);
+
+        $recipients = collect([$expenseRequest->user])->filter();
+        foreach ($activeApprovals as $approval) {
+            $recipients = $recipients->merge($resolver->resolveForApproval($approval));
+        }
+        if ($wasPendingPayment) {
+            $recipients = $recipients->merge($this->staffFor($expenseRequest, 'expense_request.record_payment'));
+        }
+
+        $recipients->unique('id')
+            ->reject(fn (User $u): bool => $u->id === $actor->id)
+            ->each(fn (User $u) => $u->notify(new ExpenseRequestCancelledNotification($expenseRequest, $actor, $note)));
     }
 
     public function notifyRequesterOnExpenseReportApproved(ExpenseRequest $expenseRequest, Settlement $settlement): void
@@ -241,7 +291,7 @@ final class ExpenseRequestNotificationDispatcher
             $requester->notify(new SettlementPendingReminderNotification($expenseRequest, $settlement));
         }
 
-        $reviewers = $this->usersWithPermission('expense_request.record_settlement')
+        $reviewers = $this->staffFor($expenseRequest, 'expense_request.record_settlement')
             ->reject(fn (User $u): bool => $u->id === $expenseRequest->user_id)
             ->values();
 

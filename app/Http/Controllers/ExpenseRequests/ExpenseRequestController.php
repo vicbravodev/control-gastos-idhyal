@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\ExpenseRequests;
 
 use App\Enums\ApprovalInstanceStatus;
+use App\Enums\ApprovalPolicyDocumentType;
 use App\Enums\DocumentEventType;
 use App\Enums\ExpenseReportStatus;
 use App\Enums\ExpenseRequestApprovalReason;
@@ -24,6 +25,8 @@ use App\Models\State;
 use App\Models\User;
 use App\Services\Approvals\Exceptions\InvalidApprovalStateException;
 use App\Services\Approvals\Exceptions\NoActiveApprovalPolicyException;
+use App\Services\Approvals\ApprovalPolicyResolver;
+use App\Services\Budgets\ExpenseRequestBudgetResolver;
 use App\Services\Approvals\ExpenseRequestApprovalService;
 use App\Services\Budgets\ExpenseRequestBudgetCheck;
 use App\Services\ExpenseReports\CreateReimbursement;
@@ -31,6 +34,7 @@ use App\Services\ExpenseReports\Exceptions\InvalidExpenseReportException;
 use App\Services\ExpenseReports\ExpenseReportAttachmentWriter;
 use App\Services\ExpenseRequests\CancelExpenseRequest;
 use App\Services\ExpenseRequests\ExpenseRequestApprovalProgressResolver;
+use App\Support\Approvals\ApprovalChainHumanSummary;
 use App\Services\ExpenseRequests\ExpenseRequestDocumentEventTimelinePresenter;
 use App\Services\ExpenseRequests\ExpenseRequestExpenseReportVerificationReceiptPdf;
 use App\Services\ExpenseRequests\ExpenseRequestExporter;
@@ -43,6 +47,7 @@ use App\Services\ExpenseRequests\ExpenseRequestSettlementLiquidationReceiptPdf;
 use App\Services\ExpenseRequests\ExpenseRequestSubmissionAttachmentWriter;
 use App\Services\ExpenseRequests\ExpenseRequestSubmissionReceiptPdf;
 use App\Services\Sat\ExpenseReportFiscalWarnings;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -102,6 +107,37 @@ class ExpenseRequestController extends Controller
         ]);
     }
 
+    /** Buscador de la barra (⌘K): folio, persona o concepto, con lo que la persona puede ver en Solicitudes. */
+    public function search(Request $request): JsonResponse
+    {
+        $this->authorize('viewAny', ExpenseRequest::class);
+
+        /** @var User $user */
+        $user = $request->user();
+        $filters = ExpenseRequestList::filters($request);
+
+        if (mb_strlen($filters['search']) < 2) {
+            return response()->json(['data' => []]);
+        }
+
+        return response()->json([
+            'data' => ExpenseRequestList::base($user, $filters)
+                ->with(['expenseConcept', 'user'])
+                ->latest()
+                ->orderByDesc('id')
+                ->limit(8)
+                ->get()
+                ->map(fn (ExpenseRequest $r): array => [
+                    'id' => $r->id,
+                    'folio' => $r->folio,
+                    'status' => $r->status->value,
+                    'requested_amount_cents' => $r->requested_amount_cents,
+                    'concept_label' => $r->conceptLabel(),
+                    'requester_name' => $r->user?->name,
+                ]),
+        ]);
+    }
+
     public function export(Request $request, ExpenseRequestExporter $exporter): SymfonyResponse
     {
         $this->authorize('viewAny', ExpenseRequest::class);
@@ -134,7 +170,57 @@ class ExpenseRequestController extends Controller
                     ->get(['id', 'name'])
                 : [],
             'requiresStatePick' => $requiresStatePick,
+            'approvalChain' => $this->approvalChainFor($user),
+            'budgets' => $this->budgetsFor($user, $requiresStatePick),
         ]);
+    }
+
+    /**
+     * Presupuesto que cubriría la solicitud, por estado elegido ('' = el de la persona).
+     * Solo de coordinador para arriba: el asesor no ve presupuestos.
+     *
+     * @return array<string, array{label: string, limit_cents: int, available_cents: int}|null>|null
+     */
+    private function budgetsFor(User $user, bool $requiresStatePick): ?array
+    {
+        if (! $user->hasPermission('expense_request.oversight') && ! $user->hasPermission('budget.view_any')) {
+            return null;
+        }
+
+        $stateIds = $requiresStatePick
+            ? State::query()->where('region_id', $user->region_id)->pluck('id')->all()
+            : [null];
+        $resolver = app(ExpenseRequestBudgetResolver::class);
+        $out = [];
+
+        foreach ($stateIds as $stateId) {
+            $draft = (new ExpenseRequest(['state_id' => $stateId]))->setRelation('user', $user);
+            $draft->created_at = now();
+            $budget = $resolver->resolve($draft);
+            $out[(string) $stateId] = $budget === null ? null : [
+                'label' => $budget->budgetableLabel(),
+                'limit_cents' => (int) $budget->amount_limit_cents,
+                'available_cents' => (int) $budget->amount_limit_cents - $budget->netCommittedCents(),
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * La cadena que firmaría hoy una solicitud de esta persona, para "Quién la aprueba".
+     *
+     * @return list<array{mode: string, steps: list<array{order: int, label: string, kind: string, min_amount_cents: int|null}>}>
+     */
+    private function approvalChainFor(User $user): array
+    {
+        try {
+            return ApprovalChainHumanSummary::groups(
+                app(ApprovalPolicyResolver::class)->resolve(ApprovalPolicyDocumentType::ExpenseRequest, $user),
+            );
+        } catch (NoActiveApprovalPolicyException) {
+            return [];
+        }
     }
 
     public function createReimbursement(): InertiaResponse
@@ -687,7 +773,10 @@ class ExpenseRequestController extends Controller
             'has_pdf_and_xml' => $writer->hasPdfAndXml($report),
             'verification_pdf_attachment_id' => $writer->findVerificationAttachment($report, 'pdf')?->id,
             'verification_xml_attachment_id' => $writer->findVerificationAttachment($report, 'xml')?->id,
-            'fiscal_warnings' => ExpenseReportFiscalWarnings::for($report),
+            // Los avisos fiscales son para contabilidad; quien comprueba no los ve.
+            'fiscal_warnings' => auth()->user()?->hasPermission('expense_request.review_accounting')
+                ? ExpenseReportFiscalWarnings::for($report)
+                : [],
             'cfdi' => $report->cfdi_uuid === null ? null : [
                 'uuid' => $report->cfdi_uuid,
                 'sat_estado' => $report->sat_estado?->value,

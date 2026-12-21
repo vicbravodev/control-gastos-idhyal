@@ -4,6 +4,8 @@ namespace App\Notifications\ExpenseRequests;
 
 use App\Models\ExpenseRequest;
 use App\Models\Settlement;
+use App\Notifications\ExpenseRequests\Concerns\BuildsExpenseRequestMail;
+use App\Notifications\ExpenseRequests\Concerns\RespectsMailPreferences;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -11,7 +13,9 @@ use Illuminate\Notifications\Notification;
 
 class ExpenseReportApprovedNotification extends Notification implements ShouldQueue
 {
+    use BuildsExpenseRequestMail;
     use Queueable;
+    use RespectsMailPreferences;
 
     public function __construct(
         public ExpenseRequest $expenseRequest,
@@ -28,20 +32,20 @@ class ExpenseReportApprovedNotification extends Notification implements ShouldQu
 
     public function toMail(object $notifiable): MailMessage
     {
-        $folio = $this->expenseRequest->folio ?? (string) $this->expenseRequest->id;
-        $mail = (new MailMessage)
-            ->subject(__('Comprobación aprobada'))
-            ->line(__('Contabilidad aprobó tu comprobación de gasto.'))
-            ->line(__('Folio: :folio', ['folio' => $folio]))
-            ->line(__('Diferencia (base pagada menos comprobado): :diff centavos', [
-                'diff' => (string) $this->settlement->difference_cents,
-            ]))
-            ->action(
-                __('Ver solicitud'),
-                route('expense-requests.show', $this->expenseRequest),
-            );
+        $diff = (int) $this->settlement->difference_cents;
+        $balance = match (true) {
+            $diff > 0 => __('Debes devolver :amount (pagado menos comprobado).', ['amount' => self::money($diff)]),
+            $diff < 0 => __('La empresa te reembolsará :amount (comprobaste de más).', ['amount' => self::money(-$diff)]),
+            default => __('Lo comprobado cuadra con lo pagado: no hay saldo pendiente.'),
+        };
 
-        return $mail;
+        $mail = $this->expenseRequestMail(
+            $this->expenseRequest, $notifiable,
+            __('Comprobación aprobada'),
+            __('Contabilidad aprobó tu comprobación de gasto.'),
+        );
+
+        return $this->viewRequestAction($mail->line($balance), $this->expenseRequest);
     }
 
     /**

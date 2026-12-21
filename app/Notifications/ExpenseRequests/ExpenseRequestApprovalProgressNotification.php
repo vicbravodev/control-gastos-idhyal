@@ -4,6 +4,8 @@ namespace App\Notifications\ExpenseRequests;
 
 use App\Models\ExpenseRequest;
 use App\Models\User;
+use App\Notifications\ExpenseRequests\Concerns\BuildsExpenseRequestMail;
+use App\Notifications\ExpenseRequests\Concerns\RespectsMailPreferences;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -11,7 +13,9 @@ use Illuminate\Notifications\Notification;
 
 class ExpenseRequestApprovalProgressNotification extends Notification implements ShouldQueue
 {
+    use BuildsExpenseRequestMail;
     use Queueable;
+    use RespectsMailPreferences;
 
     /**
      * @param  array{total_groups: int, remaining_groups: int, completed_groups: int}|null  $progress
@@ -32,22 +36,18 @@ class ExpenseRequestApprovalProgressNotification extends Notification implements
 
     public function toMail(object $notifiable): MailMessage
     {
-        $folio = $this->expenseRequest->folio ?? (string) $this->expenseRequest->id;
+        $mail = $this->expenseRequestMail(
+            $this->expenseRequest, $notifiable,
+            __('Avance de aprobación'),
+            __(':name aprobó tu solicitud.', ['name' => $this->approver->name]),
+        );
+
         $remaining = $this->progress['remaining_groups'] ?? null;
-
-        $mail = (new MailMessage)
-            ->subject(__('Actualización en tu solicitud de gasto'))
-            ->line(__(':name registró una aprobación en tu solicitud.', ['name' => $this->approver->name]))
-            ->line(__('Folio: :folio', ['folio' => $folio]));
-
         if ($remaining !== null) {
-            $mail->line(__('Grupos de aprobación pendientes: :n', ['n' => $remaining]));
+            $mail->line(trans_choice('{1} Falta una aprobación más.|[2,*] Faltan :n aprobaciones más.', (int) $remaining, ['n' => $remaining]));
         }
 
-        return $mail->action(
-            __('Ver solicitud'),
-            route('expense-requests.show', $this->expenseRequest),
-        );
+        return $this->viewRequestAction($mail, $this->expenseRequest);
     }
 
     /**

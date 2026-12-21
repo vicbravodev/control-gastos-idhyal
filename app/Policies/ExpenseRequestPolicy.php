@@ -291,7 +291,7 @@ class ExpenseRequestPolicy
         $mime = strtolower((string) $attachment->mime_type);
         $name = strtolower((string) $attachment->original_filename);
 
-        $isPdf = str_contains($mime, 'pdf') || str_ends_with($name, '.pdf');
+        $isPdf = str_contains($mime, 'pdf') || str_starts_with($mime, 'image/') || preg_match('/\.(pdf|jpe?g|png)$/', $name) === 1;
         $isXml = str_contains($mime, 'xml') || str_ends_with($name, '.xml');
 
         return $isPdf || $isXml;

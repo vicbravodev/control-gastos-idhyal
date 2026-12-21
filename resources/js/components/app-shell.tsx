@@ -1,5 +1,7 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import {
+    ArrowLeft,
+    X,
     ChevronDown,
     FileText,
     Inbox,
@@ -16,6 +18,7 @@ import NotificationInboxController from '@/actions/App/Http/Controllers/Notifica
 import AppLogoIcon from '@/components/app-logo-icon';
 import { activeLink, useNavigation } from '@/components/app-navigation';
 import type { NavLink } from '@/components/app-navigation';
+import { CommandSearch } from '@/components/command-search';
 import { NotificationHeaderWidget } from '@/components/notification-header-widget';
 import {
     DropdownMenu,
@@ -51,6 +54,8 @@ export function AppShell({
     const tabs = active?.tabs && active.tabs.length > 1 ? active.tabs : null;
     const groups = active?.groups;
     const title = active?.label ?? breadcrumbs.at(-1)?.title ?? '';
+    // Página de un paso dentro de su sección (detalle, crear): migas en escritorio y regreso en celular.
+    const deep = breadcrumbs.length >= 2 && !groups ? breadcrumbs : null;
 
     return (
         <div className="flex min-h-screen flex-col bg-paper text-ink">
@@ -61,7 +66,7 @@ export function AppShell({
                 Saltar al contenido
             </a>
             <DesktopBar nav={nav} />
-            <MobileTopBar title={title} />
+            <MobileTopBar title={title} deep={deep} />
 
             {tabs ? <Tabs links={tabs} path={path} /> : null}
 
@@ -69,6 +74,32 @@ export function AppShell({
                 id="contenido"
                 className="mx-auto w-full max-w-[1240px] flex-1 pb-24 lg:px-4 lg:pb-10"
             >
+                {deep ? (
+                    <nav
+                        aria-label="Migas"
+                        className="hidden px-6 pt-5 text-[13px] text-ink-3 lg:block"
+                    >
+                        {deep.map((c, i) => (
+                            <span key={c.href.toString()}>
+                                {i > 0 ? (
+                                    <span className="px-1.5">›</span>
+                                ) : null}
+                                {i < deep.length - 1 ? (
+                                    <Link
+                                        href={c.href}
+                                        className="hover:text-ink hover:underline"
+                                    >
+                                        {c.title}
+                                    </Link>
+                                ) : (
+                                    <span className="text-ink-2">
+                                        {c.title}
+                                    </span>
+                                )}
+                            </span>
+                        ))}
+                    </nav>
+                ) : null}
                 {groups ? (
                     <div className="lg:grid lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-6 lg:pt-6">
                         <LocalNav groups={groups} path={path} />
@@ -129,6 +160,7 @@ function DesktopBar({ nav }: { nav: ReturnType<typeof useNavigation> }) {
             </nav>
 
             <div className="flex items-center gap-2">
+                <CommandSearch variant="bar" />
                 <NotificationHeaderWidget />
                 <AccountMenu />
             </div>
@@ -244,8 +276,48 @@ function AccountLinks({
     );
 }
 
-function MobileTopBar({ title }: { title: string }) {
+function MobileTopBar({
+    title,
+    deep,
+}: {
+    title: string;
+    deep: BreadcrumbItem[] | null;
+}) {
     const { brand } = usePage().props;
+
+    if (deep) {
+        const last = deep[deep.length - 1];
+        const creating = /\/create$/.test(last.href.toString());
+
+        return (
+            <header className="sticky top-0 z-40 flex h-[52px] items-center gap-1 bg-brand-deep pr-2 pl-1 text-white lg:hidden">
+                <Link
+                    href={deep[deep.length - 2].href}
+                    aria-label={
+                        creating
+                            ? 'Cerrar'
+                            : `Regresar a ${deep[deep.length - 2].title}`
+                    }
+                    className="grid size-10 place-items-center rounded-md hover:bg-white/10"
+                >
+                    {creating ? (
+                        <X className="size-5" />
+                    ) : (
+                        <ArrowLeft className="size-5" />
+                    )}
+                </Link>
+                <span
+                    className={cn(
+                        'flex-1 truncate text-[15px] font-semibold',
+                        !creating && 'font-mono',
+                    )}
+                >
+                    {last.title}
+                </span>
+                <CommandSearch variant="icon" />
+            </header>
+        );
+    }
 
     return (
         <header className="sticky top-0 z-40 flex h-[52px] items-center gap-2.5 bg-brand-deep pr-2 pl-3 text-white lg:hidden">
@@ -255,6 +327,7 @@ function MobileTopBar({ title }: { title: string }) {
             <span className="flex-1 truncate text-[15px] font-semibold">
                 {title || brand.name}
             </span>
+            <CommandSearch variant="icon" />
         </header>
     );
 }

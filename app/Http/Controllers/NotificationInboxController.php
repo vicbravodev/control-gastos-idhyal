@@ -18,13 +18,21 @@ class NotificationInboxController extends Controller
     {
         $user = $request->user();
 
-        $notifications = $user->notifications()
+        $unreadOnly = $request->query('filter') === 'unread';
+
+        $notifications = ($unreadOnly ? $user->unreadNotifications() : $user->notifications())
             ->latest()
             ->paginate(15)
+            ->withQueryString()
             ->through(fn (DatabaseNotification $notification): array => $this->presentDatabaseNotification($notification));
 
         return Inertia::render('notifications/index', [
             'notifications' => $notifications,
+            'filter' => $unreadOnly ? 'unread' : 'all',
+            'counts' => [
+                'all' => $user->notifications()->count(),
+                'unread' => $user->unreadNotifications()->count(),
+            ],
         ]);
     }
 
@@ -69,7 +77,8 @@ class NotificationInboxController extends Controller
      *     created_at: string|null,
      *     title: string,
      *     body_lines: list<string>,
-     *     expense_request_id: int|null
+     *     expense_request_id: int|null,
+ *     folio: string|null
      * }
      */
     private function presentDatabaseNotification(DatabaseNotification $notification): array
@@ -84,6 +93,7 @@ class NotificationInboxController extends Controller
             'title' => $presented['title'],
             'body_lines' => $presented['body_lines'],
             'expense_request_id' => $presented['expense_request_id'],
+            'folio' => is_array($data) && is_string($data['folio'] ?? null) ? $data['folio'] : null,
         ];
     }
 }

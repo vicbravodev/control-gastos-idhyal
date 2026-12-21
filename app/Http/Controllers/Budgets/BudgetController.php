@@ -68,8 +68,23 @@ class BudgetController extends Controller
                 return $row;
             });
 
+        // La franja de arriba suma todos los activos, no solo la página.
+        $active = Budget::query()->where('status', BudgetStatus::Active->value)->get()
+            ->map(fn (Budget $b) => $this->presentBudgetSummary($b));
+
         return Inertia::render('budgets/index', [
             'budgets' => $budgets,
+            'totals' => [
+                'count' => $active->count(),
+                'limit_cents' => (int) $active->sum('amount_limit_cents'),
+                'committed_cents' => (int) $active->sum('committed_cents'),
+                'spent_cents' => (int) $active->sum('spent_cents'),
+            ],
+            'counts' => [
+                'active' => $active->count(),
+                'cancelled' => Budget::query()->where('status', BudgetStatus::Cancelled->value)->count(),
+                'all' => Budget::query()->count(),
+            ],
             'filters' => [
                 'search' => $request->query('search', ''),
                 'status' => $statusFilter,
@@ -114,7 +129,10 @@ class BudgetController extends Controller
         $budget->loadCount('ledgerEntries');
 
         return Inertia::render('budgets/edit', array_merge($this->budgetFormShared(), [
-            'budget' => $this->presentBudgetForForm($budget),
+            'budget' => $this->presentBudgetForForm($budget) + array_intersect_key(
+                $this->presentBudgetSummary($budget),
+                array_flip(['committed_cents', 'spent_cents']),
+            ),
             'audits' => $this->presentAudits($budget),
             'can' => [
                 'update' => auth()->user()?->can('update', $budget) ?? false,

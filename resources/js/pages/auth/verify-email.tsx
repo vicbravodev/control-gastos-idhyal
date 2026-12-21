@@ -10,31 +10,30 @@ import { send } from '@/routes/verification';
 export default function VerifyEmail({ status }: { status?: string }) {
     return (
         <AuthLayout
-            title="Verify email"
-            description="Please verify your email address by clicking on the link we just emailed to you."
+            title="Confirma tu correo"
+            description="Te mandamos un enlace a tu correo. Ábrelo para activar tu cuenta."
         >
-            <Head title="Email verification" />
+            <Head title="Confirmar correo" />
 
             {status === 'verification-link-sent' && (
-                <div className="mb-4 text-center text-sm font-medium text-success-fg">
-                    A new verification link has been sent to the email address
-                    you provided during registration.
+                <div className="mb-5 rounded-sm bg-done-soft px-3 py-2 text-sm text-done-ink">
+                    Te mandamos un enlace nuevo a tu correo.
                 </div>
             )}
 
             <Form {...send.form()} className="space-y-6 text-center">
                 {({ processing }) => (
                     <>
-                        <Button disabled={processing} variant="secondary">
+                        <Button disabled={processing} className="h-12 w-full">
                             {processing && <Spinner />}
-                            Resend verification email
+                            Mandar el enlace otra vez
                         </Button>
 
                         <TextLink
                             href={logout()}
                             className="mx-auto block text-sm"
                         >
-                            Log out
+                            Cerrar sesión
                         </TextLink>
                     </>
                 )}

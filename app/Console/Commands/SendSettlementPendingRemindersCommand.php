@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Enums\ExpenseRequestStatus;
 use App\Enums\SettlementStatus;
+use App\Models\AppSetting;
 use App\Models\Settlement;
 use App\Services\ExpenseRequests\ExpenseRequestNotificationDispatcher;
 use Illuminate\Console\Attributes\Description;
@@ -11,7 +12,7 @@ use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
 #[Signature('settlements:send-pending-reminders')]
-#[Description('Enviar recordatorios diarios para balances en pending_user_return / pending_company_payment (≥24h desde creación).')]
+#[Description('Recordar saldos pendientes en los días que marca Administración > Reglas (por omisión 3, 7, 14 y luego cada 7).')]
 class SendSettlementPendingRemindersCommand extends Command
 {
     public function handle(ExpenseRequestNotificationDispatcher $dispatcher): int
@@ -24,7 +25,6 @@ class SendSettlementPendingRemindersCommand extends Command
                 SettlementStatus::PendingUserReturn,
                 SettlementStatus::PendingCompanyPayment,
             ])
-            ->where('created_at', '<=', now()->subDay())
             ->with(['expenseRequest.user'])
             ->get();
 
@@ -35,6 +35,11 @@ class SendSettlementPendingRemindersCommand extends Command
             }
 
             if ($expenseRequest->status !== ExpenseRequestStatus::SettlementPending) {
+                continue;
+            }
+
+            $daysPending = (int) $settlement->created_at->startOfDay()->diffInDays(today());
+            if (! AppSetting::isSettlementReminderDay($daysPending)) {
                 continue;
             }
 

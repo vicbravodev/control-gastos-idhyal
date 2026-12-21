@@ -49,50 +49,30 @@ class AdminIndexFiltersHttpTest extends TestCase
                 ->has('roles'));
     }
 
-    public function test_states_index_supports_search_and_region_filters(): void
+    public function test_catalogs_list_everything_with_tab_counts_and_delete_rules(): void
     {
         $admin = User::factory()->forRole('super_admin')->create();
         $r1 = Region::query()->create(['code' => 'R1', 'name' => 'Región Uno']);
-        $r2 = Region::query()->create(['code' => 'R2', 'name' => 'Región Dos']);
-        State::query()->create([
-            'region_id' => $r1->id,
-            'code' => 'MX-A',
-            'name' => 'Alpha Estado',
-        ]);
-        State::query()->create([
-            'region_id' => $r2->id,
-            'code' => 'MX-B',
-            'name' => 'Beta Estado',
-        ]);
+        Region::query()->create(['code' => 'R2', 'name' => 'Región Dos']);
+        State::query()->create(['region_id' => $r1->id, 'code' => 'MX-A', 'name' => 'Alpha Estado']);
 
-        $this->actingAs($admin)
-            ->get(route('admin.states.index', [
-                'search' => 'Alpha',
-                'region' => (string) $r1->id,
-            ]))
-            ->assertOk()
+        $this->actingAs($admin)->get(route('admin.regions.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('admin/regions/index')
+                ->has('regions', 2)
+                ->where('counts.regions', 2)
+                ->where('counts.states', 1)
+                ->where('regions.0.name', 'Región Dos')
+                ->where('regions.0.can_delete', true)
+                ->where('regions.1.state_names.0', 'Alpha Estado')
+                ->where('regions.1.can_delete', false));
+
+        $this->actingAs($admin)->get(route('admin.states.index'))
             ->assertInertia(fn (Assert $page) => $page
                 ->component('admin/states/index')
                 ->has('states', 1)
-                ->where('states.0.name', 'Alpha Estado')
-                ->where('filters.search', 'Alpha')
-                ->where('filters.region', (string) $r1->id)
-                ->has('regions'));
-    }
-
-    public function test_regions_index_supports_search(): void
-    {
-        $admin = User::factory()->forRole('super_admin')->create();
-        Region::query()->create(['code' => 'NTE', 'name' => 'Norte Filter']);
-        Region::query()->create(['code' => 'SUR', 'name' => 'Sur Place']);
-
-        $this->actingAs($admin)
-            ->get(route('admin.regions.index', ['search' => 'Norte']))
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->component('admin/regions/index')
-                ->has('regions', 1)
-                ->where('regions.0.code', 'NTE')
-                ->where('filters.search', 'Norte'));
+                ->where('states.0.region.name', 'Región Uno')
+                ->where('states.0.can_delete', true)
+                ->has('regions', 2));
     }
 }

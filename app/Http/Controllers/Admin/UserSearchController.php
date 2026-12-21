@@ -23,6 +23,7 @@ class UserSearchController extends Controller
         $limit = min(50, max(5, (int) $request->query('limit', 20)));
 
         $users = User::query()
+            ->whereNull('deactivated_at')
             ->when($q !== '', fn ($builder) => $builder->where(function ($sub) use ($q): void {
                 $sub->where('name', 'like', "%{$q}%")
                     ->orWhere('email', 'like', "%{$q}%")

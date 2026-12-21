@@ -12,7 +12,7 @@
  * Fuente: artifact "Control de gastos · Design system" (tokens.json). Los nombres viejos de shadcn
  * (--background, --card, --primary…) apuntan a los tokens nuevos para que toda la app cambie a la vez.
  */
-@theme {
+@theme inline {
     --font-sans: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
     --font-mono:
         'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -208,7 +208,9 @@
     }
 }
 
-:root {
+:root,
+/* .light deja ver un trozo en claro dentro de la app en oscuro (muestra de Apariencia). */
+.light {
     --paper: #f5f4f0;
     --sheet: #ffffff;
     --sunken: #eeede7;

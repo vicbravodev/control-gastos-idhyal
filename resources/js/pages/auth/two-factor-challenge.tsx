@@ -24,18 +24,18 @@ export default function TwoFactorChallenge() {
     }>(() => {
         if (showRecoveryInput) {
             return {
-                title: 'Recovery code',
+                title: 'Código de recuperación',
                 description:
-                    'Please confirm access to your account by entering one of your emergency recovery codes.',
-                toggleText: 'login using an authentication code',
+                    'Escribe uno de los códigos de recuperación que guardaste al activar la verificación en dos pasos.',
+                toggleText: 'Usar el código de la app',
             };
         }
 
         return {
-            title: 'Authentication code',
+            title: 'Verificación en dos pasos',
             description:
-                'Enter the authentication code provided by your authenticator application.',
-            toggleText: 'login using a recovery code',
+                'Escribe el código de 6 dígitos que muestra tu app de autenticación.',
+            toggleText: 'Usar un código de recuperación',
         };
     }, [showRecoveryInput]);
 
@@ -50,7 +50,7 @@ export default function TwoFactorChallenge() {
             title={authConfigContent.title}
             description={authConfigContent.description}
         >
-            <Head title="Two-factor authentication" />
+            <Head title="Verificación en dos pasos" />
 
             <div className="space-y-6">
                 <Form
@@ -66,7 +66,8 @@ export default function TwoFactorChallenge() {
                                     <Input
                                         name="recovery_code"
                                         type="text"
-                                        placeholder="Enter recovery code"
+                                        placeholder="Código de recuperación"
+                                        className="h-12"
                                         autoFocus={showRecoveryInput}
                                         required
                                     />
@@ -104,17 +105,16 @@ export default function TwoFactorChallenge() {
 
                             <Button
                                 type="submit"
-                                className="w-full"
+                                className="h-12 w-full"
                                 disabled={processing}
                             >
-                                Continue
+                                Continuar
                             </Button>
 
-                            <div className="text-center text-sm text-muted-foreground">
-                                <span>or you can </span>
+                            <div className="text-center text-sm">
                                 <button
                                     type="button"
-                                    className="cursor-pointer text-foreground underline decoration-border-strong underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current!"
+                                    className="font-medium text-brand-text hover:underline"
                                     onClick={() =>
                                         toggleRecoveryMode(clearErrors)
                                     }

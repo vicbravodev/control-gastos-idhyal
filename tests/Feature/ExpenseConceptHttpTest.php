@@ -41,10 +41,7 @@ class ExpenseConceptHttpTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('expense-concepts/index')
-                ->has('concepts', 2)
-                ->has('filters')
-                ->where('filters.search', '')
-                ->where('filters.active', ''));
+                ->has('concepts', 2));
 
         $this->actingAs($user)
             ->post(route('expense-concepts.store'), [
@@ -63,20 +60,20 @@ class ExpenseConceptHttpTest extends TestCase
         $this->assertSame(3, ExpenseConcept::query()->count());
     }
 
-    public function test_expense_concepts_index_filters_by_active_query(): void
+    public function test_expense_concepts_index_lists_inactive_too_for_the_chips(): void
     {
         $this->seed(RoleSeeder::class);
         $user = User::factory()->forRole('contabilidad')->create();
+        $base = ExpenseConcept::query()->count();
         ExpenseConcept::factory()->inactive()->create(['name' => 'Inactive Only']);
 
         $this->actingAs($user)
-            ->get(route('expense-concepts.index', ['active' => '0']))
+            ->get(route('expense-concepts.index'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('expense-concepts/index')
-                ->has('concepts', 1)
-                ->where('concepts.0.name', 'Inactive Only')
-                ->where('filters.active', '0'));
+                ->has('concepts', $base + 1)
+                ->where('nextSortOrder', fn ($n) => $n > 0));
     }
 
     public function test_concept_with_requests_cannot_be_deleted(): void

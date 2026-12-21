@@ -9,6 +9,8 @@ use App\Http\Responses\CuentasLogoutResponse;
 use App\Support\AppMode;
 use App\Support\Cuentas;
 use Illuminate\Http\Request;
+use Illuminate\Mail\Events\MessageSent;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Fortify\Contracts\LoginResponse;
@@ -78,6 +80,10 @@ class CuentasServiceProvider extends ServiceProvider
         Passport::refreshTokensExpireIn(now()->addMinutes(5));
         // Nunca se muestra: Client::skipsAuthorization() siempre es true.
         Passport::authorizationView(fn () => abort(403));
+
+        // Una invitación pinta el correo con la marca de su empresa; después vuelve la de siempre.
+        $brand = config('brand.key');
+        Event::listen(MessageSent::class, fn () => config(['brand.key' => $brand]));
 
         // Quien está dado de baja no entra, aunque sepa su contraseña.
         Fortify::authenticateUsing(function (Request $request): ?Account {

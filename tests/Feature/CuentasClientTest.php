@@ -160,6 +160,7 @@ class CuentasClientTest extends TestCase
         $admin = User::factory()->forRole('super_admin')->create();
         $this->actingAs($admin)->withSession(['cuentas.signed_in_at' => now()->timestamp]);
 
+        $this->get('/dashboard')->assertInertia(fn ($p) => $p->where('cuentas.url', 'https://cuentas.test/'));
         $this->get('/settings/security')->assertRedirect('https://cuentas.test/settings/security');
         $this->get(route('admin.users.create'))->assertRedirect('https://cuentas.test/usuarios/nuevo');
         $this->post('/logout')->assertRedirect('https://cuentas.test/salir?client_id=cliente-1');

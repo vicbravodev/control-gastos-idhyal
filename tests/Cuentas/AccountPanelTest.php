@@ -11,6 +11,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 use Laravel\Passport\ClientRepository;
@@ -45,6 +46,22 @@ class AccountPanelTest extends TestCase
 
         $this->admin->forceFill(['two_factor_confirmed_at' => null])->save();
         $this->actingAs($this->admin)->get('/usuarios')->assertRedirect('/settings/security');
+    }
+
+    public function test_each_company_invites_from_its_own_domain_and_brand(): void
+    {
+        $this->idhyal->forceFill(['mail_from' => 'notificaciones@idhyal.com', 'name' => 'IDHYAL'])->save();
+        $this->conasim->forceFill(['mail_from' => 'notificaciones@conasim.com', 'name' => 'CONASIM'])->save();
+        $both = Account::create(['name' => 'Ana', 'email' => 'ana@conasim.com']);
+        $both->systems()->attach([$this->idhyal->id, $this->conasim->id]);
+
+        $mail = (new Invitation)->toMail($both->fresh());
+
+        $this->assertSame(['notificaciones@conasim.com', 'CONASIM'], $mail->from);
+        $this->assertSame('conasim', config('brand.key'));
+
+        Mail::raw('x', fn ($m) => $m->to('d@e.f'));
+        $this->assertSame('idhyal', config('brand.key'));
     }
 
     public function test_adding_a_person_invites_them_and_tells_each_chosen_system(): void

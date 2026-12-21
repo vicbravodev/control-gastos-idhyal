@@ -35,7 +35,17 @@ class Invitation extends Notification
 
         $sender = self::sender($account);
 
-        return $sender ? $mail->from($sender->mail_from, $sender->name) : $mail;
+        if ($sender === null) {
+            return $mail;
+        }
+
+        // Logo y colores de la empresa que invita; se regresan a los de siempre al enviarse (CuentasServiceProvider).
+        $key = strtolower($sender->name);
+        if (config("brand.brands.{$key}") !== null) {
+            config(['brand.key' => $key]);
+        }
+
+        return $mail->from($sender->mail_from, $sender->name);
     }
 
     /**

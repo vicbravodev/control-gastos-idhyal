@@ -5,6 +5,8 @@ import { useState } from 'react';
 import ExpenseRequestController from '@/actions/App/Http/Controllers/ExpenseRequests/ExpenseRequestController';
 import { FileDrop, FormSheet, Segmented } from '@/components/form-sheet';
 import InputError from '@/components/input-error';
+import { TripFields } from '@/components/trip-fields';
+import type { TripValues } from '@/components/trip-fields';
 import { Button } from '@/components/ui/button';
 import { CurrencyInput } from '@/components/ui/currency-input';
 import { Label } from '@/components/ui/label';
@@ -23,9 +25,10 @@ type ConceptOption = {
     id: number;
     name: string;
     is_active?: boolean;
+    requires_trip?: boolean;
 };
 
-type FormPayload = {
+type FormPayload = TripValues & {
     id: number;
     requested_amount_cents: number;
     expense_concept_id: number;
@@ -47,6 +50,12 @@ export default function ExpenseRequestsEdit({
     expenseConcepts?: ConceptOption[];
 }) {
     const [delivery, setDelivery] = useState(expenseRequest.delivery_method);
+    const [conceptId, setConceptId] = useState(
+        String(expenseRequest.expense_concept_id),
+    );
+    const needsTrip =
+        expenseConcepts.find((c) => String(c.id) === conceptId)
+            ?.requires_trip === true;
 
     return (
         <AppLayout breadcrumbs={breadcrumbs(expenseRequest.id)}>
@@ -97,9 +106,8 @@ export default function ExpenseRequestsEdit({
                                         <Select
                                             name="expense_concept_id"
                                             required
-                                            defaultValue={String(
-                                                expenseRequest.expense_concept_id,
-                                            )}
+                                            value={conceptId}
+                                            onValueChange={setConceptId}
                                         >
                                             <SelectTrigger id="expense_concept_id">
                                                 <SelectValue placeholder="Selecciona un concepto" />
@@ -139,6 +147,14 @@ export default function ExpenseRequestsEdit({
                                             message={errors.concept_description}
                                         />
                                     </div>
+                                    {needsTrip ? (
+                                        <div className="sm:col-span-2">
+                                            <TripFields
+                                                errors={errors}
+                                                defaults={expenseRequest}
+                                            />
+                                        </div>
+                                    ) : null}
                                     <div className="grid gap-2">
                                         <span className="text-sm font-medium">
                                             Método de entrega

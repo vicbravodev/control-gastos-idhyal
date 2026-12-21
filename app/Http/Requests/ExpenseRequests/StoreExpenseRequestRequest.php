@@ -5,6 +5,7 @@ namespace App\Http\Requests\ExpenseRequests;
 use App\Enums\DeliveryMethod;
 use App\Models\ExpenseRequest;
 use App\Models\User;
+use App\Services\Materiality\TripDetails;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -44,7 +45,7 @@ class StoreExpenseRequestRequest extends FormRequest
             'delivery_method' => ['required', 'string', Rule::enum(DeliveryMethod::class)],
             'attachments' => ['nullable', 'array'],
             'attachments.*' => ['file', 'mimes:'.$mimes, 'max:'.$maxKb],
-        ];
+        ] + TripDetails::rules($this->input('expense_concept_id'));
     }
 
     /**
@@ -78,7 +79,7 @@ class StoreExpenseRequestRequest extends FormRequest
      */
     public function messages(): array
     {
-        return [
+        return TripDetails::messages() + [
             'state_id.required' => __('Debes elegir el estado al que se cargará el gasto.'),
             'state_id.exists' => __('El estado seleccionado no está disponible para tu región.'),
             'attachments.*.mimes' => __('Cada archivo debe ser PDF o imagen (JPG, PNG, WEBP).'),

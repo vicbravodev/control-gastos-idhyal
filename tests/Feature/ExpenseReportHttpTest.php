@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Notifications\ExpenseRequests\ExpenseReportApprovedNotification;
 use App\Notifications\ExpenseRequests\ExpenseReportRejectedNotification;
 use App\Notifications\ExpenseRequests\ExpenseReportSubmittedForReviewNotification;
+use App\Services\ExpenseReports\ExpenseReportAttachmentWriter;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -406,6 +407,7 @@ class ExpenseReportHttpTest extends TestCase
             ->post(route('expense-requests.expense-report.submit', $expenseRequest), [
                 'reported_amount_cents' => 50_000,
                 'document_type' => 'recibo',
+                'no_cfdi_reason' => 'El proveedor no factura.',
                 'pdf' => $pdf,
             ])
             ->assertRedirect(route('expense-requests.show', $expenseRequest));
@@ -445,7 +447,7 @@ class ExpenseReportHttpTest extends TestCase
         $send('recibo')->assertSessionHasNoErrors()->assertRedirect(route('expense-requests.show', $expenseRequest));
 
         $report = $expenseRequest->fresh()->expenseReport;
-        $this->assertNotNull(app(\App\Services\ExpenseReports\ExpenseReportAttachmentWriter::class)->findVerificationAttachment($report, 'pdf'));
+        $this->assertNotNull(app(ExpenseReportAttachmentWriter::class)->findVerificationAttachment($report, 'pdf'));
     }
 
     public function test_submit_factura_without_xml_is_rejected(): void

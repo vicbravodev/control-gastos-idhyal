@@ -5,6 +5,7 @@ namespace App\Http\Requests\ExpenseRequests;
 use App\Enums\DeliveryMethod;
 use App\Models\ExpenseConcept;
 use App\Models\ExpenseRequest;
+use App\Services\Materiality\TripDetails;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -35,7 +36,7 @@ class UpdateExpenseRequestRequest extends FormRequest
             'delivery_method' => ['required', 'string', Rule::enum(DeliveryMethod::class)],
             'attachments' => ['nullable', 'array'],
             'attachments.*' => ['file', 'mimes:'.$mimes, 'max:'.$maxKb],
-        ];
+        ] + TripDetails::rules($this->input('expense_concept_id'));
     }
 
     public function withValidator(Validator $validator): void
@@ -78,7 +79,7 @@ class UpdateExpenseRequestRequest extends FormRequest
      */
     public function messages(): array
     {
-        return [
+        return TripDetails::messages() + [
             'attachments.*.mimes' => __('Cada archivo debe ser PDF o imagen (JPG, PNG, WEBP).'),
             'attachments.*.max' => __('Cada archivo no debe superar :max kilobytes.', ['max' => (int) config('expense_requests.submission_attachments_max_kb')]),
         ];

@@ -11,6 +11,7 @@ use App\Models\ExpenseReport;
 use App\Models\ExpenseRequest;
 use App\Models\User;
 use App\Services\ExpenseReports\Exceptions\InvalidExpenseReportException;
+use App\Services\Materiality\NoCfdiReason;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 
@@ -34,6 +35,7 @@ final class SubmitExpenseReportForReview
         ExpenseReportDocumentType $documentType,
         ?ExpenseReport $report = null,
         ?string $label = null,
+        ?string $noCfdiReason = null,
     ): ExpenseReport {
         if ($expenseRequest->user_id !== $actor->id) {
             throw new InvalidExpenseReportException(__('No puedes enviar esta comprobación.'));
@@ -98,7 +100,7 @@ final class SubmitExpenseReportForReview
             throw new InvalidExpenseReportException(__('El monto comprobado es inválido.'));
         }
 
-        $submitted = DB::transaction(function () use ($expenseRequest, $actor, $resolvedAmount, $pdf, $xml, $documentType, $report, $cfdiAttributes, $cfdiDto, $label): ExpenseReport {
+        $submitted = DB::transaction(function () use ($expenseRequest, $actor, $resolvedAmount, $pdf, $xml, $documentType, $report, $cfdiAttributes, $cfdiDto, $label, $noCfdiReason): ExpenseReport {
             $payload = array_merge([
                 'reported_amount_cents' => $resolvedAmount,
                 'document_type' => $documentType,
@@ -178,6 +180,8 @@ final class SubmitExpenseReportForReview
                     'cfdi_uuid' => $cfdiAttributes['cfdi_uuid'] ?? null,
                 ],
             ]);
+
+            NoCfdiReason::record($report, $actor, $documentType === ExpenseReportDocumentType::Recibo ? $noCfdiReason : null);
 
             return $report->fresh(['attachments']);
         });

@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Services\Approvals\ExpenseRequestApprovalService;
 use App\Services\ExpenseReports\Exceptions\InvalidExpenseReportException;
 use App\Services\ExpenseRequests\ExpenseRequestNotificationDispatcher;
+use App\Services\Materiality\ExpenseEvidenceRequirements;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -52,6 +53,13 @@ final class FinishExpenseReporting
             // Sin facturas nuevas vale solo si ya hay aprobadas (p. ej. quitó la rechazada).
             if ($drafts->isEmpty() && ! $reports->contains('status', ExpenseReportStatus::Approved)) {
                 throw new InvalidExpenseReportException(__('Carga al menos una factura antes de enviar.'));
+            }
+
+            if (ExpenseEvidenceRequirements::enabled()) {
+                $missing = ExpenseEvidenceRequirements::missingMessage($drafts->values());
+                if ($missing !== null) {
+                    throw new InvalidExpenseReportException($missing);
+                }
             }
 
             foreach ($drafts as $report) {

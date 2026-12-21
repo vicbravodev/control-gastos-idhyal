@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Models\Budget;
 use App\Models\Department;
 use App\Models\ExpenseReport;
+use App\Models\ExpenseReportEvidence;
 use App\Models\ExpenseRequest;
 use App\Models\Payment;
 use App\Models\Region;
@@ -100,6 +101,7 @@ class AppServiceProvider extends ServiceProvider
             'department' => Department::class,
             'expense_request' => ExpenseRequest::class,
             'expense_report' => ExpenseReport::class,
+            'expense_report_evidence' => ExpenseReportEvidence::class,
             'payment' => Payment::class,
             'settlement' => Settlement::class,
         ]);

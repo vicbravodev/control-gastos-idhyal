@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\ExpenseRequests;
 
 use App\Enums\ExpenseReportStatus;
-use App\Enums\ExpenseRequestStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ExpenseRequests\ApproveExpenseReportRequest;
 use App\Http\Requests\ExpenseRequests\RejectExpenseReportRequest;
@@ -67,6 +66,7 @@ class ExpenseReportController extends Controller
                 $request->documentType(),
                 $report,
                 $request->filled('label') ? $request->string('label')->toString() : null,
+                $request->filled('no_cfdi_reason') ? $request->string('no_cfdi_reason')->toString() : null,
             );
         } catch (InvalidExpenseReportException $e) {
             return redirect()

@@ -172,4 +172,26 @@ class SyndicateReceiptFromInformesTest extends TestCase
 
         Http::assertSent(fn (HttpRequest $r) => $r->header('X-Cuentas-Actor') === [''] || ! $r->hasHeader('X-Cuentas-Actor'));
     }
+
+    public function test_admin_assigns_informes_branches_to_syndicates_here(): void
+    {
+        $admin = User::factory()->forRole('super_admin')->create();
+        Http::fake(['informes.test/gastos/sindicatos' => Http::response([
+            ['id' => 7, 'name' => 'Alimentos FESIL', 'is_active' => true],
+            ['id' => 13, 'name' => 'C.T.M.', 'is_active' => true],
+        ])]);
+
+        $this->actingAs($admin)->get(route('admin.syndicates.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('branches.0.name', 'Alimentos FESIL')->where('branches.0.syndicate_id', $this->fesil->id)
+                ->where('branches.1.name', 'C.T.M.')->where('branches.1.syndicate_id', null));
+
+        $this->actingAs($admin)->put(route('admin.informes-branches.update', 13), ['name' => 'C.T.M.', 'syndicate_id' => $this->fesil->id])->assertRedirect();
+        $this->assertSame($this->fesil->id, DB::table('informes_syndicates')->where('informes_id', 13)->value('syndicate_id'));
+
+        $this->actingAs($admin)->put(route('admin.informes-branches.update', 7), ['name' => 'Alimentos FESIL', 'syndicate_id' => null])->assertRedirect();
+        $this->assertFalse(DB::table('informes_syndicates')->where('informes_id', 7)->exists());
+
+        $this->actingAs($this->asesor)->put(route('admin.informes-branches.update', 13), ['name' => 'C.T.M.', 'syndicate_id' => null])->assertForbidden();
+    }
 }

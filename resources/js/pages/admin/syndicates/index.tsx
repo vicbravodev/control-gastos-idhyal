@@ -1,4 +1,4 @@
-import { Head, useForm } from '@inertiajs/react';
+import { Head, router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import SyndicateController from '@/actions/App/Http/Controllers/Admin/SyndicateController';
@@ -6,6 +6,13 @@ import { ActivePill } from '@/components/active-pill';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import AppLayout from '@/layouts/app-layout';
 import { cn } from '@/lib/utils';
@@ -164,10 +171,125 @@ function SyndicatePanel({
     );
 }
 
-export default function AdminSyndicatesIndex({
+type Branch = { id: number; name: string; syndicate_id: number | null };
+
+/** Ramas de informes («Alimentos FESIL»): con qué sindicato de aquí emite cada una. */
+function Branches({
+    branches,
+    error,
     syndicates,
 }: {
+    branches: Branch[];
+    error: string | null;
     syndicates: SyndicateRow[];
+}) {
+    const unassigned = branches.filter((b) => b.syndicate_id === null).length;
+
+    function pair(branch: Branch, value: string) {
+        router.put(
+            SyndicateController.pairBranch.url(branch.id),
+            {
+                name: branch.name,
+                syndicate_id: value === 'none' ? null : Number(value),
+            },
+            { preserveScroll: true },
+        );
+    }
+
+    return (
+        <section className="flex flex-col gap-3">
+            <div className="flex flex-col gap-1">
+                <h2 className="t-h2">Sindicatos de Informes</h2>
+                <p className="text-ink-3">
+                    En Informes cada empresa trae su sindicato. Elige aquí con
+                    cuál de los de arriba se emite su recibo. Las empresas de
+                    uno sin asignar no salen al hacer recibos.
+                    {unassigned > 0 ? ` Hay ${unassigned} sin asignar.` : null}
+                </p>
+            </div>
+            {error ? (
+                <p className="rounded-md border border-line bg-sheet p-4 text-sm text-danger-ink">
+                    {error}
+                </p>
+            ) : (
+                <div className="overflow-x-auto rounded-md border border-line bg-sheet">
+                    <table className="w-full min-w-[480px] text-sm">
+                        <thead className="bg-sunken text-left">
+                            <tr className="t-overline">
+                                <th className="px-5 py-2.5 font-medium">
+                                    En Informes
+                                </th>
+                                <th className="px-5 py-2.5 font-medium">
+                                    Se emite como
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-line">
+                            {branches.map((b) => (
+                                <tr key={b.id}>
+                                    <td className="px-5 py-2.5 font-medium">
+                                        {b.name}
+                                    </td>
+                                    <td className="px-5 py-2.5">
+                                        <Select
+                                            value={
+                                                b.syndicate_id === null
+                                                    ? 'none'
+                                                    : String(b.syndicate_id)
+                                            }
+                                            onValueChange={(v) => pair(b, v)}
+                                        >
+                                            <SelectTrigger
+                                                aria-label={`Sindicato con el que se emite ${b.name}`}
+                                                className={cn(
+                                                    'w-64',
+                                                    b.syndicate_id === null &&
+                                                        'text-ink-3',
+                                                )}
+                                            >
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="none">
+                                                    Sin asignar
+                                                </SelectItem>
+                                                {syndicates
+                                                    .filter(
+                                                        (s) =>
+                                                            s.is_active ||
+                                                            s.id ===
+                                                                b.syndicate_id,
+                                                    )
+                                                    .map((s) => (
+                                                        <SelectItem
+                                                            key={s.id}
+                                                            value={String(s.id)}
+                                                        >
+                                                            {s.short_name ??
+                                                                s.name}
+                                                        </SelectItem>
+                                                    ))}
+                                            </SelectContent>
+                                        </Select>
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+        </section>
+    );
+}
+
+export default function AdminSyndicatesIndex({
+    syndicates,
+    branches,
+    branchesError = null,
+}: {
+    syndicates: SyndicateRow[];
+    branches?: Branch[];
+    branchesError?: string | null;
 }) {
     const [editing, setEditing] = useState<SyndicateRow | null>(null);
 
@@ -279,6 +401,13 @@ export default function AdminSyndicatesIndex({
                         />
                     </div>
                 </div>
+                {branches !== undefined ? (
+                    <Branches
+                        branches={branches}
+                        error={branchesError}
+                        syndicates={syndicates}
+                    />
+                ) : null}
             </div>
         </AppLayout>
     );

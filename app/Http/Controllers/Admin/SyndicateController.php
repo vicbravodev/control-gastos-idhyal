@@ -4,9 +4,12 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Syndicate;
+use App\Support\Informes;
+use App\Support\InformesException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -24,7 +27,60 @@ class SyndicateController extends Controller
                     ...$s->only(['id', 'name', 'short_name', 'address', 'registration', 'city', 'is_active', 'users_count', 'companies_count', 'receipts_count']),
                     'logo_url' => $s->logo_path ? route('syndicates.logo', $s) : null,
                 ]),
+            ...$this->branches(),
         ]);
+    }
+
+    /**
+     * Elige con qué sindicato de aquí emite una rama de informes; sin sindicato, la rama queda sin asignar
+     * y sus empresas no salen al hacer recibos.
+     */
+    public function pairBranch(Request $request, int $informesId): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'syndicate_id' => ['nullable', 'integer', Rule::exists('syndicates', 'id')],
+        ]);
+
+        if ($data['syndicate_id'] === null) {
+            DB::table('informes_syndicates')->where('informes_id', $informesId)->delete();
+        } else {
+            DB::table('informes_syndicates')->updateOrInsert(
+                ['informes_id' => $informesId],
+                ['name' => $data['name'], 'syndicate_id' => $data['syndicate_id'], 'updated_at' => now(), 'created_at' => now()],
+            );
+        }
+
+        return back()->with('status', __('Rama actualizada.'));
+    }
+
+    /**
+     * Ramas de informes («Alimentos FESIL») y con qué sindicato de aquí emite cada una. Solo con informes conectado.
+     *
+     * @return array<string, mixed>
+     */
+    private function branches(): array
+    {
+        if (! Informes::enabled()) {
+            return [];
+        }
+
+        try {
+            $remote = Informes::syndicates();
+        } catch (InformesException $e) {
+            return ['branches' => [], 'branchesError' => $e->getMessage()];
+        }
+
+        $paired = DB::table('informes_syndicates')->pluck('syndicate_id', 'informes_id');
+
+        return [
+            'branches' => collect($remote)->sortBy('name')->map(fn (array $r): array => [
+                'id' => $r['id'],
+                'name' => $r['name'],
+                'syndicate_id' => $paired[$r['id']] ?? null,
+            ])->values(),
+            'branchesError' => null,
+        ];
     }
 
     public function store(Request $request): RedirectResponse

@@ -73,8 +73,7 @@ class ExpenseReportEvidenceController extends Controller
         abort_unless(ExpenseEvidenceRequirements::canEdit($request->user(), $expenseReport), 403);
 
         DB::transaction(function () use ($request, $evidence): void {
-            $evidence->attachment?->removeBy($request->user());
-            $evidence->delete();
+            $evidence->removeBy($request->user());
         });
 
         return redirect()

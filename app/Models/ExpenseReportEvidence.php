@@ -6,12 +6,15 @@ use App\Enums\EvidenceKind;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * Evidencia de materialidad de una comprobación: un archivo, una nota o ambos.
  */
 class ExpenseReportEvidence extends Model
 {
+    use SoftDeletes;
+
     protected $table = 'expense_report_evidence';
 
     protected $fillable = ['expense_report_id', 'kind', 'note', 'uploaded_by_user_id'];
@@ -24,6 +27,16 @@ class ExpenseReportEvidence extends Model
         return [
             'kind' => EvidenceKind::class,
         ];
+    }
+
+    /**
+     * Quita la evidencia sin borrarla: queda con quién la quitó y cuándo, y su archivo se conserva (CFF).
+     */
+    public function removeBy(User $user): void
+    {
+        $this->attachment?->removeBy($user);
+        $this->forceFill(['deleted_by_user_id' => $user->id])->save();
+        $this->delete();
     }
 
     /**

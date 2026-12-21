@@ -154,6 +154,10 @@ Artisan::command('cuentas:importar {archivo : xlsx o csv con columnas de nombre,
         return 0;
     }
 
+    // Volver a correrlo repite el aviso a los que ya existían: si alguno falló, así se arregla. Sin cambios, el gastos lo ignora.
+    Account::with('systems:id')->whereIn('email', $report['ya existían'])->get()
+        ->each(fn (Account $a) => $a->systems->each(fn (Client $c) => NotifySystem::dispatch($c->id, $a->id)));
+
     DB::transaction(function () use ($new) {
         foreach ($new as $person) {
             $account = Account::create(['name' => $person['name'], 'email' => $person['email']]);

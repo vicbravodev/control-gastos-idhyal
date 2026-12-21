@@ -72,9 +72,10 @@ class BulkOnboardingTest extends TestCase
         Notification::assertNothingSent();
         Queue::assertPushed(NotifySystem::class, 2); // Ana a CONASIM y Luis a IDHYAL; Eva no entra a ninguno
 
-        // Correrlo otra vez no duplica a nadie.
+        // Correrlo otra vez no duplica a nadie, pero repite el aviso por si alguno falló.
         $this->artisan('cuentas:importar', ['archivo' => $this->file])->assertSuccessful();
         $this->assertSame(3, Account::count());
+        Queue::assertPushed(NotifySystem::class, 4);
     }
 
     public function test_invite_all_uninvited_of_one_system_then_resend_a_selection(): void

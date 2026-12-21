@@ -130,7 +130,8 @@ php artisan cuentas:importar /tmp/usuarios.xlsx
 
 Cada quien entra al sistema cuyo remitente comparte dominio con su correo (@conasim.com → CONASIM); los de
 otro dominio quedan sin sistema. Se saltan los buzones compartidos (apellido igual al nombre de la empresa,
-p. ej. «Cobranza Idhyal») y lo que se pase en `--omitir=correo`. Correrlo dos veces no duplica a nadie.
+p. ej. «Cobranza Idhyal») y lo que se pase en `--omitir=correo`. Correrlo dos veces no duplica a nadie y repite el aviso a los gastos (si alguno falló, así se arregla).
+Quien ya tenga usuario en un gastos con ese correo y sin enlazar es rechazado ahí: correr antes `gastos:enlazar`.
 No manda correos: cada gastos recibe a la persona sin rol, para asignárselo antes de que entre. Las
 invitaciones se mandan desde **Usuarios** (todos los sin invitar, por sistema o por selección) y salen por
 la cola: Horizon de cuentas debe estar arriba. El enlace vence en 24 horas; quien no alcance, se le reenvía.

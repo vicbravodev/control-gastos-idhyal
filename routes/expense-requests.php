@@ -11,6 +11,15 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::get('expense-requests/expense-reports/pending-review', [ExpenseReportController::class, 'pendingReview'])
         ->name('expense-requests.expense-reports.pending-review');
 
+    Route::put('expense-requests/expense-reports/tolerance', [ExpenseReportController::class, 'updateTolerance'])
+        ->name('expense-requests.expense-reports.tolerance.update');
+
+    Route::post('expense-requests/{expenseRequest}/expense-reports/finish', [ExpenseReportController::class, 'finish'])
+        ->name('expense-requests.expense-reports.finish');
+
+    Route::delete('expense-requests/{expenseRequest}/expense-reports/{expenseReport}', [ExpenseReportController::class, 'destroy'])
+        ->name('expense-requests.expense-reports.destroy');
+
     // Scoped per-receipt endpoints.
     Route::post('expense-requests/{expenseRequest}/expense-reports/{expenseReport}/submit', [ExpenseReportController::class, 'submit'])
         ->name('expense-requests.expense-reports.submit');

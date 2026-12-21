@@ -3,6 +3,7 @@
 namespace App\Services\ExpenseReports;
 
 use App\Services\ExpenseReports\Exceptions\InvalidExpenseReportException;
+use App\Support\Brand;
 use Carbon\CarbonImmutable;
 use DateTimeImmutable;
 use DOMDocument;
@@ -125,7 +126,17 @@ final class CfdiComprobanteValidator
         }
 
         $expectedReceiverRfc = config('expense_reports.cfdi.expected_receiver_rfc');
-        if (is_string($expectedReceiverRfc) && $expectedReceiverRfc !== '') {
+        $brandValidatesRfc = Brand::current()['validates_cfdi_receiver_rfc'];
+        $hasExpectedRfc = is_string($expectedReceiverRfc) && $expectedReceiverRfc !== '';
+
+        // En producción, si la marca valida RFC y falta configurarlo, no se acepta nada a ciegas.
+        if ($brandValidatesRfc && ! $hasExpectedRfc && app()->isProduction()) {
+            throw new InvalidExpenseReportException(__(
+                'Falta configurar el RFC de la empresa para validar facturas. Avisa al administrador.',
+            ));
+        }
+
+        if ($brandValidatesRfc && $hasExpectedRfc) {
             $receiver = $cfdi->receptorRfc !== null ? strtoupper($cfdi->receptorRfc) : null;
             $expected = strtoupper($expectedReceiverRfc);
             if ($receiver !== $expected) {

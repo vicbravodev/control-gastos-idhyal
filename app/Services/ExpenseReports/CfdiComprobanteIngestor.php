@@ -43,9 +43,12 @@ final class CfdiComprobanteIngestor
             $this->validator->validateBusinessRules($cfdi, $resolvedAmount);
         }
 
-        if ($cfdi->uuid !== null) {
-            $this->assertNotDuplicated($cfdi->uuid, $excludeReport);
+        // Sin timbre del SAT no es una factura válida y no se puede detectar si ya se comprobó.
+        if ($cfdi->uuid === null) {
+            throw new InvalidExpenseReportException(__('El XML no está timbrado: falta el UUID del SAT.'));
         }
+
+        $this->assertNotDuplicated($cfdi->uuid, $excludeReport);
 
         return new CfdiComprobanteIngestionResult($cfdi, $resolvedAmount);
     }

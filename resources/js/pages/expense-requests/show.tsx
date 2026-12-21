@@ -40,6 +40,8 @@ import { formatCentsMx } from '@/lib/money';
 import { dashboard } from '@/routes';
 import type { ApprovalRow, BreadcrumbItem } from '@/types';
 import ActionRequiredCard from './_show/action-required-card';
+import { BudgetCheckNotice } from './_show/budget-check-notice';
+import type { BudgetCheck } from './_show/budget-check-notice';
 import DocumentTimelineCard from './_show/document-timeline-card';
 import DocumentsSection from './_show/documents-section';
 import ExpenseReportsSection from './_show/expense-reports-section';
@@ -150,6 +152,7 @@ export default function ExpenseRequestsShow({
     canAddSubmissionAttachments,
     canRebuildWorkflow = false,
     activeApprovalId,
+    budgetCheck = null,
 }: {
     expenseRequest: Detail;
     canUpdate: boolean;
@@ -170,6 +173,7 @@ export default function ExpenseRequestsShow({
     canAddSubmissionAttachments: boolean;
     canRebuildWorkflow?: boolean;
     activeApprovalId: number | null;
+    budgetCheck?: BudgetCheck | null;
 }) {
     const { flash } = usePage<{ flash?: { status?: string } }>().props;
 
@@ -192,6 +196,10 @@ export default function ExpenseRequestsShow({
 
     const { primaryCents, showApproved } = describeAmount(expenseRequest);
     const approvalSteps = buildApprovalSteps(expenseRequest, activeApprovalId);
+    // Las facturas quitadas por el solicitante no se muestran.
+    const visibleReports = expenseRequest.expense_reports.filter(
+        (r) => r.status !== 'cancelled',
+    );
 
     const downloadButtons = [
         {
@@ -324,6 +332,10 @@ export default function ExpenseRequestsShow({
                 <div className="grid gap-5 lg:grid-cols-[2fr_1fr]">
                     {/* ── Left column ──────────────────────── */}
                     <div className="flex flex-col gap-5">
+                        {budgetCheck && (
+                            <BudgetCheckNotice check={budgetCheck} />
+                        )}
+
                         {hasAction && (
                             <ActionRequiredCard
                                 expenseRequest={expenseRequest}
@@ -454,13 +466,14 @@ export default function ExpenseRequestsShow({
                     </div>
                 </div>
 
-                {expenseRequest.expense_reports.length > 0 && (
+                {visibleReports.length > 0 && (
                     <ExpenseReportsSection
-                        reports={expenseRequest.expense_reports}
+                        reports={visibleReports}
                         expenseRequestId={expenseRequest.id}
                         canDownloadPdf={canDownloadExpenseReportVerificationPdf}
                         canDownloadXml={canDownloadExpenseReportVerificationXml}
                         canReview={canReviewExpenseReport}
+                        canRemove={canSubmitExpenseReport}
                     />
                 )}
 
@@ -517,7 +530,9 @@ function BalanceCard({ balance }: { balance: BalanceSummary }) {
                     <Alert className="mt-3 border-warning/50 bg-warning-bg text-warning-fg">
                         <AlertTitle>Excediste el monto aprobado</AlertTitle>
                         <AlertDescription>
-                            Se requiere una aprobación adicional por el exceso.
+                            {balance.over_cap_within_tolerance
+                                ? 'El exceso está dentro de la tolerancia: contabilidad lo revisa sin otra aprobación.'
+                                : 'El exceso necesita otra aprobación.'}
                         </AlertDescription>
                     </Alert>
                 ) : null}

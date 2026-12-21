@@ -801,4 +801,30 @@ class ExpenseRequestHttpTest extends TestCase
 
         Notification::assertSentTo($requester, ExpenseRequestRejectedNotification::class);
     }
+
+    public function test_user_with_fixed_state_cannot_charge_another_state(): void
+    {
+        $this->seedRoles();
+        $this->createExpensePolicyWithTwoAndSteps();
+
+        $region = Region::query()->create(['code' => 'RF', 'name' => 'Región F']);
+        $own = State::query()->create(['code' => 'F1', 'name' => 'Propio', 'region_id' => $region->id]);
+        $other = State::query()->create(['code' => 'F2', 'name' => 'Ajeno', 'region_id' => $region->id]);
+        $user = User::factory()->forRole('coord_estatal')->create([
+            'region_id' => $region->id,
+            'state_id' => $own->id,
+        ]);
+
+        $this->actingAs($user)
+            ->post(route('expense-requests.store'), [
+                'requested_amount_cents' => 50_000,
+                'expense_concept_id' => $this->activeExpenseConcept()->id,
+                'delivery_method' => 'cash',
+                'state_id' => $other->id,
+            ])
+            ->assertRedirect();
+
+        $expense = ExpenseRequest::query()->where('user_id', $user->id)->firstOrFail();
+        $this->assertNull($expense->state_id);
+    }
 }

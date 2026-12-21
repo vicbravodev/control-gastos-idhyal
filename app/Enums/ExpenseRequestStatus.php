@@ -51,4 +51,14 @@ enum ExpenseRequestStatus: string
             self::Closed => 'Cerrada',
         };
     }
+
+    /**
+     * Estados en los que aún se puede cancelar: antes del pago.
+     *
+     * @return list<self>
+     */
+    public static function cancellable(): array
+    {
+        return [self::Submitted, self::ApprovalInProgress, self::PendingPayment];
+    }
 }

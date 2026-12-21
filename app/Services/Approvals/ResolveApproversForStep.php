@@ -29,6 +29,7 @@ class ResolveApproversForStep
 
         return $this->resolveForType($type, $id)
             ->reject(fn (User $u): bool => $requesterId !== null && $u->id === $requesterId)
+            ->filter(fn (User $u): bool => ApprovalTerritory::covers($u, $approval))
             ->values();
     }
 

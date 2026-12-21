@@ -66,7 +66,7 @@ const STATUS_CONFIG: Record<string, StatusEntry> = {
 
     // --- ExpenseReportStatus ---
     expense_report_draft: {
-        label: 'Comprobación borrador',
+        label: 'Sin enviar',
         variant: 'muted',
     },
     expense_report_submitted: {

@@ -361,7 +361,7 @@
     --chart-5: #d9534a;
 }
 
-/* Conasim: azul del logo (#0076B3), barra azul medio y acento celeste, para que no se confunda con IDHYAL
+/* Conasim: azul del logo (#0076B3), barra azul medio y acento celeste, para distinguirla de la otra marca
    (barra azul marino y acento dorado). El rojo y el amarillo se quedan dentro del logo. */
 [data-brand='conasim'] {
     --brand: #0076b3;

@@ -141,11 +141,14 @@ p. ej. «Cobranza Idhyal») y lo que se pase en `--omitir=correo`. Correrlo dos 
 Quien ya tenga usuario en un gastos con ese correo y sin enlazar es rechazado ahí: correr antes `gastos:enlazar`.
 No manda correos: cada gastos recibe a la persona sin rol, para asignárselo antes de que entre. Las
 invitaciones se mandan desde **Usuarios** (todos los sin invitar, por sistema o por selección) y salen por
-la cola: Horizon de cuentas debe estar arriba. El enlace vence en 24 horas; quien no alcance, se le reenvía.
+la cola: Horizon de cuentas debe estar arriba. El enlace abre en el dominio
+de la empresa y vence en 24 horas; quien no alcance pide otro en «¿Olvidaste tu contraseña?» o se le reenvía.
 
 En la ficha de cada persona, cuentas muestra y guarda su rol, región, estado, área y sindicatos en cada
 gastos (`/cuentas/acceso`, firmado con `CUENTAS_WEBHOOK_SECRET`). El gastos aplica los permisos que el admin
 de cuentas tiene ahí, así que ese admin necesita su propio rol en cada gastos (`gastos:asignar-rol`).
+
+Al desplegar un cambio en cómo se entra: primero cuentas y enseguida los gastos e Informes.
 
 ### Encender cuentas en cada gastos
 
@@ -158,8 +161,11 @@ CUENTAS_CLIENT_SECRET=...
 CUENTAS_WEBHOOK_SECRET=...
 ```
 
-Con `CUENTAS_URL` puesto, `/login` manda a cuentas y el formulario de contraseña local deja de aceptar a
-nadie. Contraseña, doble factor, altas y bajas se hacen en cuentas; rol, región y estado se siguen dando en
+Con `CUENTAS_URL` puesto, cada quien entra en el dominio de su sistema (`/login`, código de doble factor y
+«¿Olvidaste tu contraseña?») sin ver cuentas: el sistema le pregunta por detrás a cuentas (`/api/entrar` y
+compañía, firmado con `CUENTAS_WEBHOOK_SECRET`). La contraseña es una sola para todos y se guarda en cuentas.
+Entrar por cuentas es opcional: desde ahí se pasa a cada sistema sin volver a escribirla. El doble factor, las
+altas y las bajas se hacen en cuentas; rol, región y estado se siguen dando en
 cada gastos (quien entra por primera vez ve «acceso pendiente» hasta tener rol). La sesión dura máximo 10 horas.
 
 Comandos de cada gastos:

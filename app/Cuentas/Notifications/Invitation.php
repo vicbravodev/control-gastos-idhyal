@@ -24,7 +24,9 @@ class Invitation extends Notification implements ShouldQueue
 
     public function toMail(Account $account): MailMessage
     {
-        $url = route('password.reset', [
+        // La contraseña se crea en el dominio de la empresa que invita; sin sistema (solo administra cuentas), aquí.
+        $sender = self::sender($account);
+        $url = $sender?->passwordUrl($account) ?? route('password.reset', [
             'token' => Password::broker()->createToken($account),
             'email' => $account->email,
         ]);
@@ -35,21 +37,9 @@ class Invitation extends Notification implements ShouldQueue
             ->line('Ya tienes cuenta para entrar a: '.$account->systems->pluck('name')->join(', ', ' y ').'.')
             ->line('Con la misma contraseña entras a todos.')
             ->action('Crear contraseña', $url)
-            ->line('El enlace vence en 24 horas. Si vence, pide otro a quien administra los usuarios.');
+            ->line('El enlace vence en 24 horas. Si vence, pide otro en «¿Olvidaste tu contraseña?», en la pantalla para entrar.');
 
-        $sender = self::sender($account);
-
-        if ($sender === null) {
-            return $mail;
-        }
-
-        // Logo y colores de la empresa que invita; se regresan a los de siempre al enviarse (CuentasServiceProvider).
-        $key = $sender->brandKey();
-        if ($key !== null) {
-            config(['brand.key' => $key]);
-        }
-
-        return $mail->from($sender->mail_from, $sender->name);
+        return $sender?->brandMail($mail) ?? $mail;
     }
 
     /**

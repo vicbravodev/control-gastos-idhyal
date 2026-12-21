@@ -8,11 +8,13 @@ use App\Cuentas\Models\Client;
 use App\Http\Responses\CuentasLogoutResponse;
 use App\Support\AppMode;
 use App\Support\Cuentas;
+use Illuminate\Auth\Events\Logout;
 use Illuminate\Http\Request;
 use Illuminate\Mail\Events\MessageSent;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\ServiceProvider;
+use Inertia\Inertia;
 use Laravel\Fortify\Contracts\LoginResponse;
 use Laravel\Fortify\Contracts\LogoutResponse;
 use Laravel\Fortify\Contracts\TwoFactorLoginResponse;
@@ -32,7 +34,7 @@ class CuentasServiceProvider extends ServiceProvider
             Passport::ignoreRoutes();
 
             if (Cuentas::enabled()) {
-                // Contraseña, recuperación y doble factor viven en cuentas.
+                // Contraseña, recuperación y doble factor viven en cuentas; sus rutas aquí están en routes/web.php.
                 config(['fortify.features' => []]);
                 $this->app->singleton(LogoutResponse::class, CuentasLogoutResponse::class);
             }
@@ -60,9 +62,19 @@ class CuentasServiceProvider extends ServiceProvider
     public function boot(): void
     {
         if (Cuentas::enabled()) {
-            // Entrar siempre es por cuentas: /login manda allá y el formulario local no acepta a nadie.
-            Fortify::loginView(fn () => redirect()->route('cuentas.redirect'));
+            // La pantalla es la de siempre, en este dominio, pero comprueba cuentas (PasswordSignInController).
+            // Si algo llegara al login de Fortify, las contraseñas locales no aceptan a nadie.
+            Fortify::loginView(fn (Request $request) => Inertia::render('auth/login', [
+                'canResetPassword' => true,
+                'status' => $request->session()->get('status'),
+            ]));
             Fortify::authenticateUsing(fn () => null);
+            // Al salir la sesión se borra antes de responder: se anota si la persona había llegado desde cuentas.
+            Event::listen(Logout::class, function (): void {
+                if (request()->hasSession()) {
+                    request()->attributes->set('cuentas.via', request()->session()->get('cuentas.via'));
+                }
+            });
 
             return;
         }

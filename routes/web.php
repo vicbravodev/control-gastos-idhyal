@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Cuentas\AccessController;
 use App\Http\Controllers\Cuentas\EmergencySignInController;
+use App\Http\Controllers\Cuentas\PasswordSignInController;
 use App\Http\Controllers\Cuentas\SignInController;
 use App\Http\Controllers\Cuentas\WebhookController;
 use App\Http\Controllers\DashboardController;
@@ -19,6 +20,19 @@ if (AppMode::cuentas()) {
 
 // Gastos que entra con cuentas (CUENTAS_URL puesto).
 if (Cuentas::enabled()) {
+    // Entrar en este dominio. Mismas URLs y nombres que Fortify, así sirven las mismas pantallas;
+    // el POST de /login reemplaza al de Fortify porque se registra después.
+    Route::middleware('guest')->group(function () {
+        Route::post('login', [PasswordSignInController::class, 'store'])->middleware('throttle:login')->name('login.store');
+        Route::get('two-factor-challenge', [PasswordSignInController::class, 'challenge'])->name('two-factor.login');
+        Route::post('two-factor-challenge', [PasswordSignInController::class, 'storeChallenge'])->middleware('throttle:10,1')->name('two-factor.login.store');
+        Route::get('forgot-password', [PasswordSignInController::class, 'forgot'])->name('password.request');
+        Route::post('forgot-password', [PasswordSignInController::class, 'sendLink'])->middleware('throttle:6,1')->name('password.email');
+        Route::get('reset-password/{token}', [PasswordSignInController::class, 'reset'])->name('password.reset');
+        Route::post('reset-password', [PasswordSignInController::class, 'storeReset'])->middleware('throttle:6,1')->name('password.update');
+    });
+
+    // Llegar desde cuentas con su sesión, para quien prefiera entrar por ahí.
     Route::get('auth/cuentas/redirect', [SignInController::class, 'redirect'])->middleware('guest')->name('cuentas.redirect');
     Route::get('auth/cuentas/callback', [SignInController::class, 'callback'])->name('cuentas.callback');
     Route::post('cuentas/aviso', WebhookController::class)

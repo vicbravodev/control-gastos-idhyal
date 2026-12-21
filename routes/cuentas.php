@@ -5,8 +5,11 @@ use App\Cuentas\Http\Controllers\HomeController;
 use App\Cuentas\Http\Controllers\MeController;
 use App\Cuentas\Http\Controllers\SecurityController;
 use App\Cuentas\Http\Controllers\SignOutController;
+use App\Cuentas\Http\Controllers\SystemSignInController;
 use App\Cuentas\Http\Middleware\EnsureAdmin;
+use App\Cuentas\Http\Middleware\VerifySystemSignature;
 use App\Http\Controllers\Settings\SecurityController as PasswordController;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Support\Facades\Route;
 
 // Rutas del modo cuentas (APP_MODE=cuentas). Fortify pone entrar, contraseña olvidada y doble factor;
@@ -16,6 +19,18 @@ Route::get('/', HomeController::class)->middleware('auth')->name('home');
 
 // Cada gastos pregunta aquí quién es la persona, con la llave que le dio /oauth/token.
 Route::get('api/me', MeController::class)->middleware(['auth:api', 'throttle:60,1'])->name('cuentas.me');
+
+// Cada sistema tiene su pantalla para entrar en su dominio y aquí se comprueba. Llamadas firmadas, de servidor a servidor.
+Route::middleware([VerifySystemSignature::class])
+    ->withoutMiddleware(PreventRequestForgery::class)
+    ->prefix('api')->name('cuentas.api.')
+    ->group(function () {
+        Route::post('entrar', [SystemSignInController::class, 'password'])->name('entrar');
+        Route::post('entrar/codigo', [SystemSignInController::class, 'code'])->name('codigo');
+        Route::post('contrasena/enlace', [SystemSignInController::class, 'sendLink'])->name('enlace');
+        Route::post('contrasena/nueva', [SystemSignInController::class, 'resetPassword'])->name('nueva');
+        Route::post('contrasena/cambio', [SystemSignInController::class, 'changePassword'])->name('cambio');
+    });
 
 // Salir de cuentas y volver al sistema desde el que se salió.
 Route::get('salir', SignOutController::class)->name('cuentas.salir');

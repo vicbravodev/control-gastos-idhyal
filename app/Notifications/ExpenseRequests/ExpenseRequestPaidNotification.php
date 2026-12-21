@@ -4,6 +4,8 @@ namespace App\Notifications\ExpenseRequests;
 
 use App\Models\ExpenseRequest;
 use App\Models\Payment;
+use App\Notifications\ExpenseRequests\Concerns\BuildsExpenseRequestMail;
+use App\Notifications\ExpenseRequests\Concerns\RespectsMailPreferences;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -11,7 +13,9 @@ use Illuminate\Notifications\Notification;
 
 class ExpenseRequestPaidNotification extends Notification implements ShouldQueue
 {
+    use BuildsExpenseRequestMail;
     use Queueable;
+    use RespectsMailPreferences;
 
     public function __construct(
         public ExpenseRequest $expenseRequest,
@@ -28,17 +32,13 @@ class ExpenseRequestPaidNotification extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
-        $folio = $this->expenseRequest->folio ?? (string) $this->expenseRequest->id;
+        $mail = $this->expenseRequestMail(
+            $this->expenseRequest, $notifiable,
+            __('Solicitud pagada'),
+            __('Contabilidad registró el pago de tu solicitud por :amount.', ['amount' => self::money((int) $this->payment->amount_cents)]),
+        );
 
-        return (new MailMessage)
-            ->subject(__('Tu solicitud de gasto fue pagada'))
-            ->line(__('Contabilidad registró el pago de tu solicitud.'))
-            ->line(__('Folio: :folio', ['folio' => $folio]))
-            ->line(__('Debes presentar la comprobación de gasto cuando corresponda.'))
-            ->action(
-                __('Ver solicitud'),
-                route('expense-requests.show', $this->expenseRequest),
-            );
+        return $this->viewRequestAction($mail->line(__('Cuando tengas las facturas, sube la comprobación del gasto.')), $this->expenseRequest);
     }
 
     /**

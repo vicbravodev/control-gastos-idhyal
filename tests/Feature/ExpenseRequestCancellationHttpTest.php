@@ -15,8 +15,10 @@ use App\Models\ExpenseRequest;
 use App\Models\Payment;
 use App\Models\Role;
 use App\Models\User;
+use App\Notifications\ExpenseRequests\ExpenseRequestCancelledNotification;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 class ExpenseRequestCancellationHttpTest extends TestCase
@@ -97,6 +99,34 @@ class ExpenseRequestCancellationHttpTest extends TestCase
             ->where('actor_user_id', $requester->id)
             ->where('note', 'Ya no requiero el gasto')
             ->exists());
+    }
+
+    public function test_cancel_notifies_active_approvers_but_not_later_steps_or_the_actor(): void
+    {
+        $this->seedRoles();
+        $this->createExpensePolicyWithTwoAndSteps();
+        $requester = User::factory()->forRole('asesor')->create();
+        $coord = User::factory()->forRole('coord_regional')->create();
+        $conta = User::factory()->forRole('contabilidad')->create();
+        $concept = $this->activeExpenseConcept();
+
+        $this->actingAs($requester)->post(route('expense-requests.store'), [
+            'requested_amount_cents' => 50_000,
+            'expense_concept_id' => $concept->id,
+            'concept_description' => 'Viaje',
+            'delivery_method' => 'cash',
+        ]);
+        $expense = ExpenseRequest::query()->where('user_id', $requester->id)->firstOrFail();
+
+        Notification::fake();
+        $this->actingAs($requester)
+            ->post(route('expense-requests.cancel', $expense), ['note' => 'Ya no va'])
+            ->assertRedirect();
+
+        // Coordinación tenía que aprobarla; contabilidad (paso 2) aún no la veía.
+        Notification::assertSentTo($coord, ExpenseRequestCancelledNotification::class);
+        Notification::assertNotSentTo($conta, ExpenseRequestCancelledNotification::class);
+        Notification::assertNotSentTo($requester, ExpenseRequestCancelledNotification::class);
     }
 
     public function test_owner_can_cancel_when_submitted_without_approvals(): void

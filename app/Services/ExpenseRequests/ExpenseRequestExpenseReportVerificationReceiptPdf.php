@@ -2,9 +2,9 @@
 
 namespace App\Services\ExpenseRequests;
 
+use App\Support\PdfDocument;
 use App\Enums\ExpenseReportStatus;
 use App\Models\ExpenseRequest;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -28,13 +28,11 @@ final class ExpenseRequestExpenseReportVerificationReceiptPdf
 
         $filename = 'acuse-comprobacion-'.($expenseRequest->folio ?? $expenseRequest->id).'.pdf';
 
-        $pdf = Pdf::loadView('pdf.expense-request-expense-report-verification', [
+        $pdf = PdfDocument::make('pdf.expense-request-expense-report-verification', [
             'expenseRequest' => $expenseRequest,
             'expenseReport' => $report,
             'generatedAt' => now(),
         ]);
-
-        $pdf->setPaper('a4');
 
         return $pdf->download($filename);
     }

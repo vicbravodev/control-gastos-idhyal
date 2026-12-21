@@ -2,8 +2,8 @@
 
 namespace App\Services\ExpenseRequests;
 
+use App\Support\PdfDocument;
 use App\Models\ExpenseRequest;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Response;
 
 final class ExpenseRequestFinalApprovalReceiptPdf
@@ -20,12 +20,10 @@ final class ExpenseRequestFinalApprovalReceiptPdf
 
         $filename = 'recibo-aprobacion-'.($expenseRequest->folio ?? $expenseRequest->id).'.pdf';
 
-        $pdf = Pdf::loadView('pdf.expense-request-final-approval', [
+        $pdf = PdfDocument::make('pdf.expense-request-final-approval', [
             'expenseRequest' => $expenseRequest,
             'generatedAt' => now(),
         ]);
-
-        $pdf->setPaper('a4');
 
         return $pdf->download($filename);
     }

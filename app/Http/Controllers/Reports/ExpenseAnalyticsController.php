@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Reports;
 
+use App\Support\PdfDocument;
 use App\Enums\DeliveryMethod;
 use App\Enums\ExpenseRequestStatus;
 use App\Http\Controllers\Controller;
@@ -10,7 +11,6 @@ use App\Models\ExpenseRequest;
 use App\Models\Region;
 use App\Models\State;
 use App\Models\User;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -117,14 +117,12 @@ class ExpenseAnalyticsController extends Controller
 
         $activeFiltersLabels = $this->activeFilterLabels($request);
 
-        $pdf = Pdf::loadView('pdf.expense-analytics-report', [
+        $pdf = PdfDocument::make('pdf.expense-analytics-report', [
             'rows' => $rows,
             'summary' => $summary,
             'activeFilters' => $activeFiltersLabels,
             'generatedAt' => now(),
-        ]);
-
-        $pdf->setPaper('a4', 'landscape');
+        ], 'landscape');
 
         return $pdf->download('reporte-gastos-'.now()->format('Y-m-d-His').'.pdf');
     }

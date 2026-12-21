@@ -20,9 +20,12 @@ use App\Models\State;
 use App\Models\User;
 use App\Notifications\ExpenseRequests\ExpenseRequestApprovalProgressNotification;
 use App\Notifications\ExpenseRequests\ExpenseRequestFullyApprovedNotification;
+use App\Notifications\ExpenseRequests\ExpenseRequestPendingPaymentNotification;
 use App\Notifications\ExpenseRequests\ExpenseRequestRejectedNotification;
 use App\Notifications\ExpenseRequests\ExpenseRequestSubmittedNotification;
 use App\Services\Approvals\ExpenseRequestApprovalService;
+use Database\Seeders\PermissionSeeder;
+use Database\Seeders\RolePermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
@@ -748,6 +751,7 @@ class ExpenseRequestHttpTest extends TestCase
 
         $requester = User::factory()->forRole('asesor')->create();
         $coordinator = User::factory()->forRole('coord_regional')->create();
+        $accounting = User::factory()->forRole('contabilidad')->create();
         $concept = $this->activeExpenseConcept();
 
         $this->actingAs($requester)
@@ -772,6 +776,8 @@ class ExpenseRequestHttpTest extends TestCase
 
         Notification::assertSentTo($requester, ExpenseRequestApprovalProgressNotification::class);
         Notification::assertNotSentTo($requester, ExpenseRequestFullyApprovedNotification::class);
+        Notification::assertSentTo($accounting, ExpenseRequestSubmittedNotification::class);
+        Notification::assertNotSentTo($coordinator, ExpenseRequestSubmittedNotification::class);
     }
 
     public function test_final_approval_notifies_requester_fully_approved(): void
@@ -779,6 +785,7 @@ class ExpenseRequestHttpTest extends TestCase
         Notification::fake();
 
         $this->seedRoles();
+        $this->seed([PermissionSeeder::class, RolePermissionSeeder::class]);
         $this->createExpensePolicyWithTwoAndSteps();
 
         $requester = User::factory()->forRole('asesor')->create();
@@ -815,6 +822,8 @@ class ExpenseRequestHttpTest extends TestCase
             ->assertRedirect();
 
         Notification::assertSentTo($requester, ExpenseRequestFullyApprovedNotification::class);
+        Notification::assertSentTo($accounting, ExpenseRequestPendingPaymentNotification::class);
+        Notification::assertNotSentTo($requester, ExpenseRequestPendingPaymentNotification::class);
     }
 
     public function test_reject_notifies_requester(): void

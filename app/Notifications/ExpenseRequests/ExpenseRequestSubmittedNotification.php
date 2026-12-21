@@ -3,6 +3,8 @@
 namespace App\Notifications\ExpenseRequests;
 
 use App\Models\ExpenseRequest;
+use App\Notifications\ExpenseRequests\Concerns\BuildsExpenseRequestMail;
+use App\Notifications\ExpenseRequests\Concerns\RespectsMailPreferences;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -10,7 +12,9 @@ use Illuminate\Notifications\Notification;
 
 class ExpenseRequestSubmittedNotification extends Notification implements ShouldQueue
 {
+    use BuildsExpenseRequestMail;
     use Queueable;
+    use RespectsMailPreferences;
 
     public function __construct(public ExpenseRequest $expenseRequest) {}
 
@@ -24,19 +28,12 @@ class ExpenseRequestSubmittedNotification extends Notification implements Should
 
     public function toMail(object $notifiable): MailMessage
     {
-        $this->expenseRequest->loadMissing('expenseConcept');
-
-        $folio = $this->expenseRequest->folio ?? (string) $this->expenseRequest->id;
-
-        return (new MailMessage)
-            ->subject(__('Nueva solicitud de gasto pendiente de aprobación'))
-            ->line(__('Hay una nueva solicitud de gasto que requiere tu revisión.'))
-            ->line(__('Folio: :folio', ['folio' => $folio]))
-            ->line(__('Concepto: :concept', ['concept' => $this->expenseRequest->conceptLabel()]))
-            ->action(
-                __('Ver solicitud'),
-                route('expense-requests.show', $this->expenseRequest),
-            );
+        return $this->viewRequestAction($this->expenseRequestMail(
+            $this->expenseRequest, $notifiable,
+            __('Solicitud por aprobar'),
+            __('Tienes una solicitud de gasto pendiente de tu aprobación.'),
+            showRequester: true,
+        ), $this->expenseRequest, __('Revisar solicitud'));
     }
 
     /**

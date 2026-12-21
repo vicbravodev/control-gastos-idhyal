@@ -99,6 +99,7 @@ class RolePermissionSeeder extends Seeder
                 'budget.manage',
                 'expense_concept.manage',
                 'report.expenses.view',
+                'admin.reminders.manage',
             ],
             'coord_regional' => [
                 'expense_request.view_any',

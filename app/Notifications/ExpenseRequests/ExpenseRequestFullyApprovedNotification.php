@@ -4,6 +4,8 @@ namespace App\Notifications\ExpenseRequests;
 
 use App\Models\ExpenseRequest;
 use App\Models\User;
+use App\Notifications\ExpenseRequests\Concerns\BuildsExpenseRequestMail;
+use App\Notifications\ExpenseRequests\Concerns\RespectsMailPreferences;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -11,7 +13,9 @@ use Illuminate\Notifications\Notification;
 
 class ExpenseRequestFullyApprovedNotification extends Notification implements ShouldQueue
 {
+    use BuildsExpenseRequestMail;
     use Queueable;
+    use RespectsMailPreferences;
 
     public function __construct(
         public ExpenseRequest $expenseRequest,
@@ -28,17 +32,11 @@ class ExpenseRequestFullyApprovedNotification extends Notification implements Sh
 
     public function toMail(object $notifiable): MailMessage
     {
-        $folio = $this->expenseRequest->folio ?? (string) $this->expenseRequest->id;
-
-        return (new MailMessage)
-            ->subject(__('Solicitud de gasto aprobada'))
-            ->line(__('Tu solicitud de gasto completó todas las aprobaciones.'))
-            ->line(__('Folio: :folio', ['folio' => $folio]))
-            ->line(__('Última aprobación registrada por :name.', ['name' => $this->lastApprover->name]))
-            ->action(
-                __('Ver solicitud'),
-                route('expense-requests.show', $this->expenseRequest),
-            );
+        return $this->viewRequestAction($this->expenseRequestMail(
+            $this->expenseRequest, $notifiable,
+            __('Solicitud aprobada'),
+            __('Tu solicitud completó todas las aprobaciones. La última la registró :name. Contabilidad registrará el pago.', ['name' => $this->lastApprover->name]),
+        ), $this->expenseRequest);
     }
 
     /**

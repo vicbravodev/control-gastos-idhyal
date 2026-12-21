@@ -30,7 +30,6 @@ import { formatDate, formatDateTime } from '@/lib/dates';
 import { formatCentsMx } from '@/lib/money';
 import type { ApprovalRow, BreadcrumbItem } from '@/types';
 import ActionRequiredCard from './_show/action-required-card';
-import { BudgetCheckNotice } from './_show/budget-check-notice';
 import type { BudgetCheck } from './_show/budget-check-notice';
 import DocumentTimelineCard from './_show/document-timeline-card';
 import DocumentsSection from './_show/documents-section';
@@ -167,6 +166,10 @@ export default function ExpenseRequestsShow({
         !!activeApproval ||
         canRecordPayment ||
         canSubmitExpenseReport ||
+        (canReviewExpenseReport &&
+            expenseRequest.expense_reports.some(
+                (r) => r.status === 'accounting_review',
+            )) ||
         canRecordSettlementLiquidation ||
         canCloseSettlement;
 
@@ -323,15 +326,13 @@ export default function ExpenseRequestsShow({
                             canDownloadSettlementLiquidationReceipt
                         }
                         activeApproval={activeApproval}
+                        canReviewExpenseReport={canReviewExpenseReport}
+                        budgetCheck={budgetCheck}
                     />
                 )}
 
                 <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
                     <div className="flex min-w-0 flex-col gap-5">
-                        {budgetCheck && (
-                            <BudgetCheckNotice check={budgetCheck} />
-                        )}
-
                         {visibleReports.length > 0 && (
                             <ExpenseReportsSection
                                 reports={visibleReports}

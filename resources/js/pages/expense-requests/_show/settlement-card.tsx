@@ -3,22 +3,15 @@ import { FileText } from 'lucide-react';
 import { useState } from 'react';
 import ExpenseRequestController from '@/actions/App/Http/Controllers/ExpenseRequests/ExpenseRequestController';
 import ExpenseRequestSettlementController from '@/actions/App/Http/Controllers/ExpenseRequests/ExpenseRequestSettlementController';
+import { Cifras } from '@/components/cifras';
 import ConfirmationDialog from '@/components/confirmation-dialog';
+import { FileDrop } from '@/components/form-sheet';
 import InputError from '@/components/input-error';
-import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
-import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { formatCentsMx } from '@/lib/money';
-import { DataRow, settlementStatusLabel } from './types';
+import { settlementStatusLabel } from './types';
 import type {
     SettlementLiquidationFormState,
     SettlementSummary,
@@ -30,12 +23,14 @@ export default function SettlementCard({
     canRecordLiquidation,
     canClose,
     canDownloadLiquidationReceipt,
+    requesterName,
 }: {
     expenseRequestId: number;
     settlement: SettlementSummary;
     canRecordLiquidation: boolean;
     canClose: boolean;
     canDownloadLiquidationReceipt: boolean;
+    requesterName: string;
 }) {
     const { errors: sharedErrors } = usePage<{
         errors?: Record<string, string>;
@@ -48,127 +43,149 @@ export default function SettlementCard({
 
     const [confirmClose, setConfirmClose] = useState(false);
 
+    const amount = formatCentsMx(Math.abs(settlement.difference_cents));
+    const userReturns = settlement.status === 'pending_user_return';
+    const companyPays = settlement.status === 'pending_company_payment';
+    const title = userReturns
+        ? `${requesterName} debe devolver ${amount}`
+        : companyPays
+          ? `La empresa le reembolsa ${amount} a ${requesterName}`
+          : `Cuadre de ${amount}: ${settlementStatusLabel(settlement.status).toLowerCase()}`;
+    const evidenceUrl =
+        canDownloadLiquidationReceipt &&
+        settlement.liquidation_evidence_attachment_id != null
+            ? ExpenseRequestController.downloadSettlementLiquidationEvidence.url(
+                  {
+                      expense_request: expenseRequestId,
+                      attachment: settlement.liquidation_evidence_attachment_id,
+                  },
+              )
+            : null;
+
     return (
-        <Card>
-            <CardHeader>
-                <CardTitle>Balance</CardTitle>
-                <CardDescription>
-                    {settlementStatusLabel(settlement.status)}
-                </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-                <div className="divide-y">
-                    <DataRow label="Estado">
-                        <StatusBadge status={settlement.status} />
-                    </DataRow>
-                    <DataRow label="Base pagada">
-                        <span className="tabular-nums">
-                            {formatCentsMx(settlement.basis_amount_cents)}
-                        </span>
-                    </DataRow>
-                    <DataRow label="Comprobado">
-                        <span className="tabular-nums">
-                            {formatCentsMx(settlement.reported_amount_cents)}
-                        </span>
-                    </DataRow>
-                    <DataRow label="Diferencia">
-                        <span className="font-bold tabular-nums">
-                            {formatCentsMx(settlement.difference_cents)}
-                        </span>
-                    </DataRow>
+        <div className="flex flex-col gap-5">
+            <h2 className="t-h3">{title}</h2>
+            <Cifras
+                items={[
+                    {
+                        label: 'Base pagada',
+                        cents: settlement.basis_amount_cents,
+                    },
+                    {
+                        label: 'Comprobado',
+                        cents: settlement.reported_amount_cents,
+                    },
+                    {
+                        label: companyPays
+                            ? 'Excedente a reembolsar'
+                            : 'Sobrante a devolver',
+                        cents: Math.abs(settlement.difference_cents),
+                        tone: 'pending',
+                    },
+                    {
+                        label: 'Quién paga la diferencia',
+                        text: companyPays ? 'La empresa' : 'El solicitante',
+                    },
+                ]}
+            />
+            {settlement.liquidation_evidence_original_filename ? (
+                <div className="flex items-center gap-2 rounded-md bg-sunken px-3 py-2 text-sm">
+                    <FileText className="size-4 text-ink-3" />
+                    <span className="min-w-0 truncate">
+                        {settlement.liquidation_evidence_original_filename}
+                    </span>
+                    <span className="text-ink-3">· comprobante del cuadre</span>
+                    {evidenceUrl ? (
+                        <a
+                            href={evidenceUrl}
+                            className="ml-auto font-medium text-brand hover:underline"
+                        >
+                            Descargar
+                        </a>
+                    ) : null}
                 </div>
-                {settlement.liquidation_evidence_original_filename && (
-                    <div className="flex items-center gap-2 rounded-md bg-muted/50 px-3 py-2 text-sm">
-                        <FileText className="size-4 text-muted-foreground" />
-                        <span>
-                            {settlement.liquidation_evidence_original_filename}
-                        </span>
-                        {canDownloadLiquidationReceipt &&
-                            settlement.liquidation_evidence_attachment_id !=
-                                null && (
-                                <Button
-                                    variant="link"
-                                    className="ml-auto h-auto p-0 text-sm"
-                                    asChild
-                                >
-                                    <a
-                                        href={ExpenseRequestController.downloadSettlementLiquidationEvidence.url(
-                                            {
-                                                expense_request:
-                                                    expenseRequestId,
-                                                attachment:
-                                                    settlement.liquidation_evidence_attachment_id,
-                                            },
-                                        )}
-                                    >
-                                        Descargar
-                                    </a>
-                                </Button>
-                            )}
-                    </div>
-                )}
-                <InputError message={sharedErrors?.settlement} />
-                {canRecordLiquidation && (
+            ) : null}
+            <InputError message={sharedErrors?.settlement} />
+            <div className="grid gap-4 md:grid-cols-2">
+                {canRecordLiquidation ? (
                     <form
-                        className="flex flex-col gap-3 border-t pt-4"
+                        className="flex flex-col gap-3 rounded-md border border-line p-4"
                         onSubmit={(e) => {
                             e.preventDefault();
                             liquidationForm.post(
                                 ExpenseRequestSettlementController.storeLiquidation.url(
                                     { expenseRequest: expenseRequestId },
                                 ),
-                                {
-                                    forceFormData: true,
-                                    preserveScroll: true,
-                                },
+                                { forceFormData: true, preserveScroll: true },
                             );
                         }}
                     >
-                        <div className="grid gap-2">
-                            <Label htmlFor="settlement_evidence">
-                                Evidencia de liquidación
-                            </Label>
-                            <Input
-                                id="settlement_evidence"
-                                type="file"
-                                accept=".pdf,.jpg,.jpeg,.png,image/*,application/pdf"
-                                className="cursor-pointer"
-                                onChange={(ev) =>
-                                    liquidationForm.setData(
-                                        'evidence',
-                                        ev.target.files?.[0] ?? null,
-                                    )
-                                }
-                            />
-                            <InputError
-                                message={liquidationForm.errors.evidence}
-                            />
+                        <div>
+                            <h3 className="t-h4">
+                                1. Registra{' '}
+                                {companyPays ? 'el reembolso' : 'la devolución'}
+                            </h3>
+                            <p className="text-sm text-ink-3">
+                                {companyPays
+                                    ? `Cuando le pagues ${amount}, adjunta el comprobante.`
+                                    : `Cuando recibas ${amount}, adjunta la ficha de depósito o el recibo de caja.`}
+                            </p>
                         </div>
+                        <FileDrop
+                            id="settlement_evidence"
+                            accept=".pdf,.jpg,.jpeg,.png,image/*,application/pdf"
+                            title="Suelta el archivo o elígelo"
+                            hint="Un archivo PDF, JPG o PNG."
+                            onFiles={(f) =>
+                                liquidationForm.setData(
+                                    'evidence',
+                                    f[0] ?? null,
+                                )
+                            }
+                        />
+                        <InputError message={liquidationForm.errors.evidence} />
                         <Button
                             type="submit"
+                            className="self-start"
                             disabled={liquidationForm.processing}
                         >
                             {liquidationForm.processing
                                 ? 'Procesando…'
-                                : 'Registrar liquidación'}
+                                : companyPays
+                                  ? 'Registrar reembolso'
+                                  : 'Registrar devolución'}
                         </Button>
                     </form>
-                )}
-                {canClose && (
+                ) : null}
+                {canClose ? (
                     <form
-                        className="flex flex-col gap-3 border-t pt-4"
+                        className="flex flex-col gap-3 rounded-md border border-line p-4"
                         onSubmit={(e) => {
                             e.preventDefault();
                             setConfirmClose(true);
                         }}
                     >
+                        <div>
+                            <h3 className="t-h4">
+                                {canRecordLiquidation ? '2. ' : ''}Cierra el
+                                cuadre
+                            </h3>
+                            <p className="text-sm text-ink-3">
+                                Con el cuadre cerrado la solicitud queda Cerrada
+                                y ya no admite más movimientos.
+                            </p>
+                        </div>
                         <div className="grid gap-2">
                             <Label htmlFor="settlement_close_note">
-                                Nota de cierre (opcional)
+                                Nota de cierre{' '}
+                                <span className="font-normal text-ink-3">
+                                    (opcional)
+                                </span>
                             </Label>
                             <Textarea
                                 id="settlement_close_note"
                                 rows={2}
+                                placeholder="Queda en la bitácora con tu nombre."
                                 value={closeForm.data.note}
                                 onChange={(ev) =>
                                     closeForm.setData('note', ev.target.value)
@@ -178,22 +195,31 @@ export default function SettlementCard({
                         </div>
                         <Button
                             type="submit"
-                            variant="secondary"
+                            variant="outline"
+                            className="self-start"
                             disabled={closeForm.processing}
                         >
                             {closeForm.processing
                                 ? 'Procesando…'
-                                : 'Cerrar balance'}
+                                : 'Cerrar cuadre'}
                         </Button>
                     </form>
-                )}
-            </CardContent>
+                ) : canRecordLiquidation ? (
+                    <div className="flex flex-col gap-1 rounded-md border border-dashed border-line p-4 text-ink-3">
+                        <h3 className="t-h4">2. Cierra el cuadre</h3>
+                        <p className="text-sm">
+                            Se habilita en cuanto registres{' '}
+                            {companyPays ? 'el reembolso' : 'la devolución'}.
+                        </p>
+                    </div>
+                ) : null}
+            </div>
             <ConfirmationDialog
                 open={confirmClose}
                 onOpenChange={setConfirmClose}
-                title="¿Cerrar este balance?"
-                description="Una vez cerrado, no se podrán registrar más liquidaciones."
-                confirmLabel="Cerrar balance"
+                title="¿Cerrar el cuadre?"
+                description="La solicitud queda Cerrada y ya no se pueden registrar más movimientos."
+                confirmLabel="Sí, cerrar"
                 processing={closeForm.processing}
                 onConfirm={() => {
                     setConfirmClose(false);
@@ -205,6 +231,6 @@ export default function SettlementCard({
                     );
                 }}
             />
-        </Card>
+        </div>
     );
 }
